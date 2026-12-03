@@ -41,7 +41,7 @@ Kiểm tra CLI sau khi cài:
 
 ```powershell
 uv run bcflow --help
-uv run bcflow --version   # Hiện tại in: bcflow 0.2.0
+uv run bcflow --version   # In: bcflow 0.3.0
 uv run bcflow methods
 ```
 
@@ -340,7 +340,7 @@ Cây trên minh họa một lần chạy xuất cả NetCDF và CSV. Thư mục 
 
 Kết quả lưới có chiều `(time, lat, lon)`, ô không có dữ liệu để NaN. CSV lưới ở dạng dài với tọa độ; dung lượng có thể lớn. `scen.csv` theo trạm có thời gian ở hàng và trạm ở cột.
 
-Kiểm tra cả `manifest.json` và `qa.json`, kể cả khi đã có file kết quả. Một biến có thể lỗi trong khi biến khác hoàn tất. Trạng thái từng biến gồm `ok`, `failed`, `cancelled`, `skipped`. Từ bản preview `0.3.0`, có thể dùng `bcflow.results` trong Python để nạp manifest, QA, bảng đánh giá và phân giải đường dẫn đầu ra an toàn (xem [docs/user-guide/python-api.md](docs/user-guide/python-api.md)).
+Kiểm tra cả `manifest.json` và `qa.json`, kể cả khi đã có file kết quả. Một biến có thể lỗi trong khi biến khác hoàn tất. Trạng thái từng biến gồm `ok`, `failed`, `cancelled`, `skipped`. Từ bản `0.3.0`, có thể dùng `bcflow.results` trong Python để nạp manifest, QA, bảng đánh giá và phân giải đường dẫn đầu ra an toàn (xem [docs/user-guide/python-api.md](docs/user-guide/python-api.md)).
 
 ## 9. Theo dõi và hủy tác vụ
 
@@ -393,7 +393,7 @@ Với `run --json`, stdout là từng dòng đối tượng JSON; dòng cuối l
 
 ## 12. Tài liệu đọc tiếp và kiểm tra cho người phát triển
 
-- [Cổng tài liệu người dùng (preview 0.3.0)](docs/user-guide/README.md): mục lục và bảng chọn nhanh toàn bộ bộ tài liệu.
+- [Cổng tài liệu người dùng (0.3.0)](docs/user-guide/README.md): mục lục và bảng chọn nhanh toàn bộ bộ tài liệu.
 - [Dữ liệu đầu vào và quy ước cấu hình](docs/user-guide/input-data-and-conventions.md): bố cục trạm/lưới, đơn vị, trục thời gian, `custom_variables`, đa biến và mã QA.
 - [Hướng dẫn CLI](docs/user-guide/cli.md): toàn bộ lệnh, NDJSON `--json`, `--cancel-file`, tối ưu CPU/RAM và cấu trúc kết quả.
 - [Hướng dẫn Python API](docs/user-guide/python-api.md): `bcflow.service`, `run_pipeline`, `bcflow.native`, `bcflow.results`, `bcflow.evaluate` (11 hoặc 16 chỉ số + `change_signal()`), `bcflow.qa` và `bcflow.cell`.

@@ -245,7 +245,7 @@ Ba mảng đầu vào đều có chiều `(time, station)` trên cùng giai đo�
 
 ### Bảng chỉ số đánh giá (`IDEAL`: 11 chỉ số mặc định, 16 chỉ số khi có `wet_thresh`)
 
-Bản preview `0.3.0` bổ sung **7 chỉ số mới** (đánh dấu **Mới 0.3.0** trong bảng dưới). Hàm `evaluate()` trả về **11 chỉ số** khi `wet_thresh=None` và **16 chỉ số** khi truyền `wet_thresh` (ví dụ cho `precip`); tín hiệu biến đổi khí hậu được tính riêng qua `change_signal()`:
+Bản `0.3.0` bổ sung **7 chỉ số mới** (đánh dấu **Mới 0.3.0** trong bảng dưới). Hàm `evaluate()` trả về **11 chỉ số** khi `wet_thresh=None` và **16 chỉ số** khi truyền `wet_thresh` (ví dụ cho `precip`); tín hiệu biến đổi khí hậu được tính riêng qua `change_signal()`:
 
 | Chỉ số (`metric`) | Giá trị lý tưởng | Phiên bản | Điều kiện tính | Ý nghĩa |
 | :--- | :---: | :---: | :--- | :--- |

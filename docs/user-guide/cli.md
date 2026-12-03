@@ -45,7 +45,7 @@ Hai cách gọi tương đương nhau trên mọi hệ điều hành (`src/bcflo
 In phiên bản `bcflow` hiện đang cài đặt rồi thoát với mã `0`:
 
 ```bash
-uv run bcflow --version   # Hiện tại in: bcflow 0.2.0
+uv run bcflow --version   # In: bcflow 0.3.0
 ```
 
 ### 2.2. `bcflow methods [--json]`
