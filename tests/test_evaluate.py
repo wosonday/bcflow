@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+from time import perf_counter
+
 import numpy as np
 import pandas as pd
 import xarray as xr
-from time import perf_counter
 
-from bcflow.evaluate import change_signal, evaluate, obs_on_model_dates, paired_series, summarize
+from bcflow.evaluate import (
+    change_signal,
+    evaluate,
+    obs_on_model_dates,
+    paired_series,
+    summarize,
+)
 
 rng = np.random.default_rng(0)
 

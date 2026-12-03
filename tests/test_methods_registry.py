@@ -6,6 +6,7 @@ import importlib.util
 from importlib import import_module
 
 import pytest
+
 from bcflow.discovery import METHOD_CATALOG
 from bcflow.methods import (
     METHOD_REGISTRY,

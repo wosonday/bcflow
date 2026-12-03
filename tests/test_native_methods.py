@@ -12,7 +12,11 @@ import xarray as xr
 from scipy import stats
 
 from bcflow.cell import CellPlan, run_cell
-from bcflow.native import ParametricQuantileMapping, PowerTransformation, VarianceScaling
+from bcflow.native import (
+    ParametricQuantileMapping,
+    PowerTransformation,
+    VarianceScaling,
+)
 from bcflow.variables import DEFAULTS
 
 

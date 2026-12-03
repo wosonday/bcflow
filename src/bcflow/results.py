@@ -7,9 +7,12 @@ import json
 import os
 import stat
 from pathlib import Path, PureWindowsPath
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .config_loader import _resolve_paths
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 MAX_JSON_BYTES = 8 * 1024 * 1024
 
@@ -183,7 +186,7 @@ def read_qa(manifest_path: str | Path) -> list[dict]:
 
 def read_evaluation(
     manifest_path: str | Path, variable: str, *, max_rows: int = 50000
-) -> "pd.DataFrame":
+) -> pd.DataFrame:
     """Read at most max_rows declared CSV rows, marking attrs['truncated'].
 
     Metrics require metric/raw/corrected and either station identifiers or grid
@@ -248,7 +251,7 @@ def read_evaluation(
     return data
 
 
-def finite_values(data: "pd.DataFrame") -> "pd.DataFrame":
+def finite_values(data: pd.DataFrame) -> pd.DataFrame:
     """Return a copy with infinite numeric values replaced by NaN."""
     cleaned = data.copy()
     columns = cleaned.select_dtypes(include="number").columns
