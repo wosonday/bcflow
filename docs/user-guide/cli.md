@@ -45,7 +45,7 @@ Hai cách gọi tương đương nhau trên mọi hệ điều hành (`src/bcflo
 In phiên bản `bcflow` hiện đang cài đặt rồi thoát với mã `0`:
 
 ```bash
-uv run bcflow --version
+uv run bcflow --version   # Hiện tại in: bcflow 0.2.0
 ```
 
 ### 2.2. `bcflow methods [--json]`
@@ -57,13 +57,13 @@ Liệt kê toàn bộ **14 phương pháp** hiệu chỉnh sai số đã đăng 
 
 | Trường JSON | Kiểu | Ý nghĩa |
 | :--- | :--- | :--- |
-| `name` | `string` | Tên khóa dùng trong `correction.<var>.method` hoặc `targets[].method` |
+| `name` | `string` | Tên khóa dùng trong `correction.<var>.method`, `targets[].method` hoặc `post[].method` (cho `extreme_values`) |
 | `class` | `string` | Tên lớp Python thực thi (từ `xsdba.adjustment` hoặc `bcflow.native`) |
 | `summary` | `string` | Mô tả ngắn của thuật toán |
 | `family` | `string` | Họ thực thi: `"train_adjust"`, `"adjust_only"` hoặc `"post"` |
 | `min_vars` | `integer` | Số biến tối thiểu (`1` cho đơn biến, `2` cho đa biến) |
 | `supports_projection` | `boolean` | Có hỗ trợ chiếu sang chuỗi tương lai `sim` hay không (`false` chỉ với `otc`) |
-| `native_adapt_freq` | `boolean` | Có hỗ trợ truyền trực tiếp `adapt_freq_thresh` trong `train_params` hay không |
+| `native_adapt_freq` | `boolean` | Có hỗ trợ `adapt_freq_thresh` nội sinh hay không (`train_params.adapt_freq_thresh` cho EQM/DQM/QDM; `adjust_params.adapt_freq_thresh` cho `dotc` và `otc`) |
 | `uses_quantiles` | `boolean` | Có dùng phân vị hay không (quyết định áp dụng `jitter_under_thresh` và tham số phân vị mặc định) |
 | `extra` | `string \| null` | Gói phụ thuộc tùy chọn cần cài thêm (`"POT"` cho `otc`/`dotc`, `null` cho các phương pháp còn lại) |
 
@@ -101,6 +101,9 @@ Mã thoát: `0`.
 Mô tả nhanh một tệp dữ liệu hoặc thư mục trạm để hỗ trợ điền đúng `var_map`, `units`, `lat_name`/`lon_name`/`time_name` (`src/bcflow/service.py`):
 
 ```bash
+# Sinh bộ dữ liệu thử vào data/toy/ trước khi chạy các lệnh minh họa bên dưới
+uv run python scripts/make_toy_data.py
+
 uv run bcflow inspect data/toy/obs_grid.nc
 uv run bcflow inspect data/toy/weather --json
 ```
@@ -108,8 +111,8 @@ uv run bcflow inspect data/toy/weather --json
 Hỗ trợ 3 loại đầu vào (`kind`):
 
 1. **`raster`** (`.nc`, `.nc4`, `.netcdf`, `.zarr` hoặc thư mục chứa `.zgroup`/`zarr.json`): trả về `format` (`"netcdf"` hoặc `"zarr"`), danh sách `variables` (`name`, `dims`, `shape`, `units`, `long_name`), `coords` (`dims`, `size`) và `time` (`start`, `end`, `n`, `calendar`).
-2. **`table`** (`.csv`): trả về `columns`, `n_rows`, và `time` (nếu có cột `date` hoặc `time`, `calendar: "standard"`).
-3. **`station_folder`** (thư mục chứa các tệp `*.csv`): trả về `n_files`, danh sách `stations` (tên tệp không gồm `.csv`) và `sample` (kết quả inspect của tệp đầu tiên).
+2. **`table`** (`.csv`): trả về `columns`, `n_rows`, và `time` (nếu có cột `date` hoặc `time`, `calendar: "standard"`; trả về `null` nếu không có cột này hoặc cột không có giá trị thời gian hợp lệ nào phân tích được).
+3. **`station_folder`** (thư mục trạm): trả về `n_files`, danh sách `stations` (tên tệp `*.csv` không gồm phần mở rộng) và `sample` (kết quả inspect của tệp đầu tiên). Một thư mục trống (hoặc không có tệp `.csv` nào) vẫn được chấp nhận và trả về `kind: "station_folder"`, `n_files: 0`, `stations: []`, `sample: null`.
 
 Mã thoát:
 
@@ -121,8 +124,11 @@ Mã thoát:
 Kiểm tra toàn diện tệp cấu hình YAML/JSON **mà không chạy hiệu chỉnh**, gom toàn bộ lỗi trong một lần chạy (`service.validate_config_file()`):
 
 ```bash
-uv run bcflow validate configs/cnrm_obs_vietnam.yaml
+# Đảm bảo đã chạy `uv run python scripts/make_toy_data.py` trước khi dùng các cấu hình toy
 uv run bcflow validate configs/example_multivariate_stations.yaml --json
+
+# Cấu hình thực tế (cần bộ dữ liệu OBS.Vietnam và GCM riêng, xem HUONG_DAN_SU_DUNG.md)
+uv run bcflow validate configs/cnrm_obs_vietnam.yaml
 ```
 
 Các tầng kiểm tra theo thứ tự:
@@ -131,7 +137,7 @@ Các tầng kiểm tra theo thứ tự:
 2. **Kiểm tra lược đồ Pydantic** (`load_config`): kiểm tra kiểu dữ liệu, khóa thừa (`extra="forbid"`), `stations` XOR `grid`, `periods`, `custom_variables`, `targets`, `mbcn` với `group: none`, v.v.
 3. **Kiểm tra ngữ nghĩa** (`_semantic_errors`):
    - Phương pháp đã đăng ký, đúng họ (`post` chỉ dùng trong `post:`, `adjust_only` không nhận `train_params`), đủ số biến `min_vars`, hỗ trợ `projection` khi dùng `targets:`, và gói tùy chọn (`POT`) đã cài đặt.
-   - Tồn tại tệp `stations.metadata`/`stations.data_dir` (và có ít nhất 1 tệp khớp `file_pattern`), hoặc tệp `grid.path` (mở được từng biến trong `grid.var_map` và đơn vị hợp lệ với Pint).
+   - Tồn tại tệp `stations.metadata`/`stations.data_dir` (và có ít nhất 1 tệp khớp `file_pattern`), hoặc tệp `grid.path` (mở được từng biến đã chọn trong `variables` trên lưới tham chiếu và đơn vị hợp lệ với Pint; các mục dư trong `grid.var_map` không nằm trong `variables` vẫn được phép).
    - Tồn tại toàn bộ tệp `model.hist` và `model.sim` sau khi thay `{var}`.
 4. **Kiểm tra dữ liệu trạm và độ phủ** (`_data_checks`, chỉ chạy khi không có lỗi ở 3 tầng trên và nguồn là `stations:`): nạp từng biến trạm và chạy `check_coverage()` để cảnh báo sớm trạm thiếu tệp/cột, giá trị `-99`, độ phủ `< min_coverage`, hoặc kỳ hiệu chỉnh `< 30` năm (không mở tệp mô hình nên chạy rất nhanh).
 
@@ -141,9 +147,7 @@ Cấu trúc JSON trả về khi dùng `--json`:
 {
   "valid": true,
   "variables": ["precip", "tmax"],
-  "errors": [
-    {"variable": "precip", "loc": ["model", "hist"], "message": "..."}
-  ],
+  "errors": [],
   "warnings": [
     {
       "variable": "precip",
@@ -156,6 +160,8 @@ Cấu trúc JSON trả về khi dùng `--json`:
 }
 ```
 
+Khi `"valid": false`, mỗi phần tử trong `"errors"` có dạng `{"variable": "precip", "loc": ["model", "hist"], "message": "..."}` (với `"variable"` là `null` cho lỗi cấp cấu hình).
+
 Mã thoát:
 
 - `0`: cấu hình hợp lệ (`valid: true`, vẫn được phép có `warnings`).
@@ -166,8 +172,11 @@ Mã thoát:
 Chạy toàn bộ pipeline hiệu chỉnh, đánh giá và ghi tệp kết quả ra đĩa:
 
 ```bash
-uv run bcflow run configs/cnrm_obs_vietnam.yaml
+# Đảm bảo đã chạy `uv run python scripts/make_toy_data.py` trước khi chạy cấu hình toy
 uv run bcflow run configs/example_grid.yaml --json
+
+# Cấu hình thực tế (cần bộ dữ liệu OBS.Vietnam và GCM riêng)
+uv run bcflow run configs/cnrm_obs_vietnam.yaml
 uv run bcflow run configs/cnrm_obs_vietnam.yaml --cancel-file /tmp/bcflow.cancel
 ```
 
@@ -175,7 +184,7 @@ uv run bcflow run configs/cnrm_obs_vietnam.yaml --cancel-file /tmp/bcflow.cancel
 
 - **Terminal tương tác (`stderr.isatty()` = `True`, không có `--json`)**: hiển thị thanh tiến độ `tqdm` động trên `stderr` cho giai đoạn `scanning_reference` và tiến độ theo ô/block (`block_index` / `total_cells`), kèm nhãn `worker_selection` ở postfix; báo cáo QA và tổng kết từng biến in ra `stdout` khi xong.
 - **Không phải TTY (redirect log / CI, không có `--json`)**: in từng dòng tiến độ thuần dạng `[<elapsed>s] <message>` ra `stderr` (không dùng thanh `tqdm`); báo cáo tổng kết in ra `stdout`.
-- **Chế độ máy đọc (`--json`)**: `stdout` **chỉ** chứa các dòng NDJSON thuần ASCII (mỗi dòng 1 đối tượng JSON, flush ngay lập tức); mọi cảnh báo thư viện hoặc traceback đi ra `stderr`.
+- **Chế độ máy đọc (`--json`)**: `stdout` **chỉ** chứa các dòng đối tượng JSON thuần ASCII (mỗi dòng 1 đối tượng, flush ngay lập tức); mọi cảnh báo thư viện hoặc traceback đi ra `stderr`. **Giới hạn hiện tại:** nếu một chỉ số đánh giá cho ra số thực không hữu hạn (ví dụ `NaN` đối với `annual_cycle_rmse` trên chuỗi rất ngắn dưới 1 năm), bộ tuần tự hóa JSON mặc định của Python xuất chữ `NaN` nguyên văn trong sự kiện `qa`, khiến các trình phân tích JSON nghiêm ngặt (bao gồm `JobManager` của ứng dụng web) từ chối dòng đó.
 
 #### Cơ chế hủy an toàn (Ctrl+C và `--cancel-file`)
 
@@ -188,8 +197,8 @@ uv run bcflow run configs/cnrm_obs_vietnam.yaml --cancel-file /tmp/bcflow.cancel
 | Exit code | `status` | Ý nghĩa |
 | :--- | :--- | :--- |
 | `0` | `"ok"` | Chạy xong, không có `QACheck` nào ở trạng thái `fail` (cho phép `warn`) |
-| `1` | `"failed"` | Pipeline đã chạy nhưng có ít nhất một biến/target hoặc bước ghi tệp bị `fail` |
-| `2` | `"error"` | Không thể khởi chạy (cấu hình sai/không đọc được, hoặc không tạo được thư mục `output.path`) |
+| `1` | `"failed"` | Pipeline đã qua bước đọc/xác thực lược đồ cấu hình và bắt đầu chạy, nhưng có ít nhất một biến/target bị `fail` (ví dụ lỗi tương thích phương pháp, thiếu tệp mô hình khi mở lúc chạy target, hoặc lỗi ghi tệp của biến) |
+| `2` | `"error"` | Lỗi tải/xác thực lược đồ cấu hình (`load_config_file` / `load_config`) hoặc lỗi lưu trữ cấp lượt chạy (ví dụ không tạo được thư mục `output.path`) |
 | `130` | `"cancelled"` | Bị hủy bởi người dùng (`Ctrl+C` hoặc `--cancel-file`) |
 
 ## 3. Đặc tả luồng sự kiện NDJSON (`run --json`)
@@ -306,7 +315,7 @@ Mỗi lần chạy tạo một thư mục mới không ghi đè `<output.path>/r
 - **`hist_eval.nc` / `hist_eval.csv`**: ba chuỗi `obs`, `raw` (mô hình lịch sử gốc) và `corrected` (mô hình lịch sử sau hiệu chỉnh) ghép đúng ngày trên kỳ `calibration` và `validation`, có tọa độ/cột `period`.
   - Chế độ trạm: `hist_eval.csv` có cột `time, station, period, obs, raw, corrected`.
   - Chế độ lưới: `hist_eval.nc` có chiều `(time, lat, lon)` kèm biến `period(time)`; `hist_eval.csv` có cột `time, lat, lon, period, obs, raw, corrected`.
-- **`evaluation.csv`**: bảng dài đánh giá trước/sau gồm 7 cột `period, station, metric, ideal, raw, corrected, improved` (`src/bcflow/evaluate.py`). Phiên bản `0.3.0` tính tối đa **16 chỉ số**:
+- **`evaluation.csv`**: bảng dài đánh giá trước/sau gồm 7 cột `period, station, metric, ideal, raw, corrected, improved` (`src/bcflow/evaluate.py`). Hàm `evaluate()` trả về **11 chỉ số** khi không có `wet_thresh` và **16 chỉ số** khi có `wet_thresh` (như `precip`):
 
 | # | Chỉ số (`metric`) | `ideal` | Điều kiện áp dụng và ý nghĩa |
 | :--- | :--- | :--- | :--- |
@@ -319,10 +328,10 @@ Mỗi lần chạy tạo một thư mục mới không ghi đè `<output.path>/r
 | 7 | `qq_rmse` | `0.0` | RMSE giữa 99 phân vị 1%..99% của mô hình và quan trắc |
 | 8 | `rmse` | `0.0` | RMSE ghép từng ngày trên các ngày chung (phản ánh cả pha thời tiết với GCM tự do) |
 | 9 | `annual_cycle_rmse` | `0.0` | RMSE của 12 trung bình khí hậu tháng (VALUE; cần ít nhất 1 năm dương lịch đủ) |
-| 10 | `lag1_autocorr_diff` | `0.0` | Hiệu hệ số tự tương quan trễ 1 ngày: `r1(model) - r1(obs)` (VALUE) |
+| 10 | `lag1_autocorr_diff` | `0.0` | Hiệu hệ số tự tương quan trễ 1 giữa các bản ghi liền kề trong chuỗi đầu vào: `r1(model) - r1(obs)` (VALUE; không chèn mốc thời gian bị thiếu nên khoảng trống dữ liệu có thể ảnh hưởng) |
 | 11 | `ks_stat` | `0.0` | Khoảng cách cực đại giữa hai hàm phân bố tích lũy thực nghiệm (Kolmogorov–Smirnov) |
 | 12 | `wet_day_freq_diff` | `0.0` | Hiệu tần suất ngày mưa `>= wet_thresh` (chỉ tính cho `precip`) |
 | 13 | `rx1day_bias` | `0.0` | Sai lệch trung bình năm của lượng mưa ngày lớn nhất `Rx1day` (ETCCDI; chỉ `precip`, cần >= 1 năm đủ) |
 | 14 | `r95p_bias` | `0.0` | Sai lệch trung bình năm của tổng mưa vượt ngưỡng p95 ngày mưa quan trắc `R95p` (ETCCDI; chỉ `precip`, cần >= 1 năm đủ) |
-| 15 | `cdd_bias` | `0.0` | Sai lệch trung bình năm của chuỗi ngày khô dài nhất `CDD` (ETCCDI; chỉ `precip`, cần >= 1 năm đủ) |
-| 16 | `cwd_bias` | `0.0` | Sai lệch trung bình năm của chuỗi ngày mưa dài nhất `CWD` (ETCCDI; chỉ `precip`, cần >= 1 năm đủ) |
+| 15 | `cdd_bias` | `0.0` | Sai lệch trung bình năm của chuỗi bản ghi khô liền kề dài nhất `CDD` trong chuỗi đầu vào (ETCCDI; chỉ `precip`, cần >= 1 năm đủ; không chèn ngày thiếu nên khoảng trống có thể ảnh hưởng) |
+| 16 | `cwd_bias` | `0.0` | Sai lệch trung bình năm của chuỗi bản ghi mưa liền kề dài nhất `CWD` trong chuỗi đầu vào (ETCCDI; chỉ `precip`, cần >= 1 năm đủ; không chèn ngày thiếu nên khoảng trống có thể ảnh hưởng) |

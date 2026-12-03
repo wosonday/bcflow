@@ -1,6 +1,6 @@
 # Hướng dẫn Python API của bcflow
 
-Tài liệu này mô tả giao diện lập trình Python của **bcflow** (phiên bản `0.3.0`), từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
+Tài liệu này mô tả giao diện lập trình Python của **bcflow** (chuẩn bị cho phiên bản `0.3.0` — preview `0.3.0`, mục `[Unreleased]`), từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
 
 > **Mẹo liên quan:** Nếu bạn muốn thao tác trực quan trên trình duyệt thay vì viết mã Python, xem [Hướng dẫn ứng dụng Web (Streamlit)](web-app.md).
 
@@ -36,7 +36,7 @@ from bcflow._version import bcflow_version
 # Hoặc thông qua tầng service:
 from bcflow.service import bcflow_version as service_version
 
-print(bcflow_version())  # Ví dụ: "0.3.0" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
+print(bcflow_version())  # Ví dụ hiện tại: "0.2.0" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
 ```
 
 Hàm này đọc metadata gói cài đặt qua `importlib.metadata.version("bcflow")` và trả về `"unknown"` nếu gói đang chạy trực tiếp từ cây mã nguồn chưa được cài đặt.
@@ -77,7 +77,7 @@ Cấu trúc `dict` trả về:
 
 ### `run_config_file(path, on_event=None, *, control=None)`
 
-Đọc file cấu hình, xác thực, chạy `run_pipeline(...)` và lưu kết quả bằng `write_run(...)`. Hỗ trợ hủy hợp tác qua `RunControl` (giữ lại các biến đã hoàn tất, loại bỏ biến đang chạy dở và đánh dấu biến chưa chạy là `"skipped"`).
+Đọc file cấu hình, xác thực lược đồ Pydantic (`load_config`), chạy `run_pipeline(...)` rồi lưu kết quả bằng `write_run(...)`. Việc kiểm tra phương pháp và mở tệp dữ liệu mô hình diễn ra trong quá trình thực thi từng target — do đó một tệp mô hình bị thiếu hoặc lỗi phương pháp sẽ tạo ra target ở trạng thái `"failed"` và trả về `exit_code: 1`. Mã `exit_code: 2` chỉ dành cho lỗi đọc/xác thực lược đồ cấu hình và lỗi lưu trữ cấp lượt chạy (ví dụ không tạo được thư mục đích). Hỗ trợ hủy hợp tác qua `RunControl` (giữ lại các biến đã hoàn tất, loại bỏ biến đang chạy dở và đánh dấu biến chưa chạy là `"skipped"`).
 
 Cấu trúc `dict` trả về:
 
@@ -101,8 +101,8 @@ Cấu trúc `dict` trả về:
 Khảo sát nhanh một tệp hoặc thư mục đầu vào để hỗ trợ điền cấu hình. Ném `FileNotFoundError` nếu đường dẫn không tồn tại, hoặc `ValueError` nếu định dạng không được hỗ trợ (`.nc`, `.nc4`, `.netcdf`, `.zarr`, `.csv`, hoặc thư mục chứa `.csv`).
 
 - **Raster (`.nc`, `.nc4`, `.netcdf`, `.zarr`)**: `{"kind": "raster", "path": str, "format": "netcdf" | "zarr", "variables": [{"name", "dims", "shape", "units", "long_name"}], "coords": {name: {"dims", "size"}}, "time": {"start", "end", "n", "calendar"} | None}`.
-- **Bảng (`.csv`)**: `{"kind": "table", "path": str, "columns": [str], "n_rows": int, "time": {"start", "end", "n", "calendar"} | None}`.
-- **Thư mục trạm (thư mục chứa `.csv`)**: `{"kind": "station_folder", "path": str, "n_files": int, "stations": [stem, ...], "sample": <table_dict> | None}`.
+- **Bảng (`.csv`)**: `{"kind": "table", "path": str, "columns": [str], "n_rows": int, "time": {"start", "end", "n", "calendar"} | None}` (`time` là `None` nếu không có cột `date`/`time` hoặc cột không chứa giá trị thời gian hợp lệ nào).
+- **Thư mục trạm**: `{"kind": "station_folder", "path": str, "n_files": int, "stations": [stem, ...], "sample": <table_dict> | None}`. Một thư mục trống (không chứa tệp `.csv` nào) vẫn được chấp nhận và trả về `kind: "station_folder"`, `n_files: 0`, `stations: []`, `sample: None`.
 
 ### `list_methods()` và `config_json_schema()`
 
@@ -130,7 +130,7 @@ Hai phương thức quan trọng trên `PipelineConfig`:
 
 #### `run_pipeline(config, on_event=None, *, control=None) -> dict`
 
-Nhận `config` kiểu `PipelineConfig` hoặc `dict`. Toàn bộ cấu hình được xác thực trước khi bất kỳ biến nào chạy; nếu cấu hình sai sẽ ném `ValueError` (bao gồm `pydantic.ValidationError`). Trong quá trình chạy, lỗi ở một target/biến được cô lập vào danh sách `qa` và không làm dừng các target khác.
+Nhận `config` kiểu `PipelineConfig` hoặc `dict`. Lược đồ cấu hình (`load_config`) được xác thực trước khi bất kỳ biến nào chạy; nếu sai lược đồ sẽ ném `ValueError` (bao gồm `pydantic.ValidationError`). Trong quá trình thực thi từng target, pipeline mới kiểm tra phương pháp và mở tệp dữ liệu (bao gồm tệp mô hình); lỗi ở bước này (ví dụ thiếu tệp mô hình hoặc phương pháp không hợp lệ) được cô lập vào danh sách `qa` như một target thất bại và không làm dừng các target khác.
 
 Giá trị trả về là `dict` gồm 4 khóa:
 
@@ -230,7 +230,7 @@ Module [`src/bcflow/evaluate.py`](../../src/bcflow/evaluate.py) đánh giá mô 
 ### `evaluate(...)`
 
 ```python
-evaluate(
+def evaluate(
     obs: xr.DataArray,
     raw: xr.DataArray,
     corrected: xr.DataArray,
@@ -238,14 +238,14 @@ evaluate(
     wet_thresh: float | None = None,
     period: str = "",
     obs_paired: xr.DataArray | None = None,
-) -> pd.DataFrame
+) -> pd.DataFrame: ...
 ```
 
 Ba mảng đầu vào đều có chiều `(time, station)` trên cùng giai đoạn đánh giá. Kết quả là bảng dạng dài gồm 7 cột: `period`, `station`, `metric`, `ideal`, `raw`, `corrected`, `improved` (`True` nếu `corrected` gần `ideal` ít nhất bằng `raw`, `None` nếu giá trị thiếu).
 
-### Bảng 16 chỉ số đánh giá (`IDEAL`)
+### Bảng chỉ số đánh giá (`IDEAL`: 11 chỉ số mặc định, 16 chỉ số khi có `wet_thresh`)
 
-Phiên bản `0.3.0` bổ sung **7 chỉ số mới** (đánh dấu **Mới 0.3.0** trong bảng dưới):
+Bản preview `0.3.0` bổ sung **7 chỉ số mới** (đánh dấu **Mới 0.3.0** trong bảng dưới). Hàm `evaluate()` trả về **11 chỉ số** khi `wet_thresh=None` và **16 chỉ số** khi truyền `wet_thresh` (ví dụ cho `precip`); tín hiệu biến đổi khí hậu được tính riêng qua `change_signal()`:
 
 | Chỉ số (`metric`) | Giá trị lý tưởng | Phiên bản | Điều kiện tính | Ý nghĩa |
 | :--- | :---: | :---: | :--- | :--- |
@@ -259,14 +259,14 @@ Phiên bản `0.3.0` bổ sung **7 chỉ số mới** (đánh dấu **Mới 0.3.
 | `rmse` | `0.0` | Có sẵn | Mọi biến | RMSE ghép cặp theo ngày chung (nhạy với pha thời tiết của GCM) |
 | `wet_day_freq_diff` | `0.0` | Có sẵn | Cần `wet_thresh` | Hiệu tần suất ngày mưa (`>= wet_thresh`) |
 | `annual_cycle_rmse` | `0.0` | **Mới 0.3.0** | Cần `>= 1` năm đầy đủ | RMSE giữa 12 giá trị trung bình khí hậu tháng (VALUE) |
-| `lag1_autocorr_diff` | `0.0` | **Mới 0.3.0** | Mọi biến (`>= 3` ngày) | Hiệu tự tương quan bậc 1 theo ngày (VALUE) |
+| `lag1_autocorr_diff` | `0.0` | **Mới 0.3.0** | Mọi biến (`>= 3` bản ghi) | Hiệu tự tương quan bậc 1 trên các bản ghi liền kề trong chuỗi đầu vào (VALUE) |
 | `ks_stat` | `0.0` | **Mới 0.3.0** | Mọi biến (`>= 2` giá trị hữu hạn) | Khoảng cách cực đại hai mẫu Kolmogorov-Smirnov giữa hai CDF thực nghiệm |
 | `rx1day_bias` | `0.0` | **Mới 0.3.0** | Cần `wet_thresh` và `>= 1` năm đầy đủ | Sai số trung bình năm của lượng mưa ngày lớn nhất (ETCCDI) |
 | `r95p_bias` | `0.0` | **Mới 0.3.0** | Cần `wet_thresh` và `>= 1` năm đầy đủ | Sai số tổng mưa năm vượt ngưỡng p95 ngày mưa của quan trắc (ETCCDI) |
-| `cdd_bias` | `0.0` | **Mới 0.3.0** | Cần `wet_thresh` và `>= 1` năm đầy đủ | Sai số chuỗi ngày khô liên tiếp dài nhất trung bình năm (`< wet_thresh`, ETCCDI) |
-| `cwd_bias` | `0.0` | **Mới 0.3.0** | Cần `wet_thresh` và `>= 1` năm đầy đủ | Sai số chuỗi ngày mưa liên tiếp dài nhất trung bình năm (`>= wet_thresh`, ETCCDI) |
+| `cdd_bias` | `0.0` | **Mới 0.3.0** | Cần `wet_thresh` và `>= 1` năm đầy đủ | Sai số chuỗi bản ghi khô liền kề dài nhất trung bình năm (`< wet_thresh`, ETCCDI) |
+| `cwd_bias` | `0.0` | **Mới 0.3.0** | Cần `wet_thresh` và `>= 1` năm đầy đủ | Sai số chuỗi bản ghi mưa liền kề dài nhất trung bình năm (`>= wet_thresh`, ETCCDI) |
 
-> **Lưu ý về điều kiện `>= 1` năm đầy đủ:** Một năm lịch được coi là đầy đủ khi có ít nhất 360 ngày (hỗ trợ cả lịch `cftime` như `360_day`, `noleap`), bắt đầu từ ngày 1 tháng 1 và kết thúc vào ngày cuối tháng 12. Nếu chuỗi không có năm đầy đủ nào, các chỉ số năm và `annual_cycle_rmse` trả về `NaN`.
+> **Lưu ý về năm đầy đủ và bản ghi liền kề:** Một năm lịch được coi là đầy đủ khi có ít nhất 360 ngày (hỗ trợ cả lịch `cftime` như `360_day`, `noleap`), bắt đầu từ ngày 1 tháng 1 và kết thúc vào ngày cuối tháng 12; nếu không có năm đầy đủ nào, các chỉ số năm và `annual_cycle_rmse` trả về `NaN`. Riêng `lag1_autocorr_diff`, `cdd_bias` (CDD) và `cwd_bias` (CWD) tính trên các **bản ghi liền kề** trong chuỗi đầu vào (không tự chèn các mốc thời gian bị thiếu, nên khoảng trống dữ liệu có thể ảnh hưởng tới giá trị các chỉ số này).
 
 ### `change_signal`, `paired_series` và `obs_on_model_dates`
 
@@ -286,7 +286,7 @@ Phiên bản `0.3.0` bổ sung **7 chỉ số mới** (đánh dấu **Mới 0.3.
 
 Thay vì dùng `warnings.warn()` dễ bị mất qua stderr, mọi bước xử lý ghi `QACheck` vào cùng một danh sách dùng chung:
 
-- `QACheck(name: str, status: Literal["pass", "warn", "fail"], message: str, context: dict[str, Any] = {})`:
+- `QACheck(name: str, status: Literal["pass", "warn", "fail"], message: str, context: dict[str, Any] = field(default_factory=dict))` (`context` dùng factory tạo từ điển mới cho mỗi thực thể):
   - `is_ok() -> bool`: trả về `True` nếu `status` là `"pass"` hoặc `"warn"`.
   - `as_dict() -> dict`: chuyển sang từ điển tuần tự hóa JSON.
 - `all_pass(checks: list[QACheck]) -> bool`: `True` nếu không có mục `"fail"`.
@@ -301,20 +301,27 @@ Các kiểu dữ liệu và hàm chính:
 
 - `PostStep(method: str, train_params=(), adjust_params=())`: cấu hình bất biến (pickle-safe) cho bước hậu xử lý (`family="post"`, ví dụ `extreme_values`).
 - `CellPlan(target_name, variables, method, group="month", window=1, pool_dims=(), train_params=(), adjust_params=(), post=(), has_projection=True)`: kế hoạch thực thi bất biến cho một khối/ô dữ liệu.
-- `CellResult(scen, trained_ds, qa, timing, clip_counts={}, trained_obj=None, zeros=None, post_trained=())`: kết quả trả về từ `run_cell`.
+- `CellResult(scen, trained_ds, qa, timing, clip_counts=field(default_factory=dict), trained_obj=None, zeros=None, post_trained=())` (`clip_counts` dùng factory tạo từ điển mới cho mỗi thực thể): kết quả trả về từ `run_cell`.
 - `run_cell(plan: CellPlan, *, ref: xr.Dataset, hist: xr.Dataset, sim: xr.Dataset, specs: dict[str, VariableSpec], units: dict[str, str], control: RunControl | None = None, seed: int = SEED, qa: list[QACheck] | None = None) -> CellResult`.
 - `adjust_trained(plan: CellPlan, trained_obj: Any, *, sim: xr.Dataset, ref: xr.Dataset, hist: xr.Dataset, specs: dict[str, VariableSpec], units: dict[str, str], zeros: ZeroHandling | None = None, post_trained=None, qa: list[QACheck] | None = None) -> xr.Dataset`: tái áp dụng Bước 6–7 lên một tập `sim` mới mà không cần huấn luyện lại.
 
 ### Nạp lại tệp `adj.nc` đã lưu
 
-Mỗi lượt chạy thành công lưu tham số huấn luyện vào `<run_dir>/<var>/adj.nc` (NetCDF chứa `trained.ds`). Bạn có thể kiểm tra trực tiếp bằng `xarray` hoặc tái tạo đối tượng hiệu chỉnh bằng `xsdba`:
+Mỗi lượt chạy thành công với phương pháp `train_adjust` lưu tham số huấn luyện vào `<run_dir>/<var>/adj.nc` (NetCDF chứa `trained.ds`). Đoạn mã dưới đây dùng `manifest_path` thu được từ Ví dụ 1 (với cấu hình dùng `quantile_delta_mapping` cho `tmax` như `configs/example_toy.yaml`) cùng `bcflow.results.artifact_path()` để phân giải đường dẫn `adj` đã khai báo rồi tái tạo đối tượng `xsdba`:
 
 ```python
 import xarray as xr
 from xsdba.adjustment import QuantileDeltaMapping
 
-# 1. Xem các tham số đã huấn luyện (ví dụ af, hist_q) trong adj.nc
-adj_ds = xr.open_dataset("outputs/run_20261203_120000/tmax/adj.nc")
+from bcflow.results import artifact_path, load_manifest
+
+# 1. Phân giải tệp adj.nc đã khai báo cho biến tmax từ manifest_path của Ví dụ 1
+#    (yêu cầu lượt chạy đó đã dùng method="quantile_delta_mapping" cho tmax)
+manifest = load_manifest(manifest_path)
+adj_rel = manifest["variables"]["tmax"]["adj"]
+adj_path = artifact_path(manifest_path.parent, adj_rel)
+
+adj_ds = xr.open_dataset(adj_path)
 print(adj_ds)
 
 # 2. Tái tạo đối tượng xsdba để áp dụng cho tập sim mới (cùng đơn vị và trục thời gian chuẩn hóa)
@@ -328,7 +335,13 @@ trained = QuantileDeltaMapping.from_dataset(adj_ds)
 
 ### Ví dụ 1: Chạy pipeline đầy đủ với `RunControl` và ghi kết quả
 
-Ví dụ dưới đây sử dụng cấu hình mẫu [`configs/example_toy.yaml`](../../configs/example_toy.yaml), in tiến trình theo thời gian thực, hỗ trợ hủy qua tệp `cancel.request`, và lưu toàn bộ kết quả ra đĩa.
+Trước khi chạy ví dụ với cấu hình mẫu [`configs/example_toy.yaml`](../../configs/example_toy.yaml), hãy sinh dữ liệu thử một lần bằng:
+
+```bash
+uv run python scripts/make_toy_data.py
+```
+
+Ví dụ dưới đây in tiến trình theo thời gian thực, hỗ trợ hủy qua tệp `cancel.request`, lưu toàn bộ kết quả ra đĩa và đọc lại trạng thái từ `manifest.json` (hiển thị cả lỗi ghi đĩa nếu phát sinh trong `write_run`):
 
 ```python
 from pathlib import Path
@@ -336,6 +349,7 @@ from pathlib import Path
 from bcflow import all_pass, load_config, run_pipeline, write_run
 from bcflow.config_loader import load_config_file
 from bcflow.progress import RunControl
+from bcflow.results import load_manifest
 
 
 def on_event(event: dict) -> None:
@@ -359,8 +373,12 @@ control = RunControl(on_event=on_event, cancel_file="outputs/cancel.request")
 out = run_pipeline(cfg, control=control)
 
 manifest_path = write_run(out, cfg.output, config=raw, control=control)
+manifest = load_manifest(manifest_path)
 print("Manifest:", manifest_path)
-print("Trạng thái biến:", out["variable_statuses"])
+print(
+    "Trạng thái biến (sau ghi):",
+    {var: info["status"] for var, info in manifest["variables"].items()},
+)
 print("Tất cả QA đạt:", all_pass(out["qa"]))
 ```
 

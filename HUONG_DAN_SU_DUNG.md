@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng dự án bias-correction / bcflow
 
-Tài liệu Quick-Start Cookbook cho `bcflow 0.3.0`. Các lệnh bên dưới chạy tại thư mục gốc `D:\Project\bias-correction` bằng PowerShell, trừ khi có chỉ dẫn khác. Để tra cứu chi tiết từng mảng (quy ước dữ liệu, CLI, Python API, giao diện web), xem [cổng tài liệu người dùng](docs/user-guide/README.md).
+Tài liệu Quick-Start Cookbook chuẩn bị cho `bcflow 0.3.0` (preview `0.3.0`, mục `[Unreleased]` trong `CHANGELOG.md`; `bcflow --version` hiện tại vẫn báo `bcflow 0.2.0` trước khi phát hành `0.3.0`). Các lệnh bên dưới chạy tại thư mục gốc `D:\Project\bias-correction` bằng PowerShell, trừ khi có chỉ dẫn khác. Để tra cứu chi tiết từng mảng (quy ước dữ liệu, CLI, Python API, giao diện web), xem [cổng tài liệu người dùng](docs/user-guide/README.md).
 
 ## 1. Dự án gồm những gì?
 
@@ -41,7 +41,7 @@ Kiểm tra CLI sau khi cài:
 
 ```powershell
 uv run bcflow --help
-uv run bcflow --version
+uv run bcflow --version   # Hiện tại in: bcflow 0.2.0
 uv run bcflow methods
 ```
 
@@ -335,12 +335,12 @@ Cây trên minh họa một lần chạy xuất cả NetCDF và CSV. Thư mục 
 | `qa.json` | Kết quả kiểm tra có trạng thái `pass`, `warn`, `fail` và thông điệp |
 | `<biến>/scen.nc` hoặc `scen.csv` | Chuỗi `model.sim` sau hiệu chỉnh |
 | `<biến>/adj.nc` | Bộ tham số đã huấn luyện, nếu phương pháp trả về đối tượng adjustment |
-| `<biến>/evaluation.csv` | 16 chỉ số đánh giá trước và sau hiệu chỉnh (`bcflow.evaluate`), nếu có |
+| `<biến>/evaluation.csv` | Chỉ số đánh giá trước và sau hiệu chỉnh từ `bcflow.evaluate` (11 chỉ số không có `wet_thresh`, 16 chỉ số khi có `wet_thresh` như `precip`), nếu có; `change_signal()` trả về một dataset riêng |
 | `<biến>/hist_eval.nc` hoặc `.csv` | Quan trắc, mô hình lịch sử thô và đã hiệu chỉnh: `obs`, `raw`, `corrected`, kèm nhãn `period` |
 
 Kết quả lưới có chiều `(time, lat, lon)`, ô không có dữ liệu để NaN. CSV lưới ở dạng dài với tọa độ; dung lượng có thể lớn. `scen.csv` theo trạm có thời gian ở hàng và trạm ở cột.
 
-Kiểm tra cả `manifest.json` và `qa.json`, kể cả khi đã có file kết quả. Một biến có thể lỗi trong khi biến khác hoàn tất. Trạng thái từng biến gồm `ok`, `failed`, `cancelled`, `skipped`. Từ `0.3.0`, có thể dùng `bcflow.results` trong Python để nạp manifest, QA, bảng đánh giá và phân giải đường dẫn đầu ra an toàn (xem [docs/user-guide/python-api.md](docs/user-guide/python-api.md)).
+Kiểm tra cả `manifest.json` và `qa.json`, kể cả khi đã có file kết quả. Một biến có thể lỗi trong khi biến khác hoàn tất. Trạng thái từng biến gồm `ok`, `failed`, `cancelled`, `skipped`. Từ bản preview `0.3.0`, có thể dùng `bcflow.results` trong Python để nạp manifest, QA, bảng đánh giá và phân giải đường dẫn đầu ra an toàn (xem [docs/user-guide/python-api.md](docs/user-guide/python-api.md)).
 
 ## 9. Theo dõi và hủy tác vụ
 
@@ -369,7 +369,7 @@ uv run bcflow methods --json
 uv run bcflow run configs/example_toy.yaml --json
 ```
 
-Với `run --json`, stdout là từng dòng sự kiện JSON; dòng cuối là `run_finished`. Các lệnh `validate`, `inspect`, `methods` với `--json` trả một tài liệu JSON. `schema` luôn xuất JSON Schema. Log thư viện và lỗi chẩn đoán đi ra stderr.
+Với `run --json`, stdout là từng dòng đối tượng JSON; dòng cuối là `run_finished`. Các lệnh `validate`, `inspect`, `methods` với `--json` trả một tài liệu JSON. `schema` luôn xuất JSON Schema. Log thư viện và lỗi chẩn đoán đi ra stderr. **Giới hạn hiện tại của `run --json`:** nếu một chỉ số đánh giá sinh giá trị không hữu hạn (ví dụ `NaN` với `annual_cycle_rmse` trên chuỗi ngắn hơn 1 năm), bộ xuất JSON mặc định của Python in nguyên chữ `NaN` trong sự kiện `qa`, khiến các trình phân tích JSON nghiêm ngặt (bao gồm `JobManager` của giao diện web) từ chối.
 
 Ứng dụng cha có thể truyền `--cancel-file PATH`; khi file đó xuất hiện, CLI yêu cầu dừng tại checkpoint tiếp theo. Chọn đường dẫn mới cho từng tác vụ và bảo đảm file chưa tồn tại trước khi chạy. Xem đầy đủ đặc tả CLI và NDJSON tại [docs/user-guide/cli.md](docs/user-guide/cli.md), hoặc gọi trực tiếp qua Python tại [docs/user-guide/python-api.md](docs/user-guide/python-api.md).
 
@@ -393,10 +393,10 @@ Với `run --json`, stdout là từng dòng sự kiện JSON; dòng cuối là `
 
 ## 12. Tài liệu đọc tiếp và kiểm tra cho người phát triển
 
-- [Cổng tài liệu người dùng (0.3.0)](docs/user-guide/README.md): mục lục và bảng chọn nhanh toàn bộ bộ tài liệu.
+- [Cổng tài liệu người dùng (preview 0.3.0)](docs/user-guide/README.md): mục lục và bảng chọn nhanh toàn bộ bộ tài liệu.
 - [Dữ liệu đầu vào và quy ước cấu hình](docs/user-guide/input-data-and-conventions.md): bố cục trạm/lưới, đơn vị, trục thời gian, `custom_variables`, đa biến và mã QA.
 - [Hướng dẫn CLI](docs/user-guide/cli.md): toàn bộ lệnh, NDJSON `--json`, `--cancel-file`, tối ưu CPU/RAM và cấu trúc kết quả.
-- [Hướng dẫn Python API](docs/user-guide/python-api.md): `bcflow.service`, `run_pipeline`, `bcflow.native`, `bcflow.results`, 16 chỉ số `bcflow.evaluate`, `bcflow.qa` và `bcflow.cell`.
+- [Hướng dẫn Python API](docs/user-guide/python-api.md): `bcflow.service`, `run_pipeline`, `bcflow.native`, `bcflow.results`, `bcflow.evaluate` (11 hoặc 16 chỉ số + `change_signal()`), `bcflow.qa` và `bcflow.cell`.
 - [Hướng dẫn ứng dụng Web Streamlit](docs/user-guide/web-app.md) và [README giao diện web](app/README.md): vòng đời tác vụ, bản nháp và xem kết quả.
 - [README dự án](README.md): tổng quan thiết kế, bảng 14 phương pháp và giao thức JSON.
 - [Cấu hình trạm mẫu](configs/example_toy.yaml), [cấu hình lưới mẫu](configs/example_grid.yaml), [đa biến theo trạm](configs/example_multivariate_stations.yaml), [hậu xử lý cực trị](configs/example_post_extreme_values.yaml), [CNRM + OBS.Vietnam](configs/cnrm_obs_vietnam.yaml).

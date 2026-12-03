@@ -4,9 +4,9 @@ Pipeline hiệu chỉnh sai số khí hậu/thủy văn (bias correction), xây 
 [xsdba](https://github.com/Ouranosinc/xsdba), điều khiển bằng một file cấu hình
 YAML hoặc JSON thay vì sửa code Python trực tiếp.
 
-Các thay đổi của bản 0.3.0: [CHANGELOG.md](CHANGELOG.md).
+Các thay đổi chuẩn bị cho bản `0.3.0` (`[Unreleased]`): [CHANGELOG.md](CHANGELOG.md) (metadata gói cài đặt và `bcflow --version` hiện tại vẫn báo `bcflow 0.2.0` trước khi phát hành `0.3.0`).
 
-## Bộ tài liệu hướng dẫn người dùng (0.3.0)
+## Bộ tài liệu hướng dẫn người dùng (preview 0.3.0)
 
 Xem cổng tài liệu đầy đủ tại [docs/user-guide/README.md](docs/user-guide/README.md):
 
@@ -416,9 +416,9 @@ src/bcflow/
     regrid.py         Regrid GCM về lưới quan trắc: nearest, idw, bilinear, bicubic,
                       conservative, patch
     units.py          Kiểm tra và đổi đơn vị (K -> degC, kg m-2 s-1 -> mm/d)
-    evaluate.py       Đánh giá trước/sau hiệu chỉnh (16 chỉ số) và tín hiệu biến đổi khí hậu
+    evaluate.py       Đánh giá trước/sau hiệu chỉnh (11 hoặc 16 chỉ số) và tín hiệu biến đổi khí hậu
     cell.py           API hiệu chỉnh cấp ô/chuỗi điểm
-    adjust.py         run_variable — mọi bước cho một biến hoặc một target đa biến
+    adjust.py         run_variable, run_target — mọi bước cho một biến đơn lẻ hoặc một target đa biến
     progress.py       RunControl và sự kiện tiến độ/hủy hợp tác
     resources.py      Ước lượng CPU/RAM khả dụng cho gridded workers
     pipeline.py       run_pipeline — chạy mọi biến, cô lập lỗi, phát sự kiện tiến độ
@@ -444,8 +444,8 @@ configs/
 ## Giao tiếp với frontend và tự động hóa (JSON)
 
 Giao diện web Streamlit (`app/`) và các công cụ tự động hóa gọi `bcflow` như một tiến trình con và đọc stdout.
-Với `--json`, stdout chỉ chứa JSON (thuần ASCII, không phụ thuộc bảng mã của
-Windows); cảnh báo của thư viện và traceback đi ra stderr.
+Với `--json`, stdout chỉ chứa các đối tượng JSON theo từng dòng (thuần ASCII, không phụ thuộc bảng mã của
+Windows); cảnh báo của thư viện và traceback đi ra stderr. **Giới hạn hiện tại:** nếu một chỉ số đánh giá cho ra số không hữu hạn (ví dụ `NaN` trên chuỗi rất ngắn dưới 1 năm đối với `annual_cycle_rmse`), bộ tuần tự hóa JSON mặc định của Python sẽ xuất chữ `NaN` trong sự kiện `qa`, và các trình phân tích JSON nghiêm ngặt (bao gồm `JobManager` của ứng dụng web) sẽ từ chối dòng đó.
 
 | Lệnh                            | stdout khi có `--json`                                       | Mã thoát                                                      |
 | ------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------- |

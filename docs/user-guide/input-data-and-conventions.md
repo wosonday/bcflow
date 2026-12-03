@@ -84,11 +84,11 @@ variables: [tmean, pet]
 Quy tắc bắt buộc đối với `custom_variables`:
 
 - Tên biến không được rỗng hoặc chỉ gồm khoảng trắng.
-- **Không được trùng tên** với 6 biến chuẩn (`precip`, `tmax`, `tmin`, `wind`, `solar`, `humidity`); để ghi đè thuộc tính của biến chuẩn hãy dùng `correction.<var>`.
+- **Không được trùng tên** với 6 biến chuẩn (`precip`, `tmax`, `tmin`, `wind`, `solar`, `humidity`). Để ghi đè tham số hiệu chỉnh cho biến chuẩn, dùng `correction.<var>` (`CorrectionConfig`, chỉ hỗ trợ các trường: `method`, `group`, `window`, `pool_dims`, `adapt_freq`, `adapt_freq_thresh`, `train_params`, `adjust_params`, `post`, `regrid`, `regrid_params` — **không** hỗ trợ ghi đè `units`, `kind` hay `bounds`).
 - Bắt buộc khai báo `units` (chuỗi đơn vị CF/Pint) và `kind` (`"+"` cộng tính hoặc `"*"` nhân tính).
 - `bounds`: cặp `[min, max]` (mặc định `[null, null]`). Nếu cả hai đều khác `null` thì `min <= max`.
 - **Ràng buộc `kind: "*"`**: bắt buộc cận dưới `bounds[0]` khác `null` và `>= 0.0` (tránh chia 0 hoặc đổi dấu trong phép nhân).
-- Các trường tùy chọn khác: `adapt_freq` (`false`), `adapt_freq_thresh` (`null`), `jitter_under_thresh` (`null`), `regrid` (`"bilinear"`), `regrid_params` (`{}`). Nếu bật `adapt_freq: true` thì bắt buộc phải đặt `adapt_freq_thresh`.
+- Các trường tùy chọn khác: `adapt_freq` (`false`), `adapt_freq_thresh` (`null`), `jitter_under_thresh` (`null`), `regrid` (`"bilinear"`), `regrid_params` (`{}`). Với bất kỳ biến nào được chọn trong `variables`, nếu `adapt_freq: true` sau khi hợp nhất `VariableSpec` thì bắt buộc phải có `adapt_freq_thresh`.
 
 ## 3. Dữ liệu quan trắc trạm (`stations:`)
 
@@ -119,7 +119,7 @@ stations:
 - Mỗi tệp trạm trong `stations.data_dir` là CSV (`utf-8-sig`), chuẩn hóa tên cột về chữ thường:
   - Bắt buộc có cột `date` và cột trùng tên biến trong `variables` (ví dụ `precip`, `tmax`).
   - Giá trị không phải số được ép về `NaN` (`errors="coerce"`).
-  - Nếu có **ngày trùng lặp** trong cùng một tệp trạm, `bcflow` gom theo ngày (`groupby(level=0).first()`) rồi sắp xếp tăng dần theo thời gian — tức lấy dòng đầu tiên của ngày đó sau khi sắp xếp chỉ số ngày.
+  - Nếu có **ngày trùng lặp** trong cùng một tệp trạm, `bcflow` gom theo ngày (`groupby(level=0).first()`) — tức giữ **giá trị không khuyết đầu tiên theo thứ tự dòng đầu vào** của ngày đó — rồi sắp xếp tăng dần theo thời gian.
   - Tệp CSV trạm **không mang metadata đơn vị**: `bcflow` mặc định chuỗi trạm đã ở đúng đơn vị khai báo trong `VariableSpec.units` (ví dụ `precip` là `mm d-1`, `tmax` là `degC`).
 - Xử lý giá trị khuyết và trạm thiếu:
   - **Cảnh báo `-99`**: nếu bất kỳ trạm nào chứa đúng giá trị `-99` (mã khuyết phổ biến của dữ liệu khí tượng cũ), `bcflow` phát `warn` (`stations:<var>:minus_99`) nhưng **vẫn giữ `-99` như giá trị thật**. Người dùng phải để trống ô hoặc ghi `NaN` nếu đó là giá trị khuyết.
@@ -147,7 +147,7 @@ Mặc định `lat_name: auto`, `lon_name: auto`, `time_name: auto` (không phâ
 
 ### 4.3. Quy ước lưới quan trắc tham chiếu (`grid:`)
 
-- Lưới tham chiếu **bắt buộc có trục `lat` và `lon` 1-D đều đặn (rectilinear)**; lưới 2-D cong sẽ bị từ chối (`grid:<var>:ref:not_regular`).
+- Lưới tham chiếu **bắt buộc có trục `lat` và `lon` 1-D thẳng góc (rectilinear)** (loader không yêu cầu khoảng cách giữa các ô phải đều nhau); lưới 2-D cong sẽ bị từ chối (`grid:<var>:ref:not_regular`).
 - `grid.region` (tùy chọn): hộp cắt `{lat: [min, max], lon: [min, max]}` với `min < max`. Nếu hộp cắt không chứa ô nào, phát `fail` (`grid:<var>:ref:empty_region`).
 - Loại bỏ ô toàn `NaN`: `scan_grid()` quét từng năm (`chunk = 365` bước thời gian) để lập mặt nạ `has_data`; mọi ô hoàn toàn không có dữ liệu (ví dụ ô biển) bị loại khỏi `TargetGrid` và sẽ ghi thành `NaN` trong tệp đầu ra. Nếu không còn ô nào có dữ liệu, phát `fail` (`grid:<label>:ref:empty`).
 - **Yêu cầu cho `targets:` đa biến trên lưới**: mọi biến trong cùng một `target` được sắp xếp theo `(lat, lon)` và phải có **trục `lat` và `lon` trùng khớp** về kích thước và giá trị trong sai số tuyệt đối `atol = 1e-6` (nếu lệch sẽ phát `fail` `grid:<label>:axes_mismatch`). Mặt nạ ô hợp lệ của target đa biến là giao (`intersect_grid_masks`) của các biến trong target.
@@ -242,13 +242,13 @@ Quy tắc cấu hình `targets:` và `post:`:
 - Phương pháp đa biến (`min_vars >= 2`) bắt buộc khai báo qua `targets:` (không dùng được trong `correction:` đơn biến).
 - **`mbcn` bắt buộc `group: none`** (kiểm tra ngay ở tầng schema).
 - Phương pháp họ `adjust_only` (`npdf_transform`, `otc`, `dotc`) không chấp nhận `train_params`.
-- Phương pháp có `supports_projection: false` (`otc`) bị từ chối khi chạy `targets:` hướng chiếu `sim` (`method:<target>:no_projection`), và ở bước đánh giá cũng bỏ qua `validation` (`evaluation:<var>:validation:skipped`).
+- Phương pháp có `supports_projection: false` (`otc`) bị từ chối ngay bởi cả `validate` và `run` khi cấu hình target chiếu sang `sim` (`method:<target>:no_projection`), nên một lượt chạy `otc` thông thường sẽ không đi tới bước đánh giá hay bỏ qua `validation`.
 - Hậu xử lý `post:` áp dụng sau bước hiệu chỉnh chính (hiện hỗ trợ `extreme_values` với `train_params.cluster_thresh`, mặc định `adjust_params: {frac: 0.70, power: 3}`). Xem mẫu tại [example_multivariate_stations.yaml](../../configs/example_multivariate_stations.yaml) và [example_post_extreme_values.yaml](../../configs/example_post_extreme_values.yaml).
 
 ### 7.4. Tiền xử lý, tính tái lập (`SEED = 0`) và tránh chạy `adapt_freq` hai lần
 
 - **Hạt giống cố định `SEED = 0`** (`src/bcflow/preprocess.py`): mọi bước ngẫu nhiên (zero-jitter, `adapt_freq`, phép xoay ngẫu nhiên của `mbcn`/`npdf_transform`) đều dùng hạt giống cố định `0`, đảm bảo hai lần chạy trên cùng dữ liệu cho ra kết quả giống hệt nhau.
-- **Zero-jitter (`jitter_under_thresh`)**: với biến đơn biến có `jitter_under_thresh` (như `precip`: `"0.01 mm d-1"`) và phương pháp có `uses_quantiles = true`, các giá trị nhỏ hơn ngưỡng được thay bằng nhiễu đều dương dưới ngưỡng trước khi huấn luyện/hiệu chỉnh rồi khôi phục về `0.0` sau bước cuối.
+- **Zero-jitter (`jitter_under_thresh`)**: với biến đơn biến có `jitter_under_thresh` (như `precip`: `"0.01 mm d-1"`) và phương pháp có `uses_quantiles = true`, các giá trị nhỏ hơn ngưỡng được thay bằng nhiễu đều dương dưới ngưỡng trước khi huấn luyện/hiệu chỉnh; ở bước khôi phục cuối cùng, mọi giá trị sau hiệu chỉnh nhỏ hơn ngưỡng đều được gán về `0.0` bất kể giá trị đầu vào ban đầu.
 - **Tránh chạy `adapt_freq` hai lần (`resolve_adapt_freq`)**:
   - Nếu người dùng truyền `adapt_freq_thresh` trực tiếp trong `train_params` (chỉ hợp lệ cho phương pháp có `native_adapt_freq = true` như EQM/DQM/QDM), `bcflow` dùng cơ chế nội sinh của `xsdba` và **không** gọi thêm `xsdba.processing.adapt_freq()` bên ngoài.
   - Ngược lại, nếu `spec.adapt_freq = true` (mặc định cho `precip`), `bcflow` chạy `xsdba.processing.adapt_freq()` đúng một lần trên `hist_cal` trước khi huấn luyện.
@@ -319,4 +319,4 @@ Script ghi vào `data/toy/` các tệp sau:
 - `data/toy/model_hist_{var}.nc` và `data/toy/model_sim_{var}.nc` (`pr`, `tasmax` trên lưới 6x6 có sai số hệ thống cố ý)
 - `data/toy/obs_grid.nc` (lưới quan trắc 0.5 độ, gắn giờ `12:00`, có góc ô biển `NaN` và `units="var_unit"`)
 
-Sau đó có thể kiểm tra và chạy ngay với [example_grid.yaml](../../configs/example_grid.yaml), [example_multivariate_stations.yaml](../../configs/example_multivariate_stations.yaml) hoặc cấu hình lưới thực tế [cnrm_obs_vietnam.yaml](../../configs/cnrm_obs_vietnam.yaml) (xem chi tiết các lệnh dòng lệnh tại [cli.md](cli.md)).
+Sau đó có thể kiểm tra và chạy ngay các cấu hình dùng dữ liệu toy như [example_toy.yaml](../../configs/example_toy.yaml), [example_grid.yaml](../../configs/example_grid.yaml) hoặc [example_multivariate_stations.yaml](../../configs/example_multivariate_stations.yaml) (xem chi tiết các lệnh dòng lệnh tại [cli.md](cli.md)). Riêng cấu hình lưới thực tế [cnrm_obs_vietnam.yaml](../../configs/cnrm_obs_vietnam.yaml) **không** dùng dữ liệu do `make_toy_data.py` tạo ra mà yêu cầu các tệp `OBS.Vietnam` và GCM riêng được liệt kê trong [HUONG_DAN_SU_DUNG.md](../../HUONG_DAN_SU_DUNG.md).

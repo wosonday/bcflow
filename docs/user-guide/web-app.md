@@ -132,7 +132,7 @@ Trang **Run & monitor** ([`app/ui/monitor.py`](../../app/ui/monitor.py), [`app/s
 
 ### Thông tin hiển thị khi chạy
 
-- **Chỉ số tổng quan**: `Elapsed` (thời gian chạy tính bằng giây) và `Exit code` (`—` khi đang chạy; `0` thành công, `1` thất bại/không hợp lệ, `2` lỗi khởi chạy, `130` đã hủy).
+- **Chỉ số tổng quan**: `Elapsed` (thời gian chạy tính bằng giây) và `Exit code` (`—` khi đang chạy; `0` thành công, `1` thất bại/không hợp lệ, `2` lỗi khởi chạy; `130` là mã hủy hợp tác dành riêng cho tác vụ `run`, còn tác vụ `validate`/`inspect` khi bị hủy sẽ hiển thị mã thoát thực tế của tiến trình con).
 - **Trạng thái giai đoạn (`stage`)**: hiển thị biến đang xử lý và bước hiện tại.
 - **Tài nguyên tính toán** (khi chạy lưới có thông tin worker): hiển thị số `Workers`, `CPU limit`, `RAM limit` và bộ nhớ ước tính mỗi tác vụ (`estimated task` tính bằng GiB).
 - **Thanh tiến độ (`progress bar`)**:
@@ -143,8 +143,9 @@ Trang **Run & monitor** ([`app/ui/monitor.py`](../../app/ui/monitor.py), [`app/s
 
 - Khi tác vụ đang chạy, nhấn **Request cancellation**:
   - Với tác vụ **`run`**: manager tạo tệp `cancel.request` trong thư mục job và chuyển trạng thái UI sang `cancelling`. Tiến trình backend kiểm tra tệp này ở ranh giới các giai đoạn/khối, giữ lại các biến đã hoàn tất, loại bỏ biến đang dở và trả về trạng thái `cancelled` (mã thoát `130`).
-  - Với tác vụ **`validate` / `inspect`**: manager gửi tín hiệu dừng mềm (`terminate`) rồi buộc dừng (`kill`) sau 0,5 giây nếu chưa thoát.
+  - Với tác vụ **`validate` / `inspect`**: manager gửi tín hiệu dừng mềm (`terminate`) rồi buộc dừng (`kill`) sau 0,5 giây nếu chưa thoát; giao diện hiển thị mã thoát thực tế của tiến trình con thay vì `130`.
 - Một tác vụ không bao giờ bị đánh dấu thành công chỉ vì tiến trình đã thoát: `JobManager` luôn đối chiếu bản tóm tắt JSON cuối cùng với mã thoát (`returncode`) tương ứng.
+- **Giới hạn hiện tại với sự kiện JSON chứa `NaN`**: `JobManager` phân tích `stdout` của `bcflow run --json` bằng trình phân tích JSON nghiêm ngặt. Nếu một chỉ số đánh giá sinh giá trị số không hữu hạn (ví dụ `NaN` đối với `annual_cycle_rmse` trên chuỗi ngắn hơn 1 năm), CLI hiện tại xuất nguyên chữ `NaN` trong sự kiện `qa` và `JobManager` sẽ từ chối dòng đó.
 
 ### Log chẩn đoán, sự kiện và thư mục artifact của job
 
@@ -170,7 +171,7 @@ Trang **Results** ([`app/ui/results.py`](../../app/ui/results.py), [`app/service
 ### Duyệt thư mục kết quả và làm mới
 
 - **Output folder**: mặc định lấy từ `output.path` của cấu hình đang mở trong trình soạn thảo (hoặc `<cwd>/outputs` nếu chưa mở cấu hình).
-- Danh sách **Saved run** tự động liệt kê tối đa **30 tệp `manifest.json` mới nhất** trong thư mục đó (chỉ quét 1 cấp: `manifest.json` và `run_*/manifest.json`, bỏ qua symlink và tệp hỏng), đồng thời ưu tiên đưa `Latest completed run` từ lịch sử phiên hiện tại lên đầu danh sách.
+- Danh sách **Saved run** tự động liệt kê tối đa **30 tệp `manifest.json` mới nhất** phát hiện trong thư mục đó (chỉ quét 1 cấp: `manifest.json` và `run_*/manifest.json`, bỏ qua symlink và tệp hỏng), **cộng thêm** lượt chạy hoàn tất gần nhất từ lịch sử `JobManager` dùng chung nếu nó nằm ngoài danh sách quét được (tối đa **31 mục** hiển thị, trong đó `Latest completed run` được đưa lên đầu).
 - Nếu muốn mở một lượt chạy ở vị trí khác, chọn **Enter a manifest path** và nhập đường dẫn tới tệp `manifest.json`.
 - Nhấn **Refresh runs** để xóa toàn bộ cache danh sách lượt chạy, QA và bảng đánh giá (ngoài ra danh sách manifest cũng tự làm mới sau 5 giây; QA và evaluation tự vô hiệu hóa cache khi kích thước hoặc `mtime` của tệp thay đổi).
 
@@ -194,7 +195,7 @@ Hiển thị trong một fragment độc lập khi lượt chạy có khai báo 
 - Chọn lần lượt **Evaluation variable**, **Evaluation period** (nếu có cột `period`) và **Evaluation metric**.
 - **Giới hạn 50.000 dòng CSV**: ứng dụng đọc tối đa **50.000 dòng** đầu tiên từ `evaluation.csv`. Nếu tệp lớn hơn, một cảnh báo màu vàng sẽ xuất hiện và các bộ lọc chỉ áp dụng trên 50.000 dòng này.
 - **Xử lý giá trị không hữu hạn (`Inf`)**: các giá trị `+Inf`/`-Inf` được chuyển thành `NaN` (hiển thị là thiếu dữ liệu) trước khi vẽ bảng và biểu đồ.
-- **Biểu đồ cột `Raw` vs `Corrected`**: vẽ tối đa **100 vị trí đầu tiên** (`station` hoặc cặp `lat, lon`) cho 1 giai đoạn và 1 chỉ số đang chọn; nếu một vị trí lặp lại, chỉ lấy dòng đầu tiên.
+- **Biểu đồ cột `Raw` vs `Corrected`**: vẽ tối đa **100 vị trí phân biệt (distinct) đầu tiên** (`station` hoặc cặp `lat, lon`) cho 1 giai đoạn và 1 chỉ số đang chọn; nếu một vị trí lặp lại, chỉ lấy dòng đầu tiên.
 
 ### Artifact paths an toàn
 
