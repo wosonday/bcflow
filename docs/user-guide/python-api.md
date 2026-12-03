@@ -1,6 +1,6 @@
 # Hướng dẫn Python API của bcflow
 
-Tài liệu này mô tả giao diện lập trình Python của **bcflow** (chuẩn bị cho phiên bản `0.3.0` — preview `0.3.0`, mục `[Unreleased]`), từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
+Tài liệu này mô tả giao diện lập trình Python của **bcflow 0.3.0**, từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
 
 > **Mẹo liên quan:** Nếu bạn muốn thao tác trực quan trên trình duyệt thay vì viết mã Python, xem [Hướng dẫn ứng dụng Web (Streamlit)](web-app.md).
 
@@ -36,7 +36,7 @@ from bcflow._version import bcflow_version
 # Hoặc thông qua tầng service:
 from bcflow.service import bcflow_version as service_version
 
-print(bcflow_version())  # Ví dụ hiện tại: "0.2.0" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
+print(bcflow_version())  # Ví dụ: "0.3.0" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
 ```
 
 Hàm này đọc metadata gói cài đặt qua `importlib.metadata.version("bcflow")` và trả về `"unknown"` nếu gói đang chạy trực tiếp từ cây mã nguồn chưa được cài đặt.

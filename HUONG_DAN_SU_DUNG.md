@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng dự án bias-correction / bcflow
 
-Tài liệu Quick-Start Cookbook chuẩn bị cho `bcflow 0.3.0` (preview `0.3.0`, mục `[Unreleased]` trong `CHANGELOG.md`; `bcflow --version` hiện tại vẫn báo `bcflow 0.2.0` trước khi phát hành `0.3.0`). Các lệnh bên dưới chạy tại thư mục gốc `D:\Project\bias-correction` bằng PowerShell, trừ khi có chỉ dẫn khác. Để tra cứu chi tiết từng mảng (quy ước dữ liệu, CLI, Python API, giao diện web), xem [cổng tài liệu người dùng](docs/user-guide/README.md).
+Tài liệu Quick-Start Cookbook cho `bcflow 0.3.0`. Các lệnh bên dưới chạy tại thư mục gốc `D:\Project\bias-correction` bằng PowerShell, trừ khi có chỉ dẫn khác. Để tra cứu chi tiết từng mảng (quy ước dữ liệu, CLI, Python API, giao diện web), xem [cổng tài liệu người dùng](docs/user-guide/README.md).
 
 ## 1. Dự án gồm những gì?
 

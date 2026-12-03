@@ -4,6 +4,8 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
 ### Added
 
 - Three univariate methods implemented in bcflow itself (`bcflow.native`),
@@ -30,6 +32,8 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
   manifests and declared artifacts (`load_manifest`, `list_manifests`,
   `artifact_path`, `read_qa`, `read_evaluation`, `declared_artifacts`,
   `finite_values`, `resolve_config_paths`).
+- Vietnamese user documentation suite (`docs/user-guide/`) covering input data
+  and conventions, CLI, Python API, and the Streamlit web app.
 
 ### Changed
 
@@ -42,6 +46,12 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 - Internal: single-variable runs (`run_variable`) now use the same execution path
   as `targets:`. QA check names, progress labels and parameter defaults are
   unchanged.
+
+### Fixed
+
+- `_concat_adj` passes `data_vars="all"` explicitly to `xr.concat`, preserving
+  concatenated `mbcn` adjustment datasets across spatial blocks and eliminating
+  the xarray `FutureWarning`.
 
 ## [0.2.0] - 2026-11-25
 
