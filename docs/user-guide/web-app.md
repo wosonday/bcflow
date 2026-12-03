@@ -132,7 +132,7 @@ Trang **Run & monitor** ([`app/ui/monitor.py`](../../app/ui/monitor.py), [`app/s
 
 ### Thông tin hiển thị khi chạy
 
-- **Chỉ số tổng quan**: `Elapsed` (thời gian chạy tính bằng giây) và `Exit code` (`—` khi đang chạy; `0` thành công, `1` thất bại/không hợp lệ, `2` lỗi khởi chạy; `130` là mã hủy hợp tác dành riêng cho tác vụ `run`, còn tác vụ `validate`/`inspect` khi bị hủy sẽ hiển thị mã thoát thực tế của tiến trình con).
+- **Chỉ số tổng quan**: `Elapsed` (thời gian chạy tính bằng giây) và `Exit code` — là **mã thoát thực tế của tiến trình con** (phân biệt với trạng thái job web như `error` khi giải mã JSON nghiêm ngặt thất bại): `—` khi đang chạy; `0` tiến trình con hoàn tất bình thường, `1` thất bại/không hợp lệ, `2` lỗi cấu hình/khởi chạy, lỗi `inspect` hoặc lỗi lưu trữ cấp lượt chạy; `130` cho cả hủy hợp tác lẫn hủy cưỡng bức của CLI đối với tác vụ `run` (còn tác vụ `validate`/`inspect` khi bị hủy sẽ hiển thị mã thoát thực tế của tiến trình con).
 - **Trạng thái giai đoạn (`stage`)**: hiển thị biến đang xử lý và bước hiện tại.
 - **Tài nguyên tính toán** (khi chạy lưới có thông tin worker): hiển thị số `Workers`, `CPU limit`, `RAM limit` và bộ nhớ ước tính mỗi tác vụ (`estimated task` tính bằng GiB).
 - **Thanh tiến độ (`progress bar`)**:
@@ -145,7 +145,7 @@ Trang **Run & monitor** ([`app/ui/monitor.py`](../../app/ui/monitor.py), [`app/s
   - Với tác vụ **`run`**: manager tạo tệp `cancel.request` trong thư mục job và chuyển trạng thái UI sang `cancelling`. Tiến trình backend kiểm tra tệp này ở ranh giới các giai đoạn/khối, giữ lại các biến đã hoàn tất, loại bỏ biến đang dở và trả về trạng thái `cancelled` (mã thoát `130`).
   - Với tác vụ **`validate` / `inspect`**: manager gửi tín hiệu dừng mềm (`terminate`) rồi buộc dừng (`kill`) sau 0,5 giây nếu chưa thoát; giao diện hiển thị mã thoát thực tế của tiến trình con thay vì `130`.
 - Một tác vụ không bao giờ bị đánh dấu thành công chỉ vì tiến trình đã thoát: `JobManager` luôn đối chiếu bản tóm tắt JSON cuối cùng với mã thoát (`returncode`) tương ứng.
-- **Giới hạn hiện tại với sự kiện JSON chứa `NaN`**: `JobManager` phân tích `stdout` của `bcflow run --json` bằng trình phân tích JSON nghiêm ngặt. Nếu một chỉ số đánh giá sinh giá trị số không hữu hạn (ví dụ `NaN` đối với `annual_cycle_rmse` trên chuỗi ngắn hơn 1 năm), CLI hiện tại xuất nguyên chữ `NaN` trong sự kiện `qa` và `JobManager` sẽ từ chối dòng đó.
+- **Giới hạn hiện tại với sự kiện JSON chứa `NaN`**: `JobManager` phân tích `stdout` của `bcflow run --json` bằng trình phân tích JSON nghiêm ngặt. Nếu một chỉ số đánh giá sinh giá trị số không hữu hạn (ví dụ `NaN` đối với `annual_cycle_rmse` trên chuỗi ngắn hơn 1 năm), CLI hiện tại xuất nguyên chữ `NaN` trong **cả** sự kiện `qa` trực tiếp **lẫn** bản tổng kết kết thúc `run_finished` (vốn lặp lại dữ liệu QA); `JobManager` từ chối các dòng này và đánh dấu trạng thái job web là `error` ngay cả khi tiến trình con thoát với mã `0`.
 
 ### Log chẩn đoán, sự kiện và thư mục artifact của job
 

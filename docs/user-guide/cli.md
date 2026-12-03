@@ -184,7 +184,7 @@ uv run bcflow run configs/cnrm_obs_vietnam.yaml --cancel-file /tmp/bcflow.cancel
 
 - **Terminal tương tác (`stderr.isatty()` = `True`, không có `--json`)**: hiển thị thanh tiến độ `tqdm` động trên `stderr` cho giai đoạn `scanning_reference` và tiến độ theo ô/block (`block_index` / `total_cells`), kèm nhãn `worker_selection` ở postfix; báo cáo QA và tổng kết từng biến in ra `stdout` khi xong.
 - **Không phải TTY (redirect log / CI, không có `--json`)**: in từng dòng tiến độ thuần dạng `[<elapsed>s] <message>` ra `stderr` (không dùng thanh `tqdm`); báo cáo tổng kết in ra `stdout`.
-- **Chế độ máy đọc (`--json`)**: `stdout` **chỉ** chứa các dòng đối tượng JSON thuần ASCII (mỗi dòng 1 đối tượng, flush ngay lập tức); mọi cảnh báo thư viện hoặc traceback đi ra `stderr`. **Giới hạn hiện tại:** nếu một chỉ số đánh giá cho ra số thực không hữu hạn (ví dụ `NaN` đối với `annual_cycle_rmse` trên chuỗi rất ngắn dưới 1 năm), bộ tuần tự hóa JSON mặc định của Python xuất chữ `NaN` nguyên văn trong sự kiện `qa`, khiến các trình phân tích JSON nghiêm ngặt (bao gồm `JobManager` của ứng dụng web) từ chối dòng đó.
+- **Chế độ máy đọc (`--json`)**: `stdout` **chỉ** chứa các dòng đối tượng JSON thuần ASCII (mỗi dòng 1 đối tượng, flush ngay lập tức); mọi cảnh báo thư viện hoặc traceback đi ra `stderr`. **Giới hạn hiện tại:** nếu một chỉ số đánh giá cho ra số thực không hữu hạn (ví dụ `NaN` đối với `annual_cycle_rmse` trên chuỗi rất ngắn dưới 1 năm), bộ tuần tự hóa JSON mặc định của Python xuất chữ `NaN` nguyên văn trong **cả** sự kiện `qa` trực tiếp **lẫn** bản tổng kết kết thúc `run_finished` (vốn lặp lại danh sách `qa`), khiến các trình phân tích JSON nghiêm ngặt từ chối các dòng đó — và `JobManager` của ứng dụng web sẽ đánh dấu trạng thái job là `error` ngay cả khi tiến trình con thoát với mã `0`.
 
 #### Cơ chế hủy an toàn (Ctrl+C và `--cancel-file`)
 
@@ -198,7 +198,7 @@ uv run bcflow run configs/cnrm_obs_vietnam.yaml --cancel-file /tmp/bcflow.cancel
 | :--- | :--- | :--- |
 | `0` | `"ok"` | Chạy xong, không có `QACheck` nào ở trạng thái `fail` (cho phép `warn`) |
 | `1` | `"failed"` | Pipeline đã qua bước đọc/xác thực lược đồ cấu hình và bắt đầu chạy, nhưng có ít nhất một biến/target bị `fail` (ví dụ lỗi tương thích phương pháp, thiếu tệp mô hình khi mở lúc chạy target, hoặc lỗi ghi tệp của biến) |
-| `2` | `"error"` | Lỗi tải/xác thực lược đồ cấu hình (`load_config_file` / `load_config`) hoặc lỗi lưu trữ cấp lượt chạy (ví dụ không tạo được thư mục `output.path`) |
+| `2` | `"error"` | Các `ValueError` cấu hình đã được xử lý (thiếu tệp cấu hình, lỗi cú pháp hoặc lỗi lược đồ từ `load_config_file` / `load_config`) hoặc `OSError` lưu trữ cấp lượt chạy (ví dụ không tạo được thư mục `output.path`). Lưu ý: lỗi đọc mức hệ điều hành chưa được bắt như `PermissionError` khi mở tệp cấu hình sẽ lan truyền trực tiếp qua `run_config_file()` và CLI mà không phát bản ghi `run_finished` |
 | `130` | `"cancelled"` | Bị hủy bởi người dùng (`Ctrl+C` hoặc `--cancel-file`) |
 
 ## 3. Đặc tả luồng sự kiện NDJSON (`run --json`)

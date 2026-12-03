@@ -242,7 +242,7 @@ Quy tắc cấu hình `targets:` và `post:`:
 - Phương pháp đa biến (`min_vars >= 2`) bắt buộc khai báo qua `targets:` (không dùng được trong `correction:` đơn biến).
 - **`mbcn` bắt buộc `group: none`** (kiểm tra ngay ở tầng schema).
 - Phương pháp họ `adjust_only` (`npdf_transform`, `otc`, `dotc`) không chấp nhận `train_params`.
-- Phương pháp có `supports_projection: false` (`otc`) bị từ chối ngay bởi cả `validate` và `run` khi cấu hình target chiếu sang `sim` (`method:<target>:no_projection`), nên một lượt chạy `otc` thông thường sẽ không đi tới bước đánh giá hay bỏ qua `validation`.
+- Phương pháp có `supports_projection: false` (`otc`) bị từ chối bởi cả `validate` và `run` khi cấu hình target chiếu sang `sim`, theo hai đường báo lỗi khác nhau: `validate` trả về lỗi trường tại `targets[i].method`, còn `run` phát mục kiểm tra QA `method:<target>:no_projection`; vì vậy một lượt chạy `otc` thông thường sẽ không đi tới bước đánh giá hay bỏ qua `validation`.
 - Hậu xử lý `post:` áp dụng sau bước hiệu chỉnh chính (hiện hỗ trợ `extreme_values` với `train_params.cluster_thresh`, mặc định `adjust_params: {frac: 0.70, power: 3}`). Xem mẫu tại [example_multivariate_stations.yaml](../../configs/example_multivariate_stations.yaml) và [example_post_extreme_values.yaml](../../configs/example_post_extreme_values.yaml).
 
 ### 7.4. Tiền xử lý, tính tái lập (`SEED = 0`) và tránh chạy `adapt_freq` hai lần

@@ -77,7 +77,7 @@ Cấu trúc `dict` trả về:
 
 ### `run_config_file(path, on_event=None, *, control=None)`
 
-Đọc file cấu hình, xác thực lược đồ Pydantic (`load_config`), chạy `run_pipeline(...)` rồi lưu kết quả bằng `write_run(...)`. Việc kiểm tra phương pháp và mở tệp dữ liệu mô hình diễn ra trong quá trình thực thi từng target — do đó một tệp mô hình bị thiếu hoặc lỗi phương pháp sẽ tạo ra target ở trạng thái `"failed"` và trả về `exit_code: 1`. Mã `exit_code: 2` chỉ dành cho lỗi đọc/xác thực lược đồ cấu hình và lỗi lưu trữ cấp lượt chạy (ví dụ không tạo được thư mục đích). Hỗ trợ hủy hợp tác qua `RunControl` (giữ lại các biến đã hoàn tất, loại bỏ biến đang chạy dở và đánh dấu biến chưa chạy là `"skipped"`).
+Đọc file cấu hình, xác thực lược đồ Pydantic (`load_config`), chạy `run_pipeline(...)` rồi lưu kết quả bằng `write_run(...)`. Việc kiểm tra phương pháp và mở tệp dữ liệu mô hình diễn ra trong quá trình thực thi từng target — do đó một tệp mô hình bị thiếu hoặc lỗi phương pháp sẽ tạo ra target ở trạng thái `"failed"` và trả về `exit_code: 1`. Mã `exit_code: 2` có cấu trúc áp dụng cho các `ValueError` cấu hình đã được xử lý (thiếu tệp cấu hình, lỗi cú pháp hoặc lỗi lược đồ) và các `OSError` lưu trữ cấp lượt chạy (ví dụ không tạo được thư mục đích); các lỗi đọc mức hệ điều hành chưa được bắt như `PermissionError` khi đọc tệp cấu hình sẽ lan truyền trực tiếp ra ngoài `run_config_file()` (và CLI không phát bản ghi `run_finished`). Hỗ trợ hủy hợp tác qua `RunControl` (giữ lại các biến đã hoàn tất, loại bỏ biến đang chạy dở và đánh dấu biến chưa chạy là `"skipped"`).
 
 Cấu trúc `dict` trả về:
 
@@ -319,7 +319,7 @@ from bcflow.results import artifact_path, load_manifest
 #    (yêu cầu lượt chạy đó đã dùng method="quantile_delta_mapping" cho tmax)
 manifest = load_manifest(manifest_path)
 adj_rel = manifest["variables"]["tmax"]["adj"]
-adj_path = artifact_path(manifest_path.parent, adj_rel)
+adj_path = artifact_path(manifest_path, adj_rel)
 
 adj_ds = xr.open_dataset(adj_path)
 print(adj_ds)

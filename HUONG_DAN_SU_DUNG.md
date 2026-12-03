@@ -369,7 +369,7 @@ uv run bcflow methods --json
 uv run bcflow run configs/example_toy.yaml --json
 ```
 
-Với `run --json`, stdout là từng dòng đối tượng JSON; dòng cuối là `run_finished`. Các lệnh `validate`, `inspect`, `methods` với `--json` trả một tài liệu JSON. `schema` luôn xuất JSON Schema. Log thư viện và lỗi chẩn đoán đi ra stderr. **Giới hạn hiện tại của `run --json`:** nếu một chỉ số đánh giá sinh giá trị không hữu hạn (ví dụ `NaN` với `annual_cycle_rmse` trên chuỗi ngắn hơn 1 năm), bộ xuất JSON mặc định của Python in nguyên chữ `NaN` trong sự kiện `qa`, khiến các trình phân tích JSON nghiêm ngặt (bao gồm `JobManager` của giao diện web) từ chối.
+Với `run --json`, stdout là từng dòng đối tượng JSON; dòng cuối là `run_finished`. Các lệnh `validate`, `inspect`, `methods` với `--json` trả một tài liệu JSON. `schema` luôn xuất JSON Schema. Log thư viện và lỗi chẩn đoán đi ra stderr. **Giới hạn hiện tại của `run --json`:** nếu một chỉ số đánh giá sinh giá trị không hữu hạn (ví dụ `NaN` với `annual_cycle_rmse` trên chuỗi ngắn hơn 1 năm), bộ xuất JSON mặc định của Python in nguyên chữ `NaN` trong **cả** sự kiện `qa` trực tiếp **lẫn** bản tổng kết `run_finished` (vốn lặp lại dữ liệu QA); các trình phân tích JSON nghiêm ngặt sẽ từ chối các dòng đó, và `JobManager` của giao diện web đánh dấu trạng thái job là `error` ngay cả khi tiến trình con thoát với mã `0`.
 
 Ứng dụng cha có thể truyền `--cancel-file PATH`; khi file đó xuất hiện, CLI yêu cầu dừng tại checkpoint tiếp theo. Chọn đường dẫn mới cho từng tác vụ và bảo đảm file chưa tồn tại trước khi chạy. Xem đầy đủ đặc tả CLI và NDJSON tại [docs/user-guide/cli.md](docs/user-guide/cli.md), hoặc gọi trực tiếp qua Python tại [docs/user-guide/python-api.md](docs/user-guide/python-api.md).
 

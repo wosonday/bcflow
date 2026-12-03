@@ -445,7 +445,7 @@ configs/
 
 Giao diện web Streamlit (`app/`) và các công cụ tự động hóa gọi `bcflow` như một tiến trình con và đọc stdout.
 Với `--json`, stdout chỉ chứa các đối tượng JSON theo từng dòng (thuần ASCII, không phụ thuộc bảng mã của
-Windows); cảnh báo của thư viện và traceback đi ra stderr. **Giới hạn hiện tại:** nếu một chỉ số đánh giá cho ra số không hữu hạn (ví dụ `NaN` trên chuỗi rất ngắn dưới 1 năm đối với `annual_cycle_rmse`), bộ tuần tự hóa JSON mặc định của Python sẽ xuất chữ `NaN` trong sự kiện `qa`, và các trình phân tích JSON nghiêm ngặt (bao gồm `JobManager` của ứng dụng web) sẽ từ chối dòng đó.
+Windows); cảnh báo của thư viện và traceback đi ra stderr. **Giới hạn hiện tại:** nếu một chỉ số đánh giá cho ra số không hữu hạn (ví dụ `NaN` trên chuỗi rất ngắn dưới 1 năm đối với `annual_cycle_rmse`), bộ tuần tự hóa JSON mặc định của Python sẽ xuất chữ `NaN` nguyên văn trong **cả** sự kiện `qa` trực tiếp **lẫn** bản tổng kết `run_finished` (vốn lặp lại dữ liệu QA); các trình phân tích JSON nghiêm ngặt sẽ từ chối các dòng đó, và `JobManager` của ứng dụng web đánh dấu trạng thái job là `error` ngay cả khi tiến trình con thoát với mã `0`.
 
 | Lệnh                            | stdout khi có `--json`                                       | Mã thoát                                                      |
 | ------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------- |
