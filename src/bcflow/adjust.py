@@ -863,7 +863,10 @@ def _concat_adj(parts: list[dict]) -> Any | None:
     if len(parts) == 1:
         return parts[0]["adj"]
     return _CombinedAdjustment(
-        cast(xr.Dataset, xr.concat([p["adj"].ds for p in parts], dim="station"))
+        cast(
+            xr.Dataset,
+            xr.concat([p["adj"].ds for p in parts], dim="station", data_vars="all"),
+        )
     )
 
 

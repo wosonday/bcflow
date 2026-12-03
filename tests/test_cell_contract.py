@@ -5,8 +5,10 @@ from __future__ import annotations
 import copy
 import importlib.util
 import pickle
+import warnings
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -1347,3 +1349,33 @@ def test_grid_quantile_count_uses_largest_known_parameter_path(
         adjust_params=tuple(adjust_params.items()),
     )
     assert adjust._quantile_count(plan) == expected
+
+
+def test_concat_adj_no_future_warning_on_non_station_vars():
+    parts = [
+        {
+            "adj": SimpleNamespace(
+                ds=xr.Dataset(
+                    {
+                        "af": xr.DataArray(
+                            np.ones((1, 2)),
+                            dims=("station", "time"),
+                            coords={"station": [station], "time": [0, 1]},
+                        ),
+                        "rot_matrices": xr.DataArray(
+                            np.eye(2)[None, :, :],
+                            dims=("iterations", "multivar", "multivar_prime"),
+                        ),
+                    }
+                )
+            )
+        }
+        for station in ("s0", "s1")
+    ]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        combined = adjust._concat_adj(parts)
+
+    assert combined is not None
+    assert "station" in combined.ds["rot_matrices"].dims
+    assert combined.ds["rot_matrices"].sizes["station"] == 2
