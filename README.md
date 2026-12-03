@@ -4,7 +4,17 @@ Pipeline hiệu chỉnh sai số khí hậu/thủy văn (bias correction), xây 
 [xsdba](https://github.com/Ouranosinc/xsdba), điều khiển bằng một file cấu hình
 YAML hoặc JSON thay vì sửa code Python trực tiếp.
 
-Các thay đổi của bản 0.2.0: [CHANGELOG.md](CHANGELOG.md).
+Các thay đổi của bản 0.3.0: [CHANGELOG.md](CHANGELOG.md).
+
+## Bộ tài liệu hướng dẫn người dùng (0.3.0)
+
+Xem cổng tài liệu đầy đủ tại [docs/user-guide/README.md](docs/user-guide/README.md):
+
+- **Chạy thử nhanh (Quick-Start Cookbook)**: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md)
+- **Dữ liệu đầu vào và quy ước cấu hình**: [docs/user-guide/input-data-and-conventions.md](docs/user-guide/input-data-and-conventions.md)
+- **Giao diện dòng lệnh (CLI) và NDJSON**: [docs/user-guide/cli.md](docs/user-guide/cli.md)
+- **Python API (`bcflow.service`, `bcflow.results`, `bcflow.evaluate`, `bcflow.native`)**: [docs/user-guide/python-api.md](docs/user-guide/python-api.md)
+- **Giao diện web Streamlit**: [docs/user-guide/web-app.md](docs/user-guide/web-app.md)
 
 ## Streamlit frontend
 
@@ -19,16 +29,9 @@ uv run --extra web python -m app.launch
 ```
 
 Open http://localhost:8501. This is a personal localhost app, not an authenticated
-multi-user service. See the app README for Windows setup, lifecycle limits, and
+multi-user service. See [docs/user-guide/web-app.md](docs/user-guide/web-app.md) and
+[app/README.md](app/README.md) for Windows setup, lifecycle limits, and
 path/snapshot behavior.
-
-## Rust learning project
-
-The Rust/GPUI project is preserved only in
-`learning/rust-desktop/`, with its native
-connection milestone and Rust walkthrough. The duplicate `desktop/` folder and
-its obsolete CI workflow have been removed. Streamlit in `app/` is the current
-scientific-workflow frontend.
 
 ## Ý tưởng thiết kế
 
@@ -87,8 +90,8 @@ control the number of cells processed per block.
   and distinguishes `ok`, `failed`, `cancelled`, and `skipped` variables.
 - A GUI (or any parent process) can cancel with `--cancel-file PATH`: the run
   stops at the next checkpoint once `PATH` exists, exactly as after one Ctrl+C.
-  Use this from the desktop app — on Windows a parent process cannot reliably
-  send Ctrl+C to a child.
+  Use this from the Streamlit web app or parent automation — on Windows a parent
+  process cannot reliably send Ctrl+C to a child.
 - With `--json`, progress remains JSON lines on stdout; terminal messages go to
   stderr. The final `run_finished` event includes the cancellation status and
   the path to saved results. A forced exit reports `forced: true`, without
@@ -233,6 +236,9 @@ không. `bcflow methods --json` cung cấp cùng metadata cho chương trình đ
 | `scaling` | `train_adjust` | 1 | yes | — |
 | `loci` | `train_adjust` | 1 | yes | — |
 | `extreme_values` | `post` | 1 | yes | — |
+| `variance_scaling` | `train_adjust` | 1 | yes | — |
+| `parametric_quantile_mapping` | `train_adjust` | 1 | yes | — |
+| `power_transformation` | `train_adjust` | 1 | yes | — |
 | `principal_components` | `train_adjust` | 2 | yes | — |
 | `mbcn` | `train_adjust` | 2 | yes | — |
 | `npdf_transform` | `adjust_only` | 2 | yes | — |
@@ -240,7 +246,7 @@ không. `bcflow methods --json` cung cấp cùng metadata cho chương trình đ
 | `dotc` | `adjust_only` | 2 | yes | POT |
 <!-- method-catalog:end -->
 
-QDM là mặc định; EQM khớp phân phối lịch sử, DQM loại xu thế trước khi ánh xạ,
+Tổng cộng có **14 phương pháp** (11 phương pháp từ `xsdba` và 3 phương pháp native trong `bcflow.native`: `variance_scaling`, `parametric_quantile_mapping`, `power_transformation`). QDM là mặc định; EQM khớp phân phối lịch sử, DQM loại xu thế trước khi ánh xạ,
 `scaling` hiệu chỉnh mức trung bình, `loci` dành cho cường độ mưa địa phương.
 Dùng `post:` cho `extreme_values`, và `targets:` khi hiệu chỉnh nhiều biến cùng
 lúc. `otc` không hỗ trợ projection nên bị từ chối trong `targets:` có `sim`;
@@ -398,35 +404,46 @@ src/bcflow/
     variables.py      Mặc định hiệu chỉnh cho từng biến swatprep (precip, tmax, ...)
     config_schema.py  Validate config bằng pydantic (stations | grid, model, periods, correction, output)
     config_loader.py  Đọc config YAML/JSON, chuyển đường dẫn tương đối theo vị trí file
+    discovery.py      Metadata tĩnh cho 14 phương pháp (không nạp dependency nặng)
     grouping.py       Grouper của xsdba + tự nhận diện lat/lon
-    methods.py        Ánh xạ tên phương pháp -> class xsdba
+    methods.py        Ánh xạ tên phương pháp -> class xsdba / bcflow.native
+    native.py         3 phương pháp native: VarianceScaling, ParametricQuantileMapping, PowerTransformation
     extract.py        Ô lưới gần trạm nhất (lưới đều hoặc cong), tìm ô lân cận khi ô trống
     loaders.py        Đọc dữ liệu trạm (bố cục swatprep) + file mô hình NetCDF/Zarr
     timeaxis.py       Đưa trạm và mô hình về một trục thời gian ngày chung
     coverage.py       Cảnh báo sớm trạm/ô thiếu số liệu hiệu chuẩn, thời kỳ < 30 năm
+    preprocess.py     Chuẩn hóa chuỗi trước khi huấn luyện/hiệu chỉnh
     regrid.py         Regrid GCM về lưới quan trắc: nearest, idw, bilinear, bicubic,
                       conservative, patch
     units.py          Kiểm tra và đổi đơn vị (K -> degC, kg m-2 s-1 -> mm/d)
-    evaluate.py       Đánh giá trước/sau hiệu chỉnh, so sánh theo phân phối
-    adjust.py         run_variable — mọi bước cho một biến
+    evaluate.py       Đánh giá trước/sau hiệu chỉnh (16 chỉ số) và tín hiệu biến đổi khí hậu
+    cell.py           API hiệu chỉnh cấp ô/chuỗi điểm
+    adjust.py         run_variable — mọi bước cho một biến hoặc một target đa biến
+    progress.py       RunControl và sự kiện tiến độ/hủy hợp tác
+    resources.py      Ước lượng CPU/RAM khả dụng cho gridded workers
     pipeline.py       run_pipeline — chạy mọi biến, cô lập lỗi, phát sự kiện tiến độ
     writers.py        Ghi kết quả, qa.json, config.json, manifest.json
+    results.py        Đọc an toàn manifest, qa, evaluation và phân giải đường dẫn đầu ra
     service.py        Các thao tác cho giao diện, trả dữ liệu sẵn sàng thành JSON
     cli.py            Lệnh `bcflow run | validate | inspect | methods | schema`
+app/
+    launch.py         Khởi chạy giao diện web Streamlit cục bộ
 scripts/
     make_toy_data.py  Sinh dữ liệu giả để chạy thử pipeline
 tests/
     test_*.py         pytest
 configs/
-    example_toy.yaml       Config mẫu, tham chiếu là trạm (dữ liệu toy)
-    example_toy.json       Cùng config ở dạng JSON
-    example_grid.yaml      Config mẫu, tham chiếu là lưới quan trắc (dữ liệu toy)
-    cnrm_obs_vietnam.yaml  Config cho dữ liệu thật: CNRM-ESM2-1 + OBS.Vietnam
+    example_toy.yaml                    Config mẫu, tham chiếu là trạm (dữ liệu toy)
+    example_toy.json                    Cùng config ở dạng JSON
+    example_grid.yaml                   Config mẫu, tham chiếu là lưới quan trắc (dữ liệu toy)
+    example_multivariate_stations.yaml  Config mẫu đa biến theo trạm (principal_components)
+    example_post_extreme_values.yaml    Config mẫu QDM + hậu xử lý cực trị (extreme_values)
+    cnrm_obs_vietnam.yaml               Config cho dữ liệu thật: CNRM-ESM2-1 + OBS.Vietnam
 ```
 
-## Giao tiếp với frontend (JSON)
+## Giao tiếp với frontend và tự động hóa (JSON)
 
-Ứng dụng desktop (GPUI/Rust) gọi `bcflow` như một tiến trình con và đọc stdout.
+Giao diện web Streamlit (`app/`) và các công cụ tự động hóa gọi `bcflow` như một tiến trình con và đọc stdout.
 Với `--json`, stdout chỉ chứa JSON (thuần ASCII, không phụ thuộc bảng mã của
 Windows); cảnh báo của thư viện và traceback đi ra stderr.
 
@@ -435,7 +452,7 @@ Windows); cảnh báo của thư viện và traceback đi ra stderr.
 | `bcflow run CONFIG --json`      | mỗi dòng một sự kiện JSON; dòng cuối là `run_finished`       | 0 thành công, 1 có biến lỗi, 2 không chạy được, 130 cancelled |
 | `bcflow validate CONFIG --json` | `{"valid", "variables", "errors": [...], "warnings": [...]}` | 0 hợp lệ (có thể kèm cảnh báo), 1 không hợp lệ                |
 | `bcflow inspect PATH --json`    | biến, chiều, đơn vị, khoảng thời gian của file/thư mục       | 0, hoặc 2 kèm `{"error"}`                                     |
-| `bcflow methods --json`         | danh sách 11 phương pháp với metadata (xem bên dưới)          | 0                                                             |
+| `bcflow methods --json`         | danh sách 14 phương pháp với metadata (xem bên dưới)          | 0                                                             |
 | `bcflow schema`                 | JSON Schema của file config                                  | 0                                                             |
 
 Mỗi phần tử của `methods --json` giữ `name`, `class`, `summary` và thêm `family`,

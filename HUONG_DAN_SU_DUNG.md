@@ -1,21 +1,20 @@
 # Hướng dẫn sử dụng dự án bias-correction / bcflow
 
-Tài liệu tổng hợp từ mã nguồn, cấu hình và các README trong thư mục dự án, ngày 25/11/2026. Các lệnh bên dưới chạy tại thư mục gốc `D:\Project\bias-correction` bằng PowerShell, trừ khi có chỉ dẫn khác.
+Tài liệu Quick-Start Cookbook cho `bcflow 0.3.0`. Các lệnh bên dưới chạy tại thư mục gốc `D:\Project\bias-correction` bằng PowerShell, trừ khi có chỉ dẫn khác. Để tra cứu chi tiết từng mảng (quy ước dữ liệu, CLI, Python API, giao diện web), xem [cổng tài liệu người dùng](docs/user-guide/README.md).
 
 ## 1. Dự án gồm những gì?
 
-`bcflow` là pipeline Python hiệu chỉnh sai số dữ liệu khí hậu/thủy văn dựa trên `xsdba`. Người dùng chọn dữ liệu, biến và phương pháp bằng YAML hoặc JSON.
+`bcflow` là pipeline Python hiệu chỉnh sai số dữ liệu khí hậu/thủy văn dựa trên `xsdba` và 3 phương pháp native trong `bcflow.native` (tổng cộng 14 phương pháp). Người dùng chọn dữ liệu, biến và phương pháp bằng YAML hoặc JSON, chạy qua CLI, Python API hoặc giao diện web Streamlit.
 
 | Thành phần | Vị trí | Cách sử dụng |
 |---|---|---|
-| Bộ xử lý khoa học và CLI | `src/bcflow/` | Lệnh `bcflow` để kiểm tra cấu hình, hiệu chỉnh và xuất kết quả |
+| Bộ xử lý khoa học, Python API và CLI | `src/bcflow/` | Lệnh `bcflow` hoặc import trực tiếp `bcflow` / `bcflow.service` / `bcflow.results` |
 | Giao diện web Streamlit | `app/` | Mở cấu hình, sửa bản nháp, kiểm tra, chạy và xem kết quả trên trình duyệt |
-| Cấu hình mẫu | `configs/` | Chạy thử dữ liệu trạm, dữ liệu lưới hoặc CNRM + OBS.Vietnam |
+| Cấu hình mẫu | `configs/` | Chạy thử dữ liệu trạm, lưới, đa biến, hậu xử lý cực trị hoặc CNRM + OBS.Vietnam |
+| Bộ tài liệu người dùng chi tiết | `docs/user-guide/` | Hướng dẫn chuyên sâu về dữ liệu đầu vào, CLI, Python API và giao diện web |
 | Công cụ hỗ trợ | `scripts/` | Sinh dữ liệu thử, so sánh workers và kiểm tra tài liệu harness |
 | Kiểm thử | `tests/` | Kiểm tra backend, cấu hình, xuất dữ liệu và giao diện |
 | Tài liệu phối hợp AI | `AGENTS-TUTORIAL.md`, `BOT-CEO.md`, `HERDR-CORE-BOT.md`, `docs/` | Hướng dẫn công cụ và quy trình hỗ trợ phát triển; không bắt buộc để chạy hiệu chỉnh |
-
-README còn nhắc `learning/rust-desktop/`, nhưng thư mục này không có trong bản làm việc được khảo sát. Hướng dẫn này chỉ cung cấp lệnh cho backend và web hiện có; không coi Rust desktop là ứng dụng đã sẵn sàng sử dụng.
 
 ## 2. Cài đặt
 
@@ -117,7 +116,7 @@ Khi đó truy cập **http://localhost:8502**.
 - Snapshot và log tác vụ nằm dưới `outputs/.web-jobs/<job-id>/`.
 - Results chỉ xem trước tối đa 50.000 dòng đánh giá; biểu đồ hiển thị tối đa 100 vị trí cho một thời kỳ và chỉ số được chọn. Xem file xuất để phân tích đầy đủ.
 
-Chi tiết: [app/README.md](app/README.md).
+Chi tiết: [hướng dẫn ứng dụng web](docs/user-guide/web-app.md) và [app/README.md](app/README.md).
 
 ## 5. Chuẩn bị dữ liệu của bạn
 
@@ -173,7 +172,7 @@ uv run bcflow inspect data/toy/model_hist_pr.nc
 uv run bcflow inspect data/toy/obs_grid.nc
 ```
 
-Đơn vị mô hình được đọc từ thuộc tính `units` và chuyển về đơn vị đích. Khi thuộc tính thiếu hoặc sai, khai báo đơn vị thực bằng `model.units` hoặc `grid.units`; không chỉ đổi nhãn để che lỗi dữ liệu.
+Đơn vị mô hình được đọc từ thuộc tính `units` và chuyển về đơn vị đích. Khi thuộc tính thiếu hoặc sai, khai báo đơn vị thực bằng `model.units` hoặc `grid.units`; không chỉ đổi nhãn để che lỗi dữ liệu. Xem đầy đủ quy ước dữ liệu, lịch, `custom_variables` và mã QA tại [docs/user-guide/input-data-and-conventions.md](docs/user-guide/input-data-and-conventions.md).
 
 ## 6. Tạo và chỉnh cấu hình
 
@@ -237,7 +236,7 @@ Không dùng cùng các năm cho hiệu chuẩn và kiểm định. Nếu có `v
 
 ### Phương pháp và nhóm thời gian
 
-Mặc định dùng `quantile_delta_mapping`, nhóm theo tháng. Mưa có thêm điều chỉnh tần suất ngày mưa với ngưỡng `1 mm d-1`. Xem danh sách phương pháp thực tế bằng:
+Mặc định dùng `quantile_delta_mapping`, nhóm theo tháng. Mưa có thêm điều chỉnh tần suất ngày mưa với ngưỡng `1 mm d-1`. Bản `0.3.0` hỗ trợ **14 phương pháp** (11 từ `xsdba` và 3 phương pháp native trong `bcflow.native`: `variance_scaling`, `parametric_quantile_mapping`, `power_transformation`). Xem danh sách phương pháp thực tế bằng:
 
 ```powershell
 uv run bcflow methods
@@ -336,12 +335,12 @@ Cây trên minh họa một lần chạy xuất cả NetCDF và CSV. Thư mục 
 | `qa.json` | Kết quả kiểm tra có trạng thái `pass`, `warn`, `fail` và thông điệp |
 | `<biến>/scen.nc` hoặc `scen.csv` | Chuỗi `model.sim` sau hiệu chỉnh |
 | `<biến>/adj.nc` | Bộ tham số đã huấn luyện, nếu phương pháp trả về đối tượng adjustment |
-| `<biến>/evaluation.csv` | Chỉ số đánh giá trước và sau hiệu chỉnh, nếu có |
+| `<biến>/evaluation.csv` | 16 chỉ số đánh giá trước và sau hiệu chỉnh (`bcflow.evaluate`), nếu có |
 | `<biến>/hist_eval.nc` hoặc `.csv` | Quan trắc, mô hình lịch sử thô và đã hiệu chỉnh: `obs`, `raw`, `corrected`, kèm nhãn `period` |
 
 Kết quả lưới có chiều `(time, lat, lon)`, ô không có dữ liệu để NaN. CSV lưới ở dạng dài với tọa độ; dung lượng có thể lớn. `scen.csv` theo trạm có thời gian ở hàng và trạm ở cột.
 
-Kiểm tra cả `manifest.json` và `qa.json`, kể cả khi đã có file kết quả. Một biến có thể lỗi trong khi biến khác hoàn tất. Trạng thái từng biến gồm `ok`, `failed`, `cancelled`, `skipped`.
+Kiểm tra cả `manifest.json` và `qa.json`, kể cả khi đã có file kết quả. Một biến có thể lỗi trong khi biến khác hoàn tất. Trạng thái từng biến gồm `ok`, `failed`, `cancelled`, `skipped`. Từ `0.3.0`, có thể dùng `bcflow.results` trong Python để nạp manifest, QA, bảng đánh giá và phân giải đường dẫn đầu ra an toàn (xem [docs/user-guide/python-api.md](docs/user-guide/python-api.md)).
 
 ## 9. Theo dõi và hủy tác vụ
 
@@ -372,7 +371,7 @@ uv run bcflow run configs/example_toy.yaml --json
 
 Với `run --json`, stdout là từng dòng sự kiện JSON; dòng cuối là `run_finished`. Các lệnh `validate`, `inspect`, `methods` với `--json` trả một tài liệu JSON. `schema` luôn xuất JSON Schema. Log thư viện và lỗi chẩn đoán đi ra stderr.
 
-Ứng dụng cha có thể truyền `--cancel-file PATH`; khi file đó xuất hiện, CLI yêu cầu dừng tại checkpoint tiếp theo. Chọn đường dẫn mới cho từng tác vụ và bảo đảm file chưa tồn tại trước khi chạy.
+Ứng dụng cha có thể truyền `--cancel-file PATH`; khi file đó xuất hiện, CLI yêu cầu dừng tại checkpoint tiếp theo. Chọn đường dẫn mới cho từng tác vụ và bảo đảm file chưa tồn tại trước khi chạy. Xem đầy đủ đặc tả CLI và NDJSON tại [docs/user-guide/cli.md](docs/user-guide/cli.md), hoặc gọi trực tiếp qua Python tại [docs/user-guide/python-api.md](docs/user-guide/python-api.md).
 
 ## 11. Xử lý vấn đề thường gặp
 
@@ -394,9 +393,13 @@ Với `run --json`, stdout là từng dòng sự kiện JSON; dòng cuối là `
 
 ## 12. Tài liệu đọc tiếp và kiểm tra cho người phát triển
 
-- [README dự án](README.md): thiết kế, CLI và giao thức JSON.
-- [README giao diện web](app/README.md): vòng đời tác vụ, bản nháp và xem kết quả.
-- [Cấu hình trạm mẫu](configs/example_toy.yaml), [cấu hình lưới mẫu](configs/example_grid.yaml), [CNRM + OBS.Vietnam](configs/cnrm_obs_vietnam.yaml).
+- [Cổng tài liệu người dùng (0.3.0)](docs/user-guide/README.md): mục lục và bảng chọn nhanh toàn bộ bộ tài liệu.
+- [Dữ liệu đầu vào và quy ước cấu hình](docs/user-guide/input-data-and-conventions.md): bố cục trạm/lưới, đơn vị, trục thời gian, `custom_variables`, đa biến và mã QA.
+- [Hướng dẫn CLI](docs/user-guide/cli.md): toàn bộ lệnh, NDJSON `--json`, `--cancel-file`, tối ưu CPU/RAM và cấu trúc kết quả.
+- [Hướng dẫn Python API](docs/user-guide/python-api.md): `bcflow.service`, `run_pipeline`, `bcflow.native`, `bcflow.results`, 16 chỉ số `bcflow.evaluate`, `bcflow.qa` và `bcflow.cell`.
+- [Hướng dẫn ứng dụng Web Streamlit](docs/user-guide/web-app.md) và [README giao diện web](app/README.md): vòng đời tác vụ, bản nháp và xem kết quả.
+- [README dự án](README.md): tổng quan thiết kế, bảng 14 phương pháp và giao thức JSON.
+- [Cấu hình trạm mẫu](configs/example_toy.yaml), [cấu hình lưới mẫu](configs/example_grid.yaml), [đa biến theo trạm](configs/example_multivariate_stations.yaml), [hậu xử lý cực trị](configs/example_post_extreme_values.yaml), [CNRM + OBS.Vietnam](configs/cnrm_obs_vietnam.yaml).
 - [Mục lục tài liệu công cụ AI](docs/README.md): tra cứu khi cần quy trình phối hợp AI; các hướng dẫn này không thay thế cách vận hành bcflow ở trên.
 - [Schema cấu hình](src/bcflow/config_schema.py), [mặc định từng biến](src/bcflow/variables.py), [quy cách file xuất](src/bcflow/writers.py).
 
