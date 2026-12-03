@@ -4,6 +4,8 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
 ### Added
 
 - Three univariate methods implemented in bcflow itself (`bcflow.native`),
@@ -23,13 +25,16 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
   `ks_stat` (two-sample Kolmogorov-Smirnov distance). With a wet-day threshold,
   the ETCCDI extremes `rx1day_bias`, `r95p_bias` (above the observed wet-day
   95th percentile), `cdd_bias` and `cwd_bias`. Annual indices and the annual
-  cycle need at least one complete calendar year of daily data, otherwise NaN.
+  cycle need at least one full-span calendar year (at least 360 daily records
+  spanning the expected start and end dates), otherwise NaN.
 - `bcflow.evaluate.change_signal()` compares the projected mean change (`+`) or
   ratio (`*`) of the raw and corrected simulations.
 - Public module `bcflow.results` with bounded, traversal-safe readers for run
   manifests and declared artifacts (`load_manifest`, `list_manifests`,
   `artifact_path`, `read_qa`, `read_evaluation`, `declared_artifacts`,
   `finite_values`, `resolve_config_paths`).
+- Vietnamese user documentation suite (`docs/user-guide/`) covering input data
+  and conventions, CLI, Python API, and the Streamlit web app.
 
 ### Changed
 
@@ -38,10 +43,17 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 - `extreme_values` passes `frac=0.70` and `power=3` explicitly. These equal
   xsdba's current defaults, so results are unchanged and the FutureWarning is gone.
 - The Streamlit app reads run results through `bcflow.results` instead of its
-  own copies; `app.services` keeps re-exporting the same functions.
+  own copies; `app.services.results` and `app.services._io` keep re-exporting
+  the same functions.
 - Internal: single-variable runs (`run_variable`) now use the same execution path
   as `targets:`. QA check names, progress labels and parameter defaults are
   unchanged.
+
+### Fixed
+
+- `_concat_adj` passes `data_vars="all"` explicitly to `xr.concat`, preserving
+  concatenated `mbcn` adjustment datasets across spatial blocks and eliminating
+  the xarray `FutureWarning`.
 
 ## [0.2.0] - 2026-11-25
 

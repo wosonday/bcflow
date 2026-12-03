@@ -1,6 +1,6 @@
 # Hướng dẫn Python API của bcflow
 
-Tài liệu này mô tả giao diện lập trình Python của **bcflow** (chuẩn bị cho phiên bản `0.3.0` — preview `0.3.0`, mục `[Unreleased]`), từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
+Tài liệu này mô tả giao diện lập trình Python của **bcflow 0.3.0**, từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
 
 > **Mẹo liên quan:** Nếu bạn muốn thao tác trực quan trên trình duyệt thay vì viết mã Python, xem [Hướng dẫn ứng dụng Web (Streamlit)](web-app.md).
 
@@ -36,7 +36,7 @@ from bcflow._version import bcflow_version
 # Hoặc thông qua tầng service:
 from bcflow.service import bcflow_version as service_version
 
-print(bcflow_version())  # Ví dụ hiện tại: "0.2.0" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
+print(bcflow_version())  # Ví dụ: "0.3.0" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
 ```
 
 Hàm này đọc metadata gói cài đặt qua `importlib.metadata.version("bcflow")` và trả về `"unknown"` nếu gói đang chạy trực tiếp từ cây mã nguồn chưa được cài đặt.
@@ -245,7 +245,7 @@ Ba mảng đầu vào đều có chiều `(time, station)` trên cùng giai đo�
 
 ### Bảng chỉ số đánh giá (`IDEAL`: 11 chỉ số mặc định, 16 chỉ số khi có `wet_thresh`)
 
-Bản preview `0.3.0` bổ sung **7 chỉ số mới** (đánh dấu **Mới 0.3.0** trong bảng dưới). Hàm `evaluate()` trả về **11 chỉ số** khi `wet_thresh=None` và **16 chỉ số** khi truyền `wet_thresh` (ví dụ cho `precip`); tín hiệu biến đổi khí hậu được tính riêng qua `change_signal()`:
+Bản `0.3.0` bổ sung **7 chỉ số mới** (đánh dấu **Mới 0.3.0** trong bảng dưới). Hàm `evaluate()` trả về **11 chỉ số** khi `wet_thresh=None` và **16 chỉ số** khi truyền `wet_thresh` (ví dụ cho `precip`); tín hiệu biến đổi khí hậu được tính riêng qua `change_signal()`:
 
 | Chỉ số (`metric`) | Giá trị lý tưởng | Phiên bản | Điều kiện tính | Ý nghĩa |
 | :--- | :---: | :---: | :--- | :--- |

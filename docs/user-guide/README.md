@@ -1,6 +1,6 @@
-# Tài liệu hướng dẫn người dùng `bcflow` (preview `0.3.0`)
+# Tài liệu hướng dẫn người dùng `bcflow 0.3.0`
 
-Đây là cổng tra cứu trung tâm cho bộ tài liệu người dùng chuẩn bị cho `bcflow 0.3.0` (`[Unreleased]` trong [CHANGELOG.md](../../CHANGELOG.md); metadata gói cài đặt và `bcflow --version` hiện tại vẫn báo `bcflow 0.2.0` trước khi phát hành `0.3.0`). Bộ tài liệu bao quát đầy đủ từ quy ước dữ liệu đầu vào, sử dụng giao diện dòng lệnh (CLI), lập trình qua Python API, đến vận hành giao diện web Streamlit.
+Đây là cổng tra cứu trung tâm cho bộ tài liệu người dùng `bcflow 0.3.0` (xem chi tiết thay đổi tại [CHANGELOG.md](../../CHANGELOG.md)). Bộ tài liệu bao quát đầy đủ từ quy ước dữ liệu đầu vào, sử dụng giao diện dòng lệnh (CLI), lập trình qua Python API, đến vận hành giao diện web Streamlit.
 
 ## Bạn muốn làm gì?
 
@@ -13,7 +13,7 @@
 | Dùng giao diện web Streamlit trên trình duyệt cục bộ | [web-app.md](web-app.md) | Khởi chạy `app.launch`, chỉnh bản nháp cấu hình, validate/run/cancel trên trình duyệt, xem QA và biểu đồ đánh giá |
 | Xem chi tiết kỹ thuật vận hành & kiến trúc giao diện web | [app/README.md](../../app/README.md) | Vòng đời tiến trình nền, giới hạn 1 tác vụ đồng thời, snapshot tại `outputs/.web-jobs/`, kiểm thử web |
 
-## Điểm mới nổi bật chuẩn bị cho `bcflow 0.3.0` (`[Unreleased]`)
+## Điểm mới nổi bật trong `bcflow 0.3.0`
 
 - **14 phương pháp hiệu chỉnh**: 11 phương pháp từ `xsdba` cộng thêm 3 phương pháp native trong `bcflow.native` (`variance_scaling`, `parametric_quantile_mapping`, `power_transformation`).
 - **Đọc kết quả an toàn với `bcflow.results`**: hỗ trợ nạp `manifest.json`, `qa.json`, `evaluation.csv` và phân giải đường dẫn đầu ra an toàn trong thư mục kết quả.

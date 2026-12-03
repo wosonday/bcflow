@@ -4,9 +4,9 @@ Pipeline hiệu chỉnh sai số khí hậu/thủy văn (bias correction), xây 
 [xsdba](https://github.com/Ouranosinc/xsdba), điều khiển bằng một file cấu hình
 YAML hoặc JSON thay vì sửa code Python trực tiếp.
 
-Các thay đổi chuẩn bị cho bản `0.3.0` (`[Unreleased]`): [CHANGELOG.md](CHANGELOG.md) (metadata gói cài đặt và `bcflow --version` hiện tại vẫn báo `bcflow 0.2.0` trước khi phát hành `0.3.0`).
+Các thay đổi của bản 0.3.0: [CHANGELOG.md](CHANGELOG.md).
 
-## Bộ tài liệu hướng dẫn người dùng (preview 0.3.0)
+## Bộ tài liệu hướng dẫn người dùng
 
 Xem cổng tài liệu đầy đủ tại [docs/user-guide/README.md](docs/user-guide/README.md):
 
