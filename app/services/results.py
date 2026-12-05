@@ -14,6 +14,7 @@ from bcflow.results import (
     finite_values,
     list_manifests,
     load_manifest,
+    read_change_signal,
     read_evaluation,
     read_qa,
 )
@@ -28,6 +29,7 @@ __all__ = [
     "load_manifest",
     "metric_label",
     "qa_checks_frame",
+    "read_change_signal",
     "read_evaluation",
     "read_qa",
 ]

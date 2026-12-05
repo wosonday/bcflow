@@ -88,9 +88,11 @@ def runtime(tmp_path, monkeypatch):
     monkeypatch.setattr(app, "runtime", fake, raising=False)
     results._list_manifests.clear()
     results._read_evaluation.clear()
+    results._read_change_signal.clear()
     yield fake
     results._list_manifests.clear()
     results._read_evaluation.clear()
+    results._read_change_signal.clear()
 
 
 def _app() -> AppTest:
@@ -155,6 +157,65 @@ def test_empty_qa_does_not_hide_status_or_evaluation(runtime, tmp_path):
     assert app.get("download_button")
     assert app.get("vega_lite_chart")
     assert all(element.proto.alt for element in app.dataframe)
+    assert all(item.value != "Change signal" for item in app.subheader)
+    assert all(item.label != "Change signal variable" for item in app.selectbox)
+    assert all("difference" not in table for table in _tables(app))
+
+
+def test_change_signal_renders_bounded_preview_chart_and_refresh(runtime, tmp_path, monkeypatch):
+    manifest = _write_run(
+        tmp_path / "outputs/run_signal",
+        variables={
+            "tmax": {"status": "ok", "change_signal": "change_signal.csv"},
+            "precip": {"status": "ok", "change_signal": None},
+        },
+    )
+    csv = manifest.parent / "change_signal.csv"
+    csv.write_text(
+        "station,kind,raw,corrected,difference\n"
+        "01,+,inf,1,-inf\nNA,+,1,2,1\n"
+        + "".join(f"cell-{index},+,0.5,1,0.5\n" for index in range(50000)),
+        encoding="utf-8",
+    )
+    original_read = results.service.read_change_signal
+    original_chart = results.st.bar_chart
+    reads, charts = [], []
+
+    def read(*args, **kwargs):
+        reads.append(kwargs["max_rows"])
+        return original_read(*args, **kwargs)
+
+    def capture(data, **kwargs):
+        charts.append(data.copy())
+        return original_chart(data, **kwargs)
+
+    monkeypatch.setattr(results.service, "read_change_signal", read)
+    monkeypatch.setattr(results.st, "bar_chart", capture)
+    app = _app()
+    variable = app.selectbox(key="results_change_signal_variable")
+    assert variable.label == "Change signal variable"
+    assert variable.options == ["tmax"]
+    preview = next(table for table in _tables(app) if "difference" in table)
+    assert preview.columns.tolist() == ["station", "kind", "raw", "corrected", "difference"]
+    assert len(preview) == 50000
+    assert preview["station"].iloc[:2].tolist() == ["01", "NA"]
+    assert preview[["raw", "difference"]].iloc[0].isna().all()
+    assert any("first 50,000 rows" in item.value for item in app.warning)
+    assert app.get("vega_lite_chart")
+    assert len(charts[-1]) == 100
+    assert charts[-1]["Location"].iloc[:2].tolist() == ["01", "NA"]
+    assert charts[-1]["Corrected"].iloc[:2].tolist() == [1, 2]
+    assert pd.isna(charts[-1]["Raw"].iloc[0])
+    assert any(
+        "tmax / change_signal" in table["Artifact"].tolist()
+        for table in _tables(app)
+        if "Artifact" in table
+    )
+    app.run()
+    assert reads == [50000]
+    app.button(key="results_refresh").click().run()
+    assert not app.exception
+    assert reads == [50000, 50000]
 
 
 def test_cancelled_and_skipped_variables_are_not_shown_as_successes(runtime, tmp_path):

@@ -15,6 +15,8 @@ write_run() is the single entry point. On-disk layout of one run:
                              can be re-applied to another sim without
                              re-training (xsdba allows adj.adjust() repeatedly)
         <var>/evaluation.csv before/after metrics per period and station (evaluate.py)
+        <var>/change_signal.csv raw and corrected calibration-to-scenario mean
+                             changes or ratios, with their difference per location
         <var>/hist_eval.nc   obs, raw hist and CORRECTED hist on the same dates,
                              over the calibration and validation periods, with a
                              'period' label per day (+ hist_eval.csv, long format:
@@ -34,6 +36,7 @@ manifest.json (schema_version 1), all paths relative to the run folder:
      "qa": "qa.json", "config": "config.json" | null,
      "variables": {"<var>": {"status": "ok", "scen": {"netcdf": "<var>/scen.nc"},
                              "adj": "<var>/adj.nc", "evaluation": "<var>/evaluation.csv" | null,
+                             "change_signal": "<var>/change_signal.csv" | null,
                              "hist_eval": {"netcdf": "<var>/hist_eval.nc"} | null}
                    | {"status": "failed" | "cancelled" | "skipped"}},
      "status": "ok" | "failed" | "cancelled"}
@@ -271,6 +274,7 @@ def write_result(
     var_name: str,
     formats: list[str],
     evaluation: pd.DataFrame | None = None,
+    change_signal: pd.DataFrame | None = None,
     hist_eval: xr.Dataset | None = None,
     grid: TargetGrid | None = None,
 ) -> dict:
@@ -282,27 +286,17 @@ def write_result(
         scen_paths, hist_eval_paths = _write_grid(
             scen, hist_eval, grid, var_dir, var_name, formats
         )
-        adj_path = None if adj is None else _write_netcdf(adj.ds, var_dir / "adj.nc")
-        eval_path = None
-        if evaluation is not None:
-            eval_path = var_dir / "evaluation.csv"
-            evaluation.to_csv(eval_path, index=False)
-        return {
-            "scen": scen_paths,
-            "adj": adj_path,
-            "evaluation": eval_path,
-            "hist_eval": hist_eval_paths,
-        }
-
-    scen_paths: dict[str, Path] = {}
-    for fmt in formats:
-        if fmt not in _WRITERS:
-            raise ValueError(
-                f"Unsupported format: {fmt!r}. Valid formats: {sorted(_WRITERS)}."
+    else:
+        scen_paths = {}
+        for fmt in formats:
+            if fmt not in _WRITERS:
+                raise ValueError(
+                    f"Unsupported format: {fmt!r}. Valid formats: {sorted(_WRITERS)}."
+                )
+            scen_paths[fmt] = _WRITERS[fmt](
+                scen, var_dir / f"scen.{_EXTENSIONS[fmt]}", var_name
             )
-        scen_paths[fmt] = _WRITERS[fmt](
-            scen, var_dir / f"scen.{_EXTENSIONS[fmt]}", var_name
-        )
+        hist_eval_paths = None
 
     adj_path = None if adj is None else _write_netcdf(adj.ds, var_dir / "adj.nc")
 
@@ -311,14 +305,19 @@ def write_result(
         eval_path = var_dir / "evaluation.csv"
         evaluation.to_csv(eval_path, index=False)
 
-    hist_eval_paths = (
-        _write_hist_eval(hist_eval, var_dir, formats) if hist_eval is not None else None
-    )
+    if grid is None and hist_eval is not None:
+        hist_eval_paths = _write_hist_eval(hist_eval, var_dir, formats)
+
+    cs_path = None
+    if change_signal is not None:
+        cs_path = var_dir / "change_signal.csv"
+        change_signal.to_csv(cs_path, index=False)
 
     return {
         "scen": scen_paths,
         "adj": adj_path,
         "evaluation": eval_path,
+        "change_signal": cs_path,
         "hist_eval": hist_eval_paths,
     }
 
@@ -363,6 +362,7 @@ def write_manifest(
                 "scen": {fmt: rel(p) for fmt, p in written["scen"].items()},
                 "adj": rel(written["adj"]),
                 "evaluation": rel(written.get("evaluation")),
+                "change_signal": rel(written.get("change_signal")),
                 "hist_eval": (
                     {fmt: rel(p) for fmt, p in written["hist_eval"].items()}
                     if written.get("hist_eval")
@@ -452,6 +452,7 @@ def write_run(
                 var_name=name,
                 formats=[str(f) for f in output_cfg.formats],
                 evaluation=res.get("evaluation"),
+                change_signal=res.get("change_signal"),
                 hist_eval=res.get("hist_eval"),
                 grid=res.get("grid"),
             )

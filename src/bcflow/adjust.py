@@ -40,7 +40,13 @@ from .cell import CellPlan, PostStep, adjust_trained, run_cell
 from .config_schema import PeriodsConfig, PipelineConfig, PostConfig, TargetConfig
 from .coverage import check_coverage, coverage_table_from_counts, report_coverage
 from .discovery import get_method_meta
-from .evaluate import evaluate, obs_on_model_dates, paired_series, summarize
+from .evaluate import (
+    change_signal,
+    evaluate,
+    obs_on_model_dates,
+    paired_series,
+    summarize,
+)
 from .extract import extract_nearest
 from .loaders import (
     grid_target,
@@ -671,10 +677,32 @@ def _finalize_cell_part(
     calibration_span: dict,
     clip_counts: dict[str, tuple[int, int]],
     *,
+    specs: dict[str, VariableSpec],
     compact: bool,
     control: RunControl,
 ) -> dict:
     """Optionally cast outputs to float32, materialize lazy arrays, and build part."""
+    control.check_cancelled()
+    signals: dict[str, pd.DataFrame] = {}
+    for v, series in series_by_var.items():
+        for period in series:
+            if not period.sizes["time"] or period["period"].values[0] != "calibration":
+                continue
+            if {"raw", "corrected"}.issubset(period.data_vars):
+                kind = specs[v].kind
+                signal = change_signal(
+                    period["raw"], sim_ds[v], period["corrected"], scen_ds[v], kind=kind
+                )
+                signals[v] = pd.DataFrame(
+                    {
+                        "station": pd.array(signal.station.values, dtype="string"),
+                        "kind": kind,
+                        "raw": signal["raw"].values,
+                        "corrected": signal["corrected"].values,
+                        "difference": signal["difference"].values,
+                    }
+                )
+            break
     scen_by_var = {
         v: (scen_ds[v].astype("float32") if compact else scen_ds[v]) for v in variables
     }
@@ -696,6 +724,7 @@ def _finalize_cell_part(
         "adj": adj,
         "tables": tables_by_var,
         "series": series_by_var,
+        "change_signal": signals,
         "non_finite": {v: _non_finite(scen_by_var[v], sim_ds[v]) for v in variables},
         "units": units,
         "calibration": calibration_span,
@@ -774,6 +803,7 @@ def _run_cell_and_evaluate(
         units,
         _span(ref_cal[variables[0]]),
         res.clip_counts,
+        specs=specs,
         compact=compact,
         control=control,
     )
@@ -995,10 +1025,14 @@ def _finish_variable(
     evaluation, hist_eval = _summarize_evaluation(
         spec, cfg.periods, var_parts, qa, unit=unit
     )
+    signals = [
+        p["change_signal"][variable] for p in parts if variable in p["change_signal"]
+    ]
     return {
         "scen": scen,
         "adj": adj,
         "evaluation": evaluation,
+        "change_signal": pd.concat(signals, ignore_index=True) if signals else None,
         "hist_eval": hist_eval,
         "grid": grid,
     }
