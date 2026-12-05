@@ -6,7 +6,7 @@
     bcflow methods [--json]           list the available correction methods
     bcflow schema                     print the JSON Schema of config.yaml
 
---json is the machine interface used by the GPUI (Rust) desktop app, which
+--json is the machine interface used by the Streamlit web app and automation tools, which
 runs bcflow as a subprocess. In that mode stdout carries ONLY JSON (ASCII,
 so the Windows console encoding never matters): `run` prints one JSON
 object per line -- progress events, the last one {"event": "run_finished", ...}
