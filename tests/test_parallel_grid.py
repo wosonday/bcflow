@@ -104,7 +104,8 @@ def test_two_process_grid_with_post_matches_sequential(grid_config, monkeypatch)
         }
     }
     raw["grid"].update(region={"lat": [15, 16], "lon": [105, 107]}, block_size=3)
-    raw["periods"] = {"calibration": ["2000", "2001"], "validation": ["2002", "2002"]}
+    # Both periods need enough precipitation extremes for the post adjustment.
+    raw["periods"] = {"calibration": ["2000", "2003"], "validation": ["2004", "2007"]}
     # Slice in the parent: workers still execute the real correction, including
     # the post step, on full (selected) time series.
     open_reference = adjust.open_grid_reference
@@ -112,10 +113,10 @@ def test_two_process_grid_with_post_matches_sequential(grid_config, monkeypatch)
 
     def short_reference(*args, **kwargs):
         ref, lat, lon = open_reference(*args, **kwargs)
-        return ref.sel(time=slice("2000", "2002")), lat, lon
+        return ref.sel(time=slice("2000", "2007")), lat, lon
 
     def short_model(*args, **kwargs):
-        return load_model(*args, **kwargs).sel(time=slice("2000", "2002"))
+        return load_model(*args, **kwargs).sel(time=slice("2000", "2007"))
 
     def select(requested, fraction, remaining, estimated):
         assert fraction == 0.6
@@ -138,6 +139,12 @@ def test_two_process_grid_with_post_matches_sequential(grid_config, monkeypatch)
             check.name == "post:precip:extreme_values" and check.status == "pass"
             for check in qa
         )
+        assert not [
+            check.message
+            for check in qa
+            if check.name.startswith("evaluation:precip:")
+            and check.name.endswith(":skipped")
+        ]
         outputs.append(result)
         event_lists.append(events)
 
