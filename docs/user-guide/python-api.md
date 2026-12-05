@@ -1,6 +1,6 @@
 # Hướng dẫn Python API của bcflow
 
-Tài liệu này mô tả giao diện lập trình Python của **bcflow 0.3.1**, từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
+Tài liệu này mô tả giao diện lập trình Python của **bcflow 0.3.2**, từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
 
 > **Tài liệu liên quan:** [Cổng tài liệu người dùng](README.md) | [Quy ước dữ liệu và cấu hình](input-data-and-conventions.md) | [Hướng dẫn CLI](cli.md) | [Ứng dụng Web (Streamlit)](web-app.md)
 
@@ -36,7 +36,7 @@ from bcflow._version import bcflow_version
 # Hoặc thông qua tầng service:
 from bcflow.service import bcflow_version as service_version
 
-print(bcflow_version())  # Ví dụ: "0.3.1" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
+print(bcflow_version())  # Ví dụ: "0.3.2" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
 ```
 
 Hàm này đọc metadata gói cài đặt qua `importlib.metadata.version("bcflow")` và trả về `"unknown"` nếu gói đang chạy trực tiếp từ cây mã nguồn chưa được cài đặt.
@@ -158,7 +158,7 @@ Ghi toàn bộ `out` (do `run_pipeline` trả về) vào thư mục mới `<outp
 
 #### `run_variable(...)` và `run_target(...)`
 
-- `run_variable(cfg: PipelineConfig, variable: str, qa: list[QACheck], *, control: RunControl | None = None) -> dict`: chạy hiệu chỉnh cho một biến đơn lẻ. Trả về `{"scen": xr.DataArray, "adj": Any | None, "evaluation": pd.DataFrame | None, "hist_eval": xr.Dataset | None, "grid": TargetGrid | None}`.
+- `run_variable(cfg: PipelineConfig, variable: str, qa: list[QACheck], *, control: RunControl | None = None) -> dict`: chạy hiệu chỉnh cho một biến đơn lẻ. Trả về `{"scen": xr.DataArray, "adj": Any | None, "evaluation": pd.DataFrame | None, "change_signal": pd.DataFrame | None, "hist_eval": xr.Dataset | None, "grid": TargetGrid | None}`.
 - `run_target(cfg: PipelineConfig, target: TargetConfig, qa: list[QACheck], *, control: RunControl | None = None) -> dict[str, dict]`: chạy một `TargetConfig` đơn biến hoặc đa biến (trên trạm hoặc lưới), trả về `{var_name: result_dict}` cùng cấu trúc với `run_variable`.
 
 ### Điều khiển tiến trình, chuẩn hóa JSON và hủy hợp tác (`bcflow.progress`)
@@ -218,7 +218,8 @@ Hằng số giới hạn JSON: `MAX_JSON_BYTES = 8 * 1024 * 1024` (8 MiB).
 | `artifact_path` | `artifact_path(manifest_path: str \| Path, relative_path: str) -> Path` | Phân giải một tệp thông thường nằm **chặt chẽ trong thư mục chứa manifest**. Từ chối chuỗi rỗng, ký tự NUL (`\x00`), thành phần `..`, đường dẫn tuyệt đối POSIX/Windows (ổ đĩa, root) và mọi symlink trỏ ra ngoài thư mục lượt chạy. |
 | `read_qa` | `read_qa(manifest_path: str \| Path) -> list[dict]` | Đọc tệp `qa.json` khai báo trong manifest (qua `artifact_path` và giới hạn 8 MiB). Trả về `[]` nếu trường `"qa"` vắng mặt hoặc `None`. |
 | `read_evaluation` | `read_evaluation(manifest_path: str \| Path, variable: str, *, max_rows: int = 50000) -> pd.DataFrame` | Đọc tối đa `max_rows` dòng từ `evaluation.csv` của `variable`, đặt `df.attrs["truncated"] = True` nếu tệp còn dữ liệu. Kiểm tra các cột bắt buộc (`metric`, `raw`, `corrected`, và `station` hoặc cặp `lat`/`lon`), giữ `station` kiểu `string` (không mất số `0` đầu hoặc biến `"NA"` thành `NaN`). |
-| `declared_artifacts` | `declared_artifacts(manifest: dict) -> list[tuple[str, str]]` | Trải phẳng mọi artifact khai báo trong manifest thành danh sách `(label, relative_path)` (gồm `qa`, `config`, và từng `evaluation`, `adj`, `scen`, `hist_eval` theo biến). |
+| `read_change_signal` | `read_change_signal(manifest_path: str \| Path, variable: str, *, max_rows: int = 50000) -> pd.DataFrame` | Đọc tối đa `max_rows` dòng từ `change_signal.csv` của `variable` (`kind`, `raw`, `corrected`, `difference` và `station` hoặc `lat`/`lon`), đặt `df.attrs["truncated"]` và giữ nguyên chuỗi `station`. |
+| `declared_artifacts` | `declared_artifacts(manifest: dict) -> list[tuple[str, str]]` | Trải phẳng mọi artifact khai báo trong manifest thành danh sách `(label, relative_path)` (gồm `qa`, `config`, và từng `evaluation`, `change_signal`, `adj`, `scen`, `hist_eval` khác `null` theo biến). |
 | `finite_values` | `finite_values(data: pd.DataFrame) -> pd.DataFrame` | Trả về bản sao DataFrame với các giá trị `+inf`/`-inf` ở cột số được thay bằng `NaN`. |
 | `resolve_config_paths` | `resolve_config_paths(config: Any, base_dir: str \| Path) -> Any` | Phân giải mọi trường đường dẫn trong cấu trúc config theo `base_dir` (dùng chung logic với `config_loader`). |
 | `read_bounded_bytes` | `read_bounded_bytes(path: str \| Path, max_bytes: int, *, label: str) -> bytes` | Đọc tối đa `max_bytes` từ tệp thông thường; từ chối thiết bị đặc biệt/thư mục và tệp vượt kích thước cho phép. |

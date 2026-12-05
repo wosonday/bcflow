@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng giao diện dòng lệnh (CLI) `bcflow`
 
-Tài liệu này mô tả đầy đủ cách cài đặt, gọi lệnh, các tùy chọn đầu ra dạng văn bản và JSON/NDJSON nghiêm ngặt, cơ chế hủy an toàn, tối ưu tài nguyên CPU/RAM cho dữ liệu lưới và cấu trúc thư mục kết quả của **bcflow 0.3.1**.
+Tài liệu này mô tả đầy đủ cách cài đặt, gọi lệnh, các tùy chọn đầu ra dạng văn bản và JSON/NDJSON nghiêm ngặt, cơ chế hủy an toàn, tối ưu tài nguyên CPU/RAM cho dữ liệu lưới và cấu trúc thư mục kết quả của **bcflow 0.3.2**.
 
 > **Tài liệu liên quan:** [Cổng tài liệu người dùng](README.md) | [Quy ước dữ liệu và cấu hình](input-data-and-conventions.md) | [Python API](python-api.md) | [Ứng dụng Web](web-app.md) | [Quick-Start](../../HUONG_DAN_SU_DUNG.md)
 
@@ -45,7 +45,7 @@ Hai cách gọi tương đương nhau trên mọi hệ điều hành (`src/bcflo
 In phiên bản `bcflow` hiện đang cài đặt rồi thoát với mã `0`:
 
 ```bash
-uv run bcflow --version   # In: bcflow 0.3.1
+uv run bcflow --version   # In: bcflow 0.3.2
 ```
 
 ### 2.2. `bcflow methods [--json]`
@@ -293,6 +293,7 @@ Mỗi lần chạy tạo một thư mục mới không ghi đè `<output.path>/r
     ├── scen.csv             # ghi nếu formats có "csv"
     ├── adj.nc               # chỉ có với phương pháp họ train_adjust
     ├── evaluation.csv       # bảng chỉ số đánh giá trước/sau
+    ├── change_signal.csv    # tín hiệu biến đổi khí hậu trước/sau
     ├── hist_eval.nc         # chuỗi obs/raw/corrected trên kỳ đánh giá
     └── hist_eval.csv        # ghi nếu formats có "csv"
 ```
@@ -300,7 +301,7 @@ Mỗi lần chạy tạo một thư mục mới không ghi đè `<output.path>/r
 ### 5.1. Các tệp cấp lần chạy
 
 - **`manifest.json`** (`"schema_version": 1`): chứa `status` (`"ok"`, `"failed"`, `"cancelled"`), `schema_version`, `bcflow_version`, `created` (ISO 8601 kèm múi giờ), `qa` (`"qa.json"`), `config` (`"config.json"` hoặc `null`), và `variables`. Mọi đường dẫn trong manifest đều ở dạng tương đối chuẩn POSIX (`/`) theo thư mục chạy để có thể nén hoặc di chuyển sang máy khác.
-  - Biến thành công có cấu trúc `{"status": "ok", "scen": {...}, "adj": "<var>/adj.nc" | null, "evaluation": "<var>/evaluation.csv" | null, "hist_eval": {...} | null}`.
+  - Biến thành công có cấu trúc `{"status": "ok", "scen": {...}, "adj": "<var>/adj.nc" | null, "evaluation": "<var>/evaluation.csv" | null, "change_signal": "<var>/change_signal.csv" | null, "hist_eval": {...} | null}`.
   - **Lưu ý với phương pháp họ `adjust_only`** (`npdf_transform`, `otc`, `dotc`): không có đối tượng huấn luyện nên không ghi `adj.nc` và trường `"adj"` trong `manifest.json` có giá trị `null`.
   - Biến lỗi/hủy/bỏ qua có mục chỉ gồm `{"status": "failed" | "cancelled" | "skipped"}`.
 - **`qa.json`**: danh sách toàn bộ `QACheck` của cả lần chạy (gồm cả lỗi ghi tệp nếu xảy ra), được chuẩn hóa qua `sanitize_json()` và ghi theo JSON nghiêm ngặt (`allow_nan=False`, chuyển `NaN`/`±Inf` thành `null`).
@@ -315,6 +316,7 @@ Mỗi lần chạy tạo một thư mục mới không ghi đè `<output.path>/r
 - **`hist_eval.nc` / `hist_eval.csv`**: ba chuỗi `obs`, `raw` (mô hình lịch sử gốc) và `corrected` (mô hình lịch sử sau hiệu chỉnh) ghép đúng ngày trên kỳ `calibration` và `validation`, có tọa độ/cột `period`.
   - Chế độ trạm: `hist_eval.csv` có cột `time, station, period, obs, raw, corrected`.
   - Chế độ lưới: `hist_eval.nc` có chiều `(time, lat, lon)` kèm biến `period(time)`; `hist_eval.csv` có cột `time, lat, lon, period, obs, raw, corrected`.
+- **`change_signal.csv`**: bảng tín hiệu biến đổi khí hậu trung bình từ kỳ `calibration` sang `sim` (`station, kind, raw, corrected, difference`) do `bcflow.evaluate.change_signal()` tính khi có chuỗi đánh giá `calibration`.
 - **`evaluation.csv`**: bảng dài đánh giá trước/sau gồm 7 cột `period, station, metric, ideal, raw, corrected, improved` (`src/bcflow/evaluate.py`). Hàm `evaluate()` trả về **11 chỉ số** khi không có `wet_thresh` và **16 chỉ số** khi có `wet_thresh` (như `precip`):
 
 | # | Chỉ số (`metric`) | `ideal` | Điều kiện áp dụng và ý nghĩa |

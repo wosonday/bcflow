@@ -1,6 +1,6 @@
 [project]
 name = "bcflow"
-version = "0.3.1"
+version = "0.3.2"
 description = "Config-driven bias-correction pipeline built on xsdba"
 readme = "README.md"
 license = "Apache-2.0"

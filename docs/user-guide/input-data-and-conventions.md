@@ -1,6 +1,6 @@
 # Dữ liệu đầu vào và quy ước cấu hình `bcflow`
 
-Tài liệu này mô tả đầy đủ các quy tắc cấu hình, định dạng dữ liệu quan trắc (trạm và lưới), dữ liệu mô hình khí hậu (GCM/RCM), quy ước đơn vị, trục thời gian, phân nhóm mùa, tiền xử lý, đa biến và hệ thống kiểm tra chất lượng (QA) của **bcflow 0.3.1**.
+Tài liệu này mô tả đầy đủ các quy tắc cấu hình, định dạng dữ liệu quan trắc (trạm và lưới), dữ liệu mô hình khí hậu (GCM/RCM), quy ước đơn vị, trục thời gian, phân nhóm mùa, tiền xử lý, đa biến và hệ thống kiểm tra chất lượng (QA) của **bcflow 0.3.2**.
 
 > **Tài liệu liên quan:** [Cổng tài liệu người dùng](README.md) | [Quick-Start](../../HUONG_DAN_SU_DUNG.md) | [Hướng dẫn CLI](cli.md) | [Python API](python-api.md) | [Ứng dụng Web](web-app.md)
 

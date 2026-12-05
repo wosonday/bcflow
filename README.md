@@ -6,7 +6,7 @@ Config-driven climate and hydrological bias-correction pipeline built on
 outputs in YAML or JSON rather than editing Python scripts, and run via CLI,
 Python API, or the local Streamlit web app.
 
-- **Version:** `0.3.1` ([CHANGELOG.md](CHANGELOG.md))
+- **Version:** `0.3.2` ([CHANGELOG.md](CHANGELOG.md))
 - **Python:** `>= 3.14` ([pyproject.toml](pyproject.toml))
 - **License:** Apache-2.0 ([LICENSE](LICENSE))
 
@@ -214,7 +214,7 @@ Shipped example configs in `configs/`:
   isolated directory containing `manifest.json` (`schema_version: 1`, POSIX
   relative paths), `qa.json`, `config.json`, and per-variable subdirectories with
   `scen.nc` (+ optional `scen.csv`), `adj.nc` (for `train_adjust` methods),
-  `evaluation.csv`, and `hist_eval.nc` (+ optional `hist_eval.csv`).
+  `evaluation.csv`, `change_signal.csv`, and `hist_eval.nc` (+ optional `hist_eval.csv`).
 
 ## Repository Layout
 

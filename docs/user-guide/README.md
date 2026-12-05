@@ -1,6 +1,6 @@
-# Tài liệu hướng dẫn người dùng `bcflow 0.3.1`
+# Tài liệu hướng dẫn người dùng `bcflow 0.3.2`
 
-Đây là cổng tra cứu trung tâm cho bộ tài liệu người dùng **bcflow 0.3.1** (xem ghi chú phát hành tại [CHANGELOG.md](../../CHANGELOG.md)). Bộ tài liệu bao quát từ bước cài đặt chạy thử nhanh, quy ước dữ liệu & cấu hình YAML/JSON, giao diện dòng lệnh (CLI/NDJSON), lập trình Python API đến vận hành ứng dụng web Streamlit cục bộ.
+Đây là cổng tra cứu trung tâm cho bộ tài liệu người dùng **bcflow 0.3.2** (xem ghi chú phát hành tại [CHANGELOG.md](../../CHANGELOG.md)). Bộ tài liệu bao quát từ bước cài đặt chạy thử nhanh, quy ước dữ liệu & cấu hình YAML/JSON, giao diện dòng lệnh (CLI/NDJSON), lập trình Python API đến vận hành ứng dụng web Streamlit cục bộ.
 
 ## Bạn muốn làm gì?
 
@@ -17,8 +17,8 @@
 ## Điểm mới nổi bật trong dòng `bcflow 0.3.x`
 
 - **14 phương pháp hiệu chỉnh:** 11 phương pháp từ `xsdba` cộng thêm 3 phương pháp native trong `bcflow.native` (`variance_scaling`, `parametric_quantile_mapping`, `power_transformation`).
-- **Đọc kết quả an toàn với `bcflow.results`:** nạp `manifest.json`, `qa.json`, `evaluation.csv` (giới hạn xem trước cấu hình được) và phân giải đường dẫn đầu ra an toàn chống path traversal / symlink thoát thư mục.
-- **Đánh giá mô hình mở rộng (`bcflow.evaluate`):** `evaluate()` trả về **11 chỉ số** khi không đặt `wet_thresh` và **16 chỉ số** khi có `wet_thresh` (như `precip`) theo khung VALUE/ETCCDI; `change_signal()` trả về một `xr.Dataset` riêng cho tín hiệu biến đổi khí hậu.
+- **Đọc kết quả an toàn với `bcflow.results`:** nạp `manifest.json`, `qa.json`, `evaluation.csv`, `change_signal.csv` (`read_change_signal()`, giới hạn xem trước cấu hình được) và phân giải đường dẫn đầu ra an toàn chống path traversal / symlink thoát thư mục.
+- **Đánh giá mô hình mở rộng (`bcflow.evaluate`):** `evaluate()` trả về **11 chỉ số** khi không đặt `wet_thresh` và **16 chỉ số** khi có `wet_thresh` (như `precip`) theo khung VALUE/ETCCDI; `change_signal()` trả về một `xr.Dataset` riêng và tự động xuất `<var>/change_signal.csv` khi có kỳ đánh giá `calibration` (kèm bảng & biểu đồ trên trang Results của web app).
 - **Chuẩn hóa JSON nghiêm ngặt (RFC 8259):** `bcflow.progress.sanitize_json()` chuyển `NaN`/`±Inf` thành `null` ở biên CLI `--json` và `qa.json` (`allow_nan=False`), giúp ứng dụng web và script tự động hóa phân tích tin cậy trong khi dữ liệu khoa học (`evaluation.csv`, NetCDF) vẫn giữ nguyên `NaN`.
 - **Ứng dụng web Streamlit (`app/`) & đóng gói Apache-2.0:** giao diện cục bộ hoàn chỉnh cho quy trình Configure -> Validate -> Run & monitor -> Results; gói phân phối wheel/sdist đính kèm đầy đủ `LICENSE`.
 

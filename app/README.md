@@ -108,9 +108,10 @@ Additional actions on **Configure**:
 - Displays run status, per-variable statuses (`ok`, `failed`, `cancelled`,
   `skipped`), interactive QA status/variable filters, and JSON downloads (8 MiB
   limit).
-- Previews up to **50,000 rows** of `evaluation.csv` (normalizing `±Inf` to
-  `NaN`) and plots up to **100 distinct locations** for the chosen period and
-  metric without loading large NetCDF cubes into the browser.
+- Previews up to **50,000 rows** of `evaluation.csv` and `change_signal.csv`
+  (normalizing `±Inf` to `NaN`) and plots up to **100 distinct locations** for
+  the chosen period and metric without loading large NetCDF cubes into the
+  browser.
 - All listed output paths pass through `bcflow.results.artifact_path()` to block
   directory traversal (`..`) and out-of-run symlinks.
 

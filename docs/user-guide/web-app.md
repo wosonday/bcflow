@@ -197,9 +197,16 @@ Hiển thị trong một fragment độc lập khi lượt chạy có khai báo 
 - **Xử lý giá trị không hữu hạn (`Inf`)**: các giá trị `+Inf`/`-Inf` được chuyển thành `NaN` (hiển thị là thiếu dữ liệu) trước khi vẽ bảng và biểu đồ.
 - **Biểu đồ cột `Raw` vs `Corrected`**: vẽ tối đa **100 vị trí phân biệt (distinct) đầu tiên** (`station` hoặc cặp `lat, lon`) cho 1 giai đoạn và 1 chỉ số đang chọn; nếu một vị trí lặp lại, chỉ lấy dòng đầu tiên.
 
+### Bảng và biểu đồ Change signal
+
+Hiển thị trong một fragment độc lập khi `manifest.json` khai báo `change_signal` (tự động ẩn với các lượt chạy cũ không có trường này):
+
+- Chọn **Change signal variable**, làm sạch `±Inf` qua `finite_values()` và xem bảng (`station`/`lat, lon`, `kind` cộng `+` hoặc nhân `*`, `raw`, `corrected`, `difference`), giới hạn tối đa **50.000 dòng**.
+- Hiển thị biểu đồ cột `Raw` vs `Corrected` cho tối đa **100 vị trí** đầu tiên.
+
 ### Artifact paths an toàn
 
-Mở mục **Artifact paths** để xem danh sách đường dẫn tuyệt đối trên máy cục bộ của mọi tệp đầu ra (`qa`, `config`, `scen`, `adj`, `evaluation`, `hist_eval`). Mọi đường dẫn đều đi qua `bcflow.results.artifact_path()` nhằm chặn lỗ hổng path traversal (`..`) và symlink trỏ ra ngoài thư mục lượt chạy. Ứng dụng không mở trực tiếp hoặc cho tải các khối dữ liệu NetCDF lớn qua trình duyệt.
+Mở mục **Artifact paths** để xem danh sách đường dẫn tuyệt đối trên máy cục bộ của mọi tệp đầu ra (`qa`, `config`, `scen`, `adj`, `evaluation`, `change_signal`, `hist_eval`). Mọi đường dẫn đều đi qua `bcflow.results.artifact_path()` nhằm chặn lỗ hổng path traversal (`..`) và symlink trỏ ra ngoài thư mục lượt chạy. Ứng dụng không mở trực tiếp hoặc cho tải các khối dữ liệu NetCDF lớn qua trình duyệt.
 
 ## 6. Xử lý sự cố thường gặp trên Web App
 

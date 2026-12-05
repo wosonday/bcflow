@@ -4,6 +4,28 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-05
+
+### Added
+
+- Full GitHub Actions CI workflow (`.github/workflows/ci.yml`) running `ruff`,
+  `scripts/lint_harness.py`, `uv lock --check`, wheel/sdist Apache-2.0 license
+  verification, and cross-OS (`ubuntu-24.04`, `windows-2022`) backend `pytest`.
+- End-to-end `change_signal` output: `bcflow.adjust` computes calibration-to-scenario
+  mean change/ratio per station or grid block, `bcflow.writers` saves
+  `<var>/change_signal.csv` and records `"change_signal"` in `manifest.json`
+  (`schema_version: 1`, backwards-compatible), `bcflow.results.read_change_signal()`
+  provides bounded traversal-safe reading, and the Streamlit Results page renders
+  a **Change signal** preview table and `Raw` vs `Corrected` bar chart.
+
+### Fixed
+
+- Expanded the `ExtremeValues` calibration/validation window in
+  `tests/test_parallel_grid.py::test_two_process_grid_with_post_matches_sequential`,
+  eliminating all 14 `RuntimeWarning: All-nan slice encountered` warnings while
+  preserving sequential vs 2-worker equivalence.
+- Updated the stale `cli.py` docstring referencing the removed GPUI Rust desktop app.
+
 ## [0.3.1] - 2026-12-05
 
 ### Changed

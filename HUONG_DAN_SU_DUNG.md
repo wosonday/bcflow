@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng nhanh dự án bias-correction / bcflow
 
-Tài liệu **Quick-Start Cookbook** cho `bcflow 0.3.1` (xem thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md)). Các lệnh bên dưới chạy tại thư mục gốc `D:\Project\bias-correction` trên PowerShell; để tra cứu đặc tả đầy đủ từng phần, xem [cổng tài liệu người dùng](docs/user-guide/README.md).
+Tài liệu **Quick-Start Cookbook** cho `bcflow 0.3.2` (xem thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md)). Các lệnh bên dưới chạy tại thư mục gốc `D:\Project\bias-correction` trên PowerShell; để tra cứu đặc tả đầy đủ từng phần, xem [cổng tài liệu người dùng](docs/user-guide/README.md).
 
 ## 1. Dự án gồm những gì?
 
@@ -39,7 +39,7 @@ uv pip install POT
 Biến `$env:UV_PROJECT_ENVIRONMENT` chỉ có hiệu lực trong phiên PowerShell hiện tại; hãy đặt lại khi mở cửa sổ PowerShell mới nếu muốn tiếp tục dùng `.venv-windows`. Kiểm tra nhanh sau cài đặt:
 
 ```powershell
-uv run bcflow --version   # bcflow 0.3.1
+uv run bcflow --version   # bcflow 0.3.2
 uv run bcflow methods     # Liệt kê 14 phương pháp hiệu chỉnh
 ```
 
@@ -177,6 +177,7 @@ outputs/run_YYYYmmdd_HHMMSS/
     scen.nc          # chuỗi model.sim đã hiệu chỉnh (thêm scen.csv nếu formats có csv)
     adj.nc           # tham số đã huấn luyện (bỏ qua nếu dùng phương pháp adjust_only)
     evaluation.csv   # 11 chỉ số (hoặc 16 chỉ số khi có wet_thresh như precip)
+    change_signal.csv  # tín hiệu biến đổi khí hậu trước/sau (nếu có kỳ calibration)
     hist_eval.nc     # obs / raw / corrected ghép cặp (+ hist_eval.csv nếu chọn csv)
 ```
 
@@ -200,7 +201,7 @@ outputs/run_YYYYmmdd_HHMMSS/
 
 ## 9. Tài liệu đọc tiếp và kiểm thử phát triển
 
-- [Cổng tài liệu người dùng (0.3.1)](docs/user-guide/README.md)
+- [Cổng tài liệu người dùng (0.3.2)](docs/user-guide/README.md)
 - [Quy ước dữ liệu và cấu hình](docs/user-guide/input-data-and-conventions.md)
 - [Hướng dẫn CLI & NDJSON](docs/user-guide/cli.md)
 - [Hướng dẫn Python API](docs/user-guide/python-api.md)
