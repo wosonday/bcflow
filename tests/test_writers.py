@@ -11,10 +11,12 @@ import pandas as pd
 import xarray as xr
 import yaml
 
+from bcflow import adjust
 from bcflow.cli import main
-from bcflow.config_schema import OutputConfig, OutputFormat
+from bcflow.config_schema import OutputConfig, OutputFormat, load_config
 from bcflow.pipeline import run_pipeline
 from bcflow.regrid import TargetGrid
+from bcflow.results import read_change_signal
 from bcflow.writers import _WRITERS, _write_netcdf, write_run
 
 
@@ -59,6 +61,7 @@ def test_netcdf_sanitizes_multivariate_metadata_without_mutating_source(tmp_path
 
 
 def test_write_run_writes_every_variable_qa_and_manifest(toy_config, tmp_path):
+    toy_config["periods"] = {"calibration": ["2000", "2012"], "validation": ["2013", "2020"]}
     out = run_pipeline(toy_config)
     manifest_path = write_run(
         out,
@@ -89,6 +92,20 @@ def test_write_run_writes_every_variable_qa_and_manifest(toy_config, tmp_path):
         "netcdf": "precip/hist_eval.nc",
         "csv": "precip/hist_eval.csv",
     }
+    for name, kind in (("tmax", "+"), ("precip", "*")):
+        result = out["results"][name]
+        signal = result["change_signal"]
+        assert variables[name]["change_signal"] == f"{name}/change_signal.csv"
+        assert list(signal.columns) == ["station", "kind", "raw", "corrected", "difference"]
+        assert signal["station"].tolist() == result["scen"].station.values.tolist()
+        assert signal["kind"].unique().tolist() == [kind]
+        hist = result["hist_eval"].where(result["hist_eval"].period == "calibration", drop=True)
+        baseline = hist["corrected"].mean("time").values
+        future = result["scen"].mean("time").values
+        expected = future - baseline if kind == "+" else future / baseline
+        np.testing.assert_allclose(signal["corrected"], expected)
+        np.testing.assert_allclose(signal["difference"], signal["corrected"] - signal["raw"])
+        pd.testing.assert_frame_equal(read_change_signal(manifest_path, name), signal)
 
     with xr.open_dataset(run_dir / "tmax" / "scen.nc") as ds:
         assert "tmax" in ds.data_vars
@@ -117,6 +134,23 @@ def test_write_run_writes_every_variable_qa_and_manifest(toy_config, tmp_path):
 
     assert len(_read_json(run_dir / "qa.json")) == len(out["qa"])
     assert _read_json(run_dir / "config.json") == toy_config
+
+
+def test_run_variable_without_calibration_evaluation_has_no_change_signal(
+    toy_config, monkeypatch
+):
+    toy_config["periods"] = {"calibration": ["2000", "2012"], "validation": ["2013", "2020"]}
+    evaluate = adjust.evaluate
+
+    def evaluate_validation(*args, period, **kwargs):
+        if period == "calibration":
+            raise ValueError("Calibration evaluation unavailable")
+        return evaluate(*args, period=period, **kwargs)
+
+    monkeypatch.setattr(adjust, "evaluate", evaluate_validation)
+    result = adjust.run_variable(load_config(toy_config), "tmax", [])
+    assert result["hist_eval"].period.to_index().unique().tolist() == ["validation"]
+    assert result["change_signal"] is None
 
 
 def test_failed_variable_is_listed_in_manifest_and_others_still_written(
@@ -276,6 +310,9 @@ def test_write_run_with_adj_none_for_station_and_grid(tmp_path):
     assert manifest["schema_version"] == 1
     assert manifest["variables"]["tmax"]["adj"] is None
     assert manifest["variables"]["precip"]["adj"] is None
+    for name in ("tmax", "precip"):
+        assert manifest["variables"][name]["change_signal"] is None
+        assert not (run_dir / name / "change_signal.csv").exists()
     assert not (run_dir / "tmax" / "adj.nc").exists()
     assert not (run_dir / "precip" / "adj.nc").exists()
     assert (run_dir / "tmax" / "scen.nc").is_file()

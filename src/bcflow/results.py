@@ -184,15 +184,16 @@ def read_qa(manifest_path: str | Path) -> list[dict]:
     return checks
 
 
-def read_evaluation(
-    manifest_path: str | Path, variable: str, *, max_rows: int = 50000
+def _read_artifact_csv(
+    manifest_path: str | Path,
+    variable: str,
+    *,
+    key: str,
+    max_rows: int,
+    required: set[str],
+    dtype: dict[str, str],
+    numeric: tuple[str, ...],
 ) -> pd.DataFrame:
-    """Read at most max_rows declared CSV rows, marking attrs['truncated'].
-
-    Metrics require metric/raw/corrected and either station identifiers or grid
-    lat/lon coordinates. Optional period/ideal/improved columns are preserved.
-    Station identifiers stay strings (including leading zeroes and 'NA').
-    """
     import pandas as pd
 
     if isinstance(max_rows, bool) or not isinstance(max_rows, int) or max_rows <= 0:
@@ -201,33 +202,35 @@ def read_evaluation(
     record = manifest["variables"].get(variable)
     if record is None:
         raise ValueError(f"Variable {variable!r} is not declared in the manifest.")
-    relative = record.get("evaluation")
+    label = key.replace("_", " ")
+    title = label.capitalize()
+    relative = record.get(key)
     if relative is None:
-        raise ValueError(f"No evaluation artifact declared for variable {variable!r}.")
+        raise ValueError(f"No {label} artifact declared for variable {variable!r}.")
     path = artifact_path(manifest_path, relative)
     if path.suffix.lower() != ".csv":
-        raise ValueError(f"Evaluation artifact must be a CSV file: {relative!r}")
+        raise ValueError(f"{title} artifact must be a CSV file: {relative!r}")
     try:
         data = pd.read_csv(
             path,
             nrows=max_rows + 1,
             keep_default_na=False,
-            dtype={"station": "string", "period": "string", "metric": "string"},
+            dtype=dtype,
         )
     except (OSError, UnicodeError, ValueError, pd.errors.ParserError) as exc:
-        raise ValueError(f"Cannot read evaluation CSV {path}: {exc}") from exc
-    missing = {"metric", "raw", "corrected"} - set(data.columns)
+        raise ValueError(f"Cannot read {label} CSV {path}: {exc}") from exc
+    missing = required - set(data.columns)
     if missing:
         raise ValueError(
-            f"Evaluation CSV is missing required columns: {', '.join(sorted(missing))}."
+            f"{title} CSV is missing required columns: {', '.join(sorted(missing))}."
         )
     if "station" not in data and not {"lat", "lon"}.issubset(data.columns):
         raise ValueError(
-            "Evaluation CSV requires 'station' or both 'lat' and 'lon' columns."
+            f"{title} CSV requires 'station' or both 'lat' and 'lon' columns."
         )
     truncated = len(data) > max_rows
     data = data.iloc[:max_rows].copy()
-    for column in ("raw", "corrected", "ideal", "lat", "lon"):
+    for column in numeric:
         if column in data:
             try:
                 data[column] = pd.to_numeric(
@@ -238,8 +241,30 @@ def read_evaluation(
                 )
             except (TypeError, ValueError) as exc:
                 raise ValueError(
-                    f"Evaluation column {column!r} must be numeric: {exc}"
+                    f"{title} column {column!r} must be numeric: {exc}"
                 ) from exc
+    data.attrs["truncated"] = truncated
+    return data
+
+
+def read_evaluation(
+    manifest_path: str | Path, variable: str, *, max_rows: int = 50000
+) -> pd.DataFrame:
+    """Read at most max_rows declared CSV rows, marking attrs['truncated'].
+
+    Metrics require metric/raw/corrected and either station identifiers or grid
+    lat/lon coordinates. Optional period/ideal/improved columns are preserved.
+    Station identifiers stay strings (including leading zeroes and 'NA').
+    """
+    data = _read_artifact_csv(
+        manifest_path,
+        variable,
+        key="evaluation",
+        max_rows=max_rows,
+        required={"metric", "raw", "corrected"},
+        dtype={"station": "string", "period": "string", "metric": "string"},
+        numeric=("raw", "corrected", "ideal", "lat", "lon"),
+    )
     if "improved" in data:
         values = data["improved"].astype("string").str.lower()
         if not values.isin(["true", "false", ""]).all():
@@ -247,8 +272,22 @@ def read_evaluation(
                 "Evaluation column 'improved' must contain true, false or empty values."
             )
         data["improved"] = values.map({"true": True, "false": False}).astype("boolean")
-    data.attrs["truncated"] = truncated
     return data
+
+
+def read_change_signal(
+    manifest_path: str | Path, variable: str, *, max_rows: int = 50000
+) -> pd.DataFrame:
+    """Read at most max_rows change-signal rows, marking attrs['truncated']."""
+    return _read_artifact_csv(
+        manifest_path,
+        variable,
+        key="change_signal",
+        max_rows=max_rows,
+        required={"kind", "raw", "corrected", "difference"},
+        dtype={"station": "string"},
+        numeric=("raw", "corrected", "difference", "lat", "lon"),
+    )
 
 
 def finite_values(data: pd.DataFrame) -> pd.DataFrame:
@@ -268,7 +307,7 @@ def declared_artifacts(manifest: dict) -> list[tuple[str, str]]:
         if manifest.get(key) is not None:
             declared.append((key, manifest[key]))
     for name, record in manifest["variables"].items():
-        for key in ("evaluation", "adj", "scen", "hist_eval"):
+        for key in ("evaluation", "change_signal", "adj", "scen", "hist_eval"):
             value = record.get(key)
             if isinstance(value, dict):
                 declared.extend(

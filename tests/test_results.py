@@ -70,3 +70,83 @@ def test_manifest_and_artifacts_are_readable_without_app(tmp_path):
     assert data["raw"].iloc[0] == float("inf")
     with pytest.raises(ValueError, match="relative"):
         results.artifact_path(manifest, "../qa.json")
+
+    variables = document["variables"]["tas"]
+    variables["change_signal"] = None
+    assert results.declared_artifacts(document) == [
+        ("qa", "qa.json"), ("tas / evaluation", "tas/evaluation.csv")
+    ]
+    variables["change_signal"] = "tas/change_signal.csv"
+    assert results.declared_artifacts(document) == [
+        ("qa", "qa.json"),
+        ("tas / evaluation", "tas/evaluation.csv"),
+        ("tas / change_signal", "tas/change_signal.csv"),
+    ]
+
+
+def test_read_change_signal_limits_rows_and_preserves_station_ids(tmp_path, monkeypatch):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        '{"variables": {"tas": {"change_signal": "change_signal.csv"}}}', encoding="utf-8"
+    )
+    (tmp_path / "change_signal.csv").write_text(
+        "station,kind,raw,corrected,difference\n01,+,1.5,2,0.5\nNA,+,inf,3,\n02,+,4,5,1\n",
+        encoding="utf-8",
+    )
+    read_csv = pd.read_csv
+    row_limits = []
+
+    def read_bounded(*args, **kwargs):
+        row_limits.append(kwargs["nrows"])
+        return read_csv(*args, **kwargs)
+
+    monkeypatch.setattr(pd, "read_csv", read_bounded)
+    table = results.read_change_signal(manifest, "tas", max_rows=2)
+    assert row_limits == [3]
+    assert table.attrs["truncated"] is True
+    assert table["station"].tolist() == ["01", "NA"]
+    assert table["station"].dtype == pd.StringDtype()
+    assert table["raw"].tolist() == [1.5, float("inf")]
+    assert table["corrected"].tolist() == [2, 3]
+    assert table["difference"].iloc[0] == 0.5
+    assert pd.isna(table["difference"].iloc[1])
+    assert results.read_change_signal(manifest, "tas", max_rows=3).attrs["truncated"] is False
+
+
+@pytest.mark.parametrize(
+    ("content", "error"),
+    [
+        ("station,raw,corrected,difference\n01,1,2,1\n", "missing required columns: kind"),
+        ("station,kind,raw,corrected\n01,+,1,2\n", "missing required columns: difference"),
+        ("lat,kind,raw,corrected,difference\n15,+,1,2,1\n", "requires 'station' or both"),
+        ("station,kind,raw,corrected,difference\n01,+,1,2,bad\n", "'difference' must be numeric"),
+    ],
+)
+def test_read_change_signal_validates_csv(tmp_path, content, error):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        '{"variables": {"tas": {"change_signal": "change_signal.csv"}}}', encoding="utf-8"
+    )
+    (tmp_path / "change_signal.csv").write_text(content, encoding="utf-8")
+    with pytest.raises(ValueError, match=error):
+        results.read_change_signal(manifest, "tas")
+
+
+def test_read_change_signal_requires_a_safe_declared_path(tmp_path):
+    run = tmp_path / "run"
+    run.mkdir()
+    manifest = run / "manifest.json"
+    manifest.write_text('{"variables": {"tas": {}}}', encoding="utf-8")
+    with pytest.raises(ValueError, match="No change signal artifact declared"):
+        results.read_change_signal(manifest, "tas")
+    with pytest.raises(ValueError, match="max_rows must be a positive integer"):
+        results.read_change_signal(manifest, "tas", max_rows=0)
+
+    (tmp_path / "change_signal.csv").write_text(
+        "station,kind,raw,corrected,difference\n01,+,1,2,1\n", encoding="utf-8"
+    )
+    manifest.write_text(
+        '{"variables": {"tas": {"change_signal": "../change_signal.csv"}}}', encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="relative"):
+        results.read_change_signal(manifest, "tas")

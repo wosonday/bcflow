@@ -12,9 +12,13 @@ import xarray as xr
 import yaml
 from pydantic import ValidationError
 
+from bcflow import adjust
 from bcflow.cli import main
 from bcflow.config_schema import load_config
 from bcflow.pipeline import run_pipeline
+from bcflow.progress import RunControl
+from bcflow.resources import WorkerSelection
+from bcflow.results import read_change_signal
 from bcflow.writers import write_run
 
 
@@ -72,6 +76,30 @@ def test_blocks_do_not_change_the_result(grid_config):
     )
 
 
+def test_change_signal_matches_between_sequential_and_parallel_blocks(
+    grid_config, monkeypatch
+):
+    def select_workers(requested, fraction, remaining, estimated):
+        return WorkerSelection(
+            min(requested, remaining), 2, 2, 4 * estimated, 2 * estimated, estimated, False
+        )
+
+    monkeypatch.setattr(adjust, "select_workers", select_workers)
+    grid_config["grid"].update(region={"lat": [15, 16], "lon": [105, 107]}, block_size=3)
+    grid_config["periods"] = {"calibration": ["2000", "2001"], "validation": ["2002", "2002"]}
+    sequential = adjust.run_variable(load_config(grid_config), "tmax", [])
+    grid_config["grid"]["workers"] = 2
+    events = []
+    parallel = adjust.run_variable(
+        load_config(grid_config), "tmax", [], control=RunControl(events.append)
+    )
+    assert any(event.get("workers") == 2 for event in events)
+    signals = sequential["change_signal"]
+    assert signals["station"].tolist() == sequential["grid"].ids
+    assert len(signals) == 8
+    pd.testing.assert_frame_equal(signals, parallel["change_signal"], check_exact=True)
+
+
 def test_region_limits_the_cells(grid_config):
     cfg = {
         **grid_config,
@@ -113,6 +141,9 @@ def test_written_files_are_on_the_reference_grid(grid_config, tmp_path):
     manifest = write_run(out, load_config(cfg).output)
 
     var_dir = manifest.parent / "precip"
+    pd.testing.assert_frame_equal(
+        read_change_signal(manifest, "precip"), out["results"]["precip"]["change_signal"]
+    )
     with xr.open_dataset(var_dir / "scen.nc") as scen:
         assert scen["precip"].dims == ("time", "lat", "lon")
         assert scen.sizes["lat"] == 27 and scen.sizes["lon"] == 10

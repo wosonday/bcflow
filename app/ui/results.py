@@ -59,6 +59,16 @@ def _read_evaluation(
     return service.read_evaluation(manifest_path, variable, max_rows=_MAX_ROWS)
 
 
+@st.cache_data(ttl=60, max_entries=8, show_spinner=False)
+def _read_change_signal(
+    manifest_path: str,
+    variable: str,
+    size_ns: tuple[int, int],
+    mtime_ns: tuple[int, int],
+) -> pd.DataFrame:
+    return service.read_change_signal(manifest_path, variable, max_rows=_MAX_ROWS)
+
+
 def _render_status(manifest: dict) -> None:
     st.subheader("Run status", anchor=False)
     status = manifest.get("status", "unknown")
@@ -195,6 +205,66 @@ def _render_evaluation(manifest_path: str, manifest: dict) -> None:
         )
 
 
+@st.fragment
+def _render_change_signal(manifest_path: str, manifest: dict) -> None:
+    variables = [
+        name
+        for name, record in manifest["variables"].items()
+        if record.get("change_signal") is not None
+    ]
+    if not variables:
+        return
+    st.subheader("Change signal", anchor=False)
+    variable = st.selectbox(
+        "Change signal variable", variables, key="results_change_signal_variable"
+    )
+    if variable is None:
+        return
+    try:
+        csv = service.artifact_path(
+            manifest_path, manifest["variables"][variable]["change_signal"]
+        )
+        manifest_mtime, manifest_size = _file_stamp(manifest_path)
+        csv_mtime, csv_size = _file_stamp(csv)
+        data = _read_change_signal(
+            manifest_path, variable, (manifest_size, csv_size), (manifest_mtime, csv_mtime)
+        )
+    except (ValueError, OSError, RuntimeError) as exc:
+        show_warning("Cannot read this variable's change signal", exc)
+        return
+    if data.attrs.get("truncated"):
+        st.warning(
+            "Change signal preview is limited to the first 50,000 rows.",
+            icon=":material/warning:",
+        )
+    data = service.finite_values(data)
+    locations = ["station"] if "station" in data else ["lat", "lon"]
+    st.dataframe(
+        data[[*locations, "kind", "raw", "corrected", "difference"]],
+        hide_index=True,
+        width="stretch",
+        alt=f"Calibration-to-scenario change signal preview for {variable}",
+        column_config={
+            "kind": st.column_config.TextColumn(
+                help="+ is an additive change, * is a ratio."
+            )
+        },
+    )
+    chart = service.chart_data(data)
+    if chart.empty:
+        return
+    st.bar_chart(
+        chart,
+        x="Location",
+        y=["Raw", "Corrected"],
+        y_label="Change signal",
+        stack=False,
+        sort=False,
+        width="stretch",
+        alt=f"Raw versus corrected change signal for {variable} by location",
+    )
+
+
 def _render_artifacts(manifest_path: str, manifest: dict) -> None:
     with st.expander("Artifact paths"):
         st.caption(
@@ -240,6 +310,7 @@ def render() -> None:
         _list_manifests.clear()
         _read_qa.clear()
         _read_evaluation.clear()
+        _read_change_signal.clear()
     try:
         root = resolve_local_path(folder, cwd)
         manifests = _list_manifests(str(root))
@@ -288,4 +359,5 @@ def render() -> None:
     )
     _render_qa(manifest_path, manifest)
     _render_evaluation(manifest_path, manifest)
+    _render_change_signal(manifest_path, manifest)
     _render_artifacts(manifest_path, manifest)

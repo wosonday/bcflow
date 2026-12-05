@@ -267,6 +267,23 @@ def test_grid_evaluation_and_empty_header_are_supported(tmp_path):
     assert results.read_evaluation(path, "tas").empty
 
 
+def test_read_change_signal_supports_grid_coordinates(tmp_path):
+    manifest = _manifest(
+        tmp_path, variables={"tas": {"change_signal": "change_signal.csv"}}
+    )
+    (tmp_path / "change_signal.csv").write_text(
+        "lat,lon,kind,raw,corrected,difference\n10.5,106.5,*,1.2,1.3,0.1\n",
+        encoding="utf-8",
+    )
+    table = results.read_change_signal(manifest, "tas")
+    assert table.attrs["truncated"] is False
+    assert table["kind"].tolist() == ["*"]
+    assert table["difference"].tolist() == [0.1]
+    assert results.chart_data(table).to_dict("records") == [
+        {"Location": "10.5, 106.5", "Raw": 1.2, "Corrected": 1.3}
+    ]
+
+
 @pytest.mark.parametrize("max_rows", [0, -1, True, 1.5])
 def test_invalid_row_limits(tmp_path, max_rows):
     with pytest.raises(ValueError, match="max_rows"):
