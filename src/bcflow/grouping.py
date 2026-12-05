@@ -92,12 +92,11 @@ def effective_samples(group: str, window: int, n_years: int) -> int:
     `none` the window is measured in days, not group units, so it does not
     widen the sample. The result is rounded and never negative.
     """
-    try:
-        groups_per_year = _GROUPS_PER_YEAR[group]
-    except KeyError:
+    groups_per_year = _GROUPS_PER_YEAR.get(group)
+    if groups_per_year is None:
         raise ValueError(
             f"Unknown group {group!r}. Valid groups: {', '.join(GROUPS)}."
-        ) from None
+        )
     span = max(1, window) if group == "dayofyear" else 1
     samples = _DAYS_PER_YEAR * max(0, n_years) * span / groups_per_year
     return max(0, round(samples))

@@ -10,11 +10,30 @@ not SIGINT).
 
 from __future__ import annotations
 
+import math
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from time import monotonic
 
 EventHandler = Callable[[dict], None]
+
+
+def sanitize_json(obj):
+    """Replace non-finite floats (NaN/Inf) with None for strict RFC 8259 JSON."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [sanitize_json(v) for v in obj]
+    np = sys.modules.get("numpy")
+    if np is not None:
+        if isinstance(obj, np.generic):
+            return sanitize_json(obj.item())
+        if isinstance(obj, np.ndarray):
+            return sanitize_json(obj.tolist())
+    return obj
 
 
 class RunCancelled(KeyboardInterrupt):

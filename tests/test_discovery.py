@@ -286,9 +286,9 @@ def test_discovery_metadata_matches_real_registry():
         for m in methods
     ]
     assert projected == actual
-    assert METHOD_METADATA == tuple(
+    assert tuple(
         (m["name"], m["class"], m["summary"]) for m in _EXPECTED_METHODS
-    )
+    ) == METHOD_METADATA
     assert get_method_meta("quantile_delta_mapping").uses_quantiles is True
     with pytest.raises(ValueError, match="not registered"):
         get_method_meta("unknown_method")

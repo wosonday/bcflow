@@ -1071,7 +1071,7 @@ def test_run_target_early_method_validation_before_loading(toy_config, monkeypat
     ]
     for target, expected_qa in bad_targets:
         qa: list[QACheck] = []
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="(?i)method"):
             adjust.run_target(cfg, target, qa)
         assert any(c.name == expected_qa and c.status == "fail" for c in qa)
 

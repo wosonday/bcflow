@@ -32,7 +32,7 @@ python -B scripts/lint_harness.py --format json
 | Secrets | `SEC001` | Selected common NVIDIA/Anthropic/OpenAI key patterns; values are not printed in diagnostics |
 | Input | `IO*` | Valid root, required documents, traversable/readable inputs; symlinks are not silently followed outside the tree |
 
-Scans every `.md` under the root except `.git`, `.wt`, `.agents`, `.opencode`, `.ua`, `.venv`, `node_modules`, `__pycache__`. Fenced/inline code examples are not treated as live links/headings. Symlinks outside ignored directories fail without reading their target tree.
+Scans every `.md` under the root except `.git`, `.wt`, `.agents`, `.opencode`, `.ua`, `.venv`, `.venv-windows`, `.pytest_cache`, `.ruff_cache`, `data`, `dist`, `outputs`, `node_modules`, `__pycache__`. Fenced/inline code examples are not treated as live links/headings. Symlinks outside ignored directories fail without reading their target tree.
 
 Obsolete-model checks exclude history under `docs/superpowers/` so designs can explain old decisions; **Markdown, links and secret patterns are still checked**. Current defaults belong only in operational guides.
 
@@ -41,6 +41,7 @@ Obsolete-model checks exclude history under `docs/superpowers/` so designs can e
 - The [OPENCODE-WORKERS-REVIEWER.md](OPENCODE-WORKERS-REVIEWER.md) pair uses `harness:routing`.
 - The [NVIDIA-BACKGROUND.md](NVIDIA-BACKGROUND.md) pair uses `harness:background` and `harness:safety`.
 - [SKILL-ROUTING.md](SKILL-ROUTING.md) uses `harness:skill-routing` for the approved phase workflows, including distinct review request, execution and feedback roles. Removing the guide or weakening a route fails lint.
+- [ESLINT-CI-GUARDRAILS.md](ESLINT-CI-GUARDRAILS.md) uses `harness:code-hygiene` to lock minimal `try/except` (core boundaries only, banned in tests), zero dead/redundant code, reuse-first abstraction, clear English verb-first/consistent function naming, and no lint-bypass directives in diffs.
 - Start/end markers must be standalone, ordered and unique outside fences. Deleting a table, omitting rows, duplicating roles or hiding markers in examples cannot pass.
 - Canonical assignments and variant snapshots live in `scripts/harness_routing.py`. Policy/model changes require an approved harness task updating the canonical contract, the `docs/` guide and tests; do not loosen checks just to make them green.
 - These are document contracts, not installed agents, schedulers or enforced billing limits.

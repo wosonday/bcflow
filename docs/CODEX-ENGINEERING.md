@@ -41,8 +41,8 @@
 - **Workflow by work type:** feature logic uses `test-driven-development`; unresolved bugs use `systematic-debugging`; fixes from review use `receiving-code-review`. Add an appropriate domain skill, such as `rust-best-practices`, and preserve final `verification-before-completion`. One workflow plus one domain is a default, not a hard count limit.
 - **Review responsibilities:** managers arrange the existing independent review with `requesting-code-review`; reviewers use `code-review` and domain knowledge. Resolve actual installed IDs/paths in `skill_refs`; a plugin available to Codex is not automatically available to OpenCode.
 - **Ponytail (`full` for development/review, `off` / `lite` for design/planning; never `ultra` by default):**
-  - **Codex Reviewer:** Ponytail supplements complexity/reuse checks. Invoke `ponytail-review` only when available and useful; it does not replace `code-review` or add another mandatory review stage.
-  - **Codex Developer:** Keep changes complete and targeted; reuse existing helpers without dropping the selected workflow, domain constraints or verification.
+  - **Codex Reviewer:** Ponytail supplements complexity/reuse checks per [ESLINT-CI-GUARDRAILS.md](ESLINT-CI-GUARDRAILS.md#21-mandatory-code-hygiene--minimal-tryexcept-contract) and [Function Naming Conventions](ESLINT-CI-GUARDRAILS.md#22-function-naming-conventions-all-languages). Flag unnecessary `try/except` in domain logic or tests, blind `except Exception`, dead branches, speculative single-use wrappers, and vague/non-English/inconsistent function names. Invoke `ponytail-review` only when available and useful; it does not replace `code-review` or add another mandatory review stage.
+  - **Codex Developer:** Keep changes complete and targeted; keep `try/except` strictly at core boundaries (use precondition checks / `.get()` / `pytest.raises` elsewhere), name functions with clear English action verbs following the language case convention without repeating class/module context, reuse existing helpers, and avoid defensive bloat without dropping the selected workflow, domain constraints or verification.
 
 ## 5. Worktree & Git Discipline
 

@@ -401,7 +401,7 @@ def summarize(
     not_improved = sorted(
         str(s)
         for s, flag in zip(
-            mean_bias["station"].tolist(), mean_bias["improved"].tolist()
+            mean_bias["station"].tolist(), mean_bias["improved"].tolist(), strict=True
         )
         if flag is False
     )

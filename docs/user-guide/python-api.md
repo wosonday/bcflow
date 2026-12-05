@@ -307,7 +307,7 @@ Các kiểu dữ liệu và hàm chính:
 
 ### Nạp lại tệp `adj.nc` đã lưu
 
-Mỗi lượt chạy thành công với phương pháp `train_adjust` lưu tham số huấn luyện vào `<run_dir>/<var>/adj.nc` (NetCDF chứa `trained.ds`). Đoạn mã dưới đây dùng `manifest_path` thu được từ Ví dụ 1 (với cấu hình dùng `quantile_delta_mapping` cho `tmax` như `configs/example_toy.yaml`) cùng `bcflow.results.artifact_path()` để phân giải đường dẫn `adj` đã khai báo rồi tái tạo đối tượng `xsdba`:
+Mỗi lượt chạy thành công với phương pháp `train_adjust` lưu tham số huấn luyện của bước hiệu chỉnh chính vào `<run_dir>/<var>/adj.nc` (NetCDF chứa `trained.ds`). Đoạn mã dưới đây dùng `manifest_path` thu được từ Ví dụ 1 (với cấu hình dùng `quantile_delta_mapping` cho `tmax` như `configs/example_toy.yaml`) cùng `bcflow.results.artifact_path()` để phân giải đường dẫn `adj` đã khai báo rồi tái tạo đối tượng `xsdba` cho bước chính:
 
 ```python
 import xarray as xr
@@ -324,12 +324,16 @@ adj_path = artifact_path(manifest_path, adj_rel)
 adj_ds = xr.open_dataset(adj_path)
 print(adj_ds)
 
-# 2. Tái tạo đối tượng xsdba để áp dụng cho tập sim mới (cùng đơn vị và trục thời gian chuẩn hóa)
+# 2. Tái tạo đối tượng xsdba cho bước chính (cần cùng đơn vị, trục thời gian chuẩn hóa;
+#    nếu pipeline có ZeroHandling, adapt_freq, post: extreme_values hoặc cắt biên,
+#    hãy dùng bcflow.cell.adjust_trained với post_trained/zeros tương ứng)
 trained = QuantileDeltaMapping.from_dataset(adj_ds)
 # new_scen = trained.adjust(new_sim, interp="linear", extrapolation="constant")
 ```
 
-> **Lưu ý:** Với các phương pháp `adjust_only` (`npdf_transform`, `otc`, `dotc`), không có bước huấn luyện nên `adj` là `None` và không có tệp `adj.nc`.
+> **Lưu ý:**
+> - Với các phương pháp `adjust_only` (`npdf_transform`, `otc`, `dotc`), không có bước huấn luyện nên `adj` là `None` và không có tệp `adj.nc`.
+> - `adj.nc` chỉ lưu trạng thái bước chính (`trained.ds`), không lưu trạng thái bước hậu xử lý `post:` (ví dụ `extreme_values` nằm trong `post_trained` trên bộ nhớ của `CellResult`).
 
 ## 8. Các ví dụ Python hoàn chỉnh
 

@@ -146,7 +146,7 @@ def report_coverage(
         # Rounded down, so one at 79.6% never reads "80%" in a list of stations below 80%.
         listed = ", ".join(
             f"{s} ({math.floor(c * 100)}%)"
-            for s, c in zip(low["station"], low["coverage"])
+            for s, c in zip(low["station"], low["coverage"], strict=True)
         )
         note = (
             f" {len(empty)} of them have no valid day at all: their corrected series will be empty (NaN)."
@@ -172,7 +172,7 @@ def report_coverage(
                             "valid_years": round(float(y), 2),
                         }
                         for s, c, y in zip(
-                            low["station"], low["coverage"], low["valid_years"]
+                            low["station"], low["coverage"], low["valid_years"], strict=True
                         )
                     ],
                     "empty": empty,

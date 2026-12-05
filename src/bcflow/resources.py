@@ -9,7 +9,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path, PurePosixPath
-from typing import Literal
+from typing import Literal, Self
 
 import dask.system
 import psutil
@@ -74,15 +74,18 @@ def _cgroup_headrooms() -> list[int]:
         usage_name = "memory.current" if v2 else "memory.usage_in_bytes"
         limit = _read_text(path / limit_name)
         usage = _read_text(path / usage_name)
-        if limit is None or usage is None:
+        if (
+            limit is None
+            or usage is None
+            or not limit.isascii()
+            or not limit.isdigit()
+            or not usage.isascii()
+            or not usage.isdigit()
+        ):
             continue
-        try:
-            ceiling, used = int(limit), int(usage)
-        except TypeError, ValueError:
-            continue
-        if ceiling >= 0 and used >= 0:
-            used -= _reclaimable_cache(path, v2)
-            headrooms.append(max(0, ceiling - max(0, used)))
+        ceiling, used = int(limit), int(usage)
+        used -= _reclaimable_cache(path, v2)
+        headrooms.append(max(0, ceiling - max(0, used)))
     return headrooms
 
 
@@ -97,17 +100,14 @@ def _reclaimable_cache(path: Path, v2: bool) -> int:
     for line in (stat or "").splitlines():
         name, _, value = line.partition(" ")
         if name == key:
-            try:
-                return max(0, int(value))
-            except ValueError:
-                return 0
+            return int(value) if value.isascii() and value.isdigit() else 0
     return 0
 
 
 def _available_bytes() -> int:
     try:
         available = max(0, int(psutil.virtual_memory().available))
-    except OSError, RuntimeError, AttributeError, TypeError, ValueError:
+    except OSError:
         return 0
     return min([available, *_cgroup_headrooms()])
 
@@ -257,7 +257,7 @@ class WorkerPool:
         self._pool.shutdown(wait=not force, cancel_futures=True)
         self._pool, self.size = None, 0
 
-    def __enter__(self) -> WorkerPool:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:

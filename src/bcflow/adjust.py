@@ -1335,6 +1335,23 @@ def _intersect_target_station_data(
     return aligned_ref, aligned_hist, aligned_sim
 
 
+def _slice_evaluation_inputs(
+    variables: list[str],
+    ref_by_var: dict[str, xr.DataArray],
+    hist_by_var: dict[str, xr.DataArray],
+    period: tuple[str, str] | None,
+) -> tuple[dict[str, xr.DataArray], dict[str, xr.DataArray]]:
+    obs_slice = {v: _slice(ref_by_var[v], period) for v in variables}
+    raw_slice = {v: _slice(hist_by_var[v], period) for v in variables}
+    if any(
+        obs_slice[v].sizes["time"] == 0 or raw_slice[v].sizes["time"] == 0
+        for v in variables
+    ):
+        where = f"{period[0]}..{period[1]}" if period else "the common period"
+        raise ValueError(f"no reference or model data in {where}")
+    return obs_slice, raw_slice
+
+
 def _evaluate_block(
     variables: list[str],
     specs: dict[str, VariableSpec],
@@ -1381,14 +1398,9 @@ def _evaluate_block(
                 )
             continue
         try:
-            obs_slice = {v: _slice(ref_by_var[v], period) for v in variables}
-            raw_slice = {v: _slice(hist_by_var[v], period) for v in variables}
-            if any(
-                obs_slice[v].sizes["time"] == 0 or raw_slice[v].sizes["time"] == 0
-                for v in variables
-            ):
-                where = f"{period[0]}..{period[1]}" if period else "the common period"
-                raise ValueError(f"no reference or model data in {where}")
+            obs_slice, raw_slice = _slice_evaluation_inputs(
+                variables, ref_by_var, hist_by_var, period
+            )
             raw_ds = xr.Dataset(raw_slice)
             if method.family == "train_adjust":
                 corrected_ds = adjust_trained(
@@ -1454,7 +1466,7 @@ def _non_finite(scen: xr.DataArray, sim: xr.DataArray) -> list[str]:
     so nothing could be trained for them."""
     bad = ~np.isfinite(scen.values) & np.isfinite(sim.transpose(*scen.dims).values)
     lost = bad.sum(axis=scen.get_axis_num("time"))
-    return [str(s) for s, n in zip(scen["station"].values, lost) if n]
+    return [str(s) for s, n in zip(scen["station"].values, lost, strict=True) if n]
 
 
 def _slice(da: xr.DataArray, period: tuple[str, str] | None) -> xr.DataArray:

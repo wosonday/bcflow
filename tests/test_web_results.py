@@ -274,7 +274,7 @@ def test_invalid_row_limits(tmp_path, max_rows):
 
 
 @pytest.mark.parametrize(
-    "csv, error",
+    ("csv", "error"),
     [
         ("station,raw,corrected\na,1,2\n", "metric"),
         ("metric,raw,corrected\nmean_bias,1,2\n", "station"),

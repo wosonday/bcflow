@@ -26,10 +26,10 @@ def host(monkeypatch):
     )
 
     def read_text(path, **kwargs):
-        try:
-            return state.files[str(path)]
-        except KeyError:
-            raise FileNotFoundError(str(path)) from None
+        key = Path(path).as_posix()
+        if key not in state.files:
+            raise FileNotFoundError(str(path))
+        return state.files[key]
 
     monkeypatch.setattr(Path, "read_text", read_text)
     return state
@@ -85,7 +85,7 @@ def test_method_memory_factor_exactly_matches_the_registry():
 
 
 @pytest.mark.parametrize(
-    "method, factor",
+    ("method", "factor"),
     [("mbcn", 2.0), ("npdf_transform", 2.0), ("principal_components", 1.5)],
 )
 def test_monotonic_scaling_with_method_factor_keeps_baseline_unmultiplied(

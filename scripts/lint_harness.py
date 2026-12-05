@@ -17,6 +17,12 @@ IGNORED = {
     ".opencode",
     ".ua",
     ".venv",
+    ".venv-windows",
+    ".pytest_cache",
+    ".ruff_cache",
+    "data",
+    "dist",
+    "outputs",
     "node_modules",
     "__pycache__",
 }

@@ -54,6 +54,11 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 - `_concat_adj` passes `data_vars="all"` explicitly to `xr.concat`, preserving
   concatenated `mbcn` adjustment datasets across spatial blocks and eliminating
   the xarray `FutureWarning`.
+- Sanitize non-finite floats (`NaN`/`Inf`) to `null` with `allow_nan=False` at CLI
+  NDJSON (`bcflow.cli`) and `qa.json` (`bcflow.writers`) boundaries so short-period
+  evaluation checks remain valid strict JSON for the Streamlit frontend.
+- Include Apache-2.0 `LICENSE` metadata and license file in built wheel and sdist
+  archives (`pyproject.toml`).
 
 ## [0.2.0] - 2026-11-25
 

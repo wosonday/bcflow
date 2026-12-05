@@ -137,11 +137,11 @@ def test_missing_latlon_fails_clearly():
 def test_curvilinear_grid_matches_brute_force_search():
     """2-D lat/lon NOT aligned with the native (y, x) dims, cross-checked
     against an independent brute-force search over the whole grid."""
-    y, x = np.linspace(-10, 10, 21), np.linspace(-15, 15, 31)
-    X, Y = np.meshgrid(x, y)
+    y_axis, x_axis = np.linspace(-10, 10, 21), np.linspace(-15, 15, 31)
+    x, y = np.meshgrid(x_axis, y_axis)
     theta = np.radians(20)
-    true_lat = 10 + Y * np.cos(theta) - X * np.sin(theta) * 0.3
-    true_lon = 105 + X * np.cos(theta) + Y * np.sin(theta) * 0.3
+    true_lat = 10 + y * np.cos(theta) - x * np.sin(theta) * 0.3
+    true_lon = 105 + x * np.cos(theta) + y * np.sin(theta) * 0.3
     values = np.arange(21 * 31, dtype=float).reshape(21, 31)
     da = xr.DataArray(
         np.broadcast_to(values, (len(TIME), 21, 31)).copy(),

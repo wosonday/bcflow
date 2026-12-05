@@ -32,7 +32,7 @@ from pathlib import Path
 
 from ._version import bcflow_version
 from .discovery import list_methods
-from .progress import RunControl
+from .progress import RunControl, sanitize_json
 
 _ICON = {"pass": "[PASS]", "warn": "[WARN]", "fail": "[FAIL]"}
 
@@ -63,11 +63,22 @@ def _json_default(obj):
 
 
 def _emit_json(obj) -> None:
-    print(json.dumps(obj, default=_json_default), flush=True)
+    print(
+        json.dumps(sanitize_json(obj), default=_json_default, allow_nan=False),
+        flush=True,
+    )
 
 
 def _print_pretty(obj) -> None:
-    print(json.dumps(obj, indent=2, default=_json_default, ensure_ascii=False))
+    print(
+        json.dumps(
+            sanitize_json(obj),
+            indent=2,
+            default=_json_default,
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+    )
 
 
 # --- commands ---------------------------------------------------------------

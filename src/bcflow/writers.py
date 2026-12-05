@@ -53,7 +53,7 @@ from xarray.coding.times import encode_cf_datetime
 
 from ._version import bcflow_version
 from .config_schema import OutputConfig
-from .progress import RunControl
+from .progress import RunControl, sanitize_json
 from .qa import QACheck
 from .regrid import TargetGrid
 
@@ -326,8 +326,10 @@ def write_result(
 def write_qa(run_dir: Path, qa: list[QACheck]) -> Path:
     """Write every QACheck of the run to run_dir/qa.json."""
     path = run_dir / "qa.json"
+    payload = sanitize_json([c.as_dict() for c in qa])
     path.write_text(
-        json.dumps([c.as_dict() for c in qa], indent=2, default=str), encoding="utf-8"
+        json.dumps(payload, indent=2, default=str, allow_nan=False),
+        encoding="utf-8",
     )
     return path
 

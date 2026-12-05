@@ -22,17 +22,17 @@ def host(monkeypatch):
     )
 
     def read_text(path, **kwargs):
-        try:
-            # cgroup paths are POSIX; on Windows str(Path(...)) uses backslashes.
-            return state.files[Path(path).as_posix()]
-        except KeyError:
-            raise FileNotFoundError(str(path)) from None
+        # cgroup paths are POSIX; on Windows str(Path(...)) uses backslashes.
+        key = Path(path).as_posix()
+        if key not in state.files:
+            raise FileNotFoundError(str(path))
+        return state.files[key]
 
     monkeypatch.setattr(Path, "read_text", read_text)
     return state
 
 
-@pytest.mark.parametrize("cpus,expected", [(1, 1), (2, 1), (4, 3), (8, 7), (16, 15)])
+@pytest.mark.parametrize(("cpus", "expected"), [(1, 1), (2, 1), (4, 3), (8, 7), (16, 15)])
 def test_reserves_one_cpu(host, cpus, expected):
     host.cpus = cpus
     selection = resources.select_workers("auto", 1.0, 100, GiB)
@@ -41,7 +41,7 @@ def test_reserves_one_cpu(host, cpus, expected):
 
 
 @pytest.mark.parametrize(
-    "requested,remaining,available,expected",
+    ("requested", "remaining", "available", "expected"),
     [
         (2, 100, 32 * GiB, 2),
         (100, 100, 32 * GiB, 15),
@@ -104,7 +104,7 @@ def test_unknown_ram_falls_back_to_one(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "limit_file,usage_file",
+    ("limit_file", "usage_file"),
     [
         ("memory.max", "memory.current"),
         ("memory/memory.limit_in_bytes", "memory/memory.usage_in_bytes"),
@@ -140,7 +140,7 @@ def test_nested_cgroup_and_ancestor_limits(host, v2):
 
 
 @pytest.mark.parametrize(
-    "limit,usage",
+    ("limit", "usage"),
     [("max", "100"), ("bad", "0"), ("100", "bad"), ("-1", "0"), ("100", "-1")],
 )
 def test_unlimited_or_malformed_cgroups_are_ignored(host, limit, usage):

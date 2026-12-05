@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from harness_markdown import parse_document
 from harness_routing import (
     BACKGROUND,
+    CODE_HYGIENE,
     CONTRACTS,
     FLASH,
     PRO,
@@ -252,6 +253,55 @@ class IntegrationTests(unittest.TestCase):
     def test_ua_graph_directory_is_ignored(self):
         self.write(".ua/notes.md", "No H1 heading; local Understand-Anything data.\n")
         self.assertEqual(self.codes(), set())
+
+    def test_venv_windows_and_outputs_are_ignored(self):
+        self.write(".venv-windows/Lib/LICENSE.md", "No H1 heading here.\n")
+        self.write("outputs/run_1/notes.md", "[broken](missing.md)\n")
+        self.assertEqual(self.codes(), set())
+
+    def test_weakening_code_hygiene_contract_fails(self):
+        path = self.root / "docs/ESLINT-CI-GUARDRAILS.md"
+        text = path.read_text(encoding="utf-8").replace(
+            "`core-boundaries-only`", "`anywhere`"
+        )
+        path.write_text(text, encoding="utf-8")
+        self.assertIn("POLICY004", self.codes())
+
+    def test_deleting_code_hygiene_rule_fails(self):
+        path = self.root / "docs/ESLINT-CI-GUARDRAILS.md"
+        lines = [
+            line
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if "`dead-code-and-unused`" not in line
+        ]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        self.assertIn("POLICY005", self.codes())
+
+    def test_code_hygiene_contract_matches_canonical_dict(self):
+        doc = parse_document(
+            "docs/ESLINT-CI-GUARDRAILS.md", "# T\n" + block("code-hygiene", CODE_HYGIENE)
+        )
+        rows = contract(doc, "code-hygiene", CODE_HYGIENE)
+        self.assertEqual(rows, CODE_HYGIENE)
+        self.assertEqual(doc.issues, [])
+
+    def test_weakening_function_naming_intent_fails(self):
+        path = self.root / "docs/ESLINT-CI-GUARDRAILS.md"
+        text = path.read_text(encoding="utf-8").replace(
+            "`english-verb-first-no-vague-abbreviations`", "`any-name`"
+        )
+        path.write_text(text, encoding="utf-8")
+        self.assertIn("POLICY004", self.codes())
+
+    def test_deleting_function_naming_consistency_fails(self):
+        path = self.root / "docs/ESLINT-CI-GUARDRAILS.md"
+        lines = [
+            line
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if "`function-naming-consistency`" not in line
+        ]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        self.assertIn("POLICY005", self.codes())
 
     def test_external_url_is_not_requested(self):
         self.write("docs/a.md", "# T\n[x](https://invalid.example/no-network)\n")

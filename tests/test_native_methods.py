@@ -65,8 +65,10 @@ def test_power_transformation_matches_mean_and_wet_cv():
     ref = _series(ref_values, units="mm d-1")
     scen = PowerTransformation.train(ref, hist, kind="*").adjust(hist)
     assert abs(float(scen.mean()) - float(ref.mean())) < 1e-6
-    wet = lambda values: np.std(values[values > 0]) / np.mean(values[values > 0])
-    assert abs(wet(scen.values) - wet(ref.values)) < 1e-6
+    def calculate_wet_cv(values):
+        return np.std(values[values > 0]) / np.mean(values[values > 0])
+
+    assert abs(calculate_wet_cv(scen.values) - calculate_wet_cv(ref.values)) < 1e-6
 
 
 def test_power_transformation_rejects_additive_kind():
@@ -75,7 +77,7 @@ def test_power_transformation_rejects_additive_kind():
         PowerTransformation.train(hist, hist, kind="+")
 
 
-@pytest.mark.parametrize("cls,kind", [
+@pytest.mark.parametrize(("cls", "kind"), [
     (VarianceScaling, "+"),
     (ParametricQuantileMapping, "+"),
     (PowerTransformation, "*"),
@@ -98,7 +100,7 @@ def test_month_group_and_pickle_round_trip(cls, kind):
         assert abs(float(scen.values[mask].mean()) - float(ref_values[mask].mean())) < 0.1
 
 
-@pytest.mark.parametrize("method,variable", [
+@pytest.mark.parametrize(("method", "variable"), [
     ("variance_scaling", "tmax"),
     ("parametric_quantile_mapping", "tmax"),
     ("power_transformation", "precip"),

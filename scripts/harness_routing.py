@@ -48,10 +48,21 @@ SKILL_ROUTING = {
     "skill-authoring": "writing-skills",
     "mechanical": "none",
 }
+CODE_HYGIENE = {
+    "try-except-scope": "core-boundaries-only",
+    "try-except-in-tests": "forbidden-use-framework-asserts",
+    "silent-catch-or-bare-except": "forbidden",
+    "dead-code-and-unused": "zero-tolerance",
+    "redundant-abstraction": "reuse-first-no-speculative-wrappers",
+    "function-naming-intent": "english-verb-first-no-vague-abbreviations",
+    "function-naming-consistency": "language-case-context-singular-plural",
+    "lint-bypass-directives": "forbidden-in-diff",
+}
 CONTRACTS = {
     "OPENCODE-WORKERS-REVIEWER.md": {"routing": ROUTING},
     "NVIDIA-BACKGROUND.md": {"background": BACKGROUND, "safety": SAFETY},
     "SKILL-ROUTING.md": {"skill-routing": SKILL_ROUTING},
+    "ESLINT-CI-GUARDRAILS.md": {"code-hygiene": CODE_HYGIENE},
 }
 MODELS = {
     FLASH: {"low", "high", "max"},

@@ -280,3 +280,40 @@ def test_write_run_with_adj_none_for_station_and_grid(tmp_path):
     assert not (run_dir / "precip" / "adj.nc").exists()
     assert (run_dir / "tmax" / "scen.nc").is_file()
     assert (run_dir / "precip" / "scen.nc").is_file()
+
+
+def test_write_qa_sanitizes_non_finite_values_to_null(tmp_path):
+    from bcflow.qa import QACheck
+    from bcflow.writers import write_qa
+
+    qa_path = write_qa(
+        tmp_path,
+        [
+            QACheck(
+                name="evaluation:tmax:validation",
+                status="pass",
+                message="short period",
+                context={
+                    "mean_abs_deviation": {
+                        "annual_cycle_rmse": {
+                            "raw": float("nan"),
+                            "corrected": float("inf"),
+                        }
+                    },
+                    "array_metric": np.array([1.0, float("nan")]),
+                },
+            )
+        ],
+    )
+
+    def reject_constant(value):
+        raise ValueError(f"Non-JSON constant: {value}")
+
+    loaded = json.loads(
+        qa_path.read_text(encoding="utf-8"), parse_constant=reject_constant
+    )
+    assert loaded[0]["context"]["mean_abs_deviation"]["annual_cycle_rmse"] == {
+        "raw": None,
+        "corrected": None,
+    }
+    assert loaded[0]["context"]["array_metric"] == [1.0, None]

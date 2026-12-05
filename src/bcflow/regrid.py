@@ -85,7 +85,7 @@ class TargetGrid:
     @property
     def ids(self) -> list[str]:
         """One label per cell, used as the 'station' coordinate."""
-        return [f"{a:.4f}_{b:.4f}" for a, b in zip(self.point_lat, self.point_lon)]
+        return [f"{a:.4f}_{b:.4f}" for a, b in zip(self.point_lat, self.point_lon, strict=True)]
 
     def block(self, start: int, stop: int) -> TargetGrid:
         return TargetGrid(self.lat, self.lon, self.iy[start:stop], self.ix[start:stop])
@@ -262,12 +262,14 @@ def _conservative(src: _Source, lat, lon, params, target: TargetGrid | None = No
     s_lon_edges = _edges(src.lon, clip=None)
     rows = _overlaps(t_lat_edges, s_lat_edges, sine=True)
     cols = _overlaps(t_lon_edges, s_lon_edges, sine=False)
-    width = max(len(rows[a]) * len(cols[b]) for a, b in zip(target.iy, target.ix)) or 1
+    width = max(
+        len(rows[a]) * len(cols[b]) for a, b in zip(target.iy, target.ix, strict=True)
+    ) or 1
     n = target.size
     ii = np.zeros((n, width), int)
     jj = np.zeros((n, width), int)
     w = np.zeros((n, width))
-    for k, (a, b) in enumerate(zip(target.iy, target.ix)):
+    for k, (a, b) in enumerate(zip(target.iy, target.ix, strict=True)):
         pairs = [(si, sj, wa * wb) for si, wa in rows[a] for sj, wb in cols[b]]
         for m, (si, sj, wk) in enumerate(pairs):
             ii[k, m], jj[k, m], w[k, m] = si, sj, wk

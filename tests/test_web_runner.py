@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import concurrent.futures
+import contextlib
 import copy
 import json
 import subprocess
@@ -234,7 +235,7 @@ def test_non_run_cancel_terminates_instead_of_waiting_for_timeout(manager, kind)
 
 
 @pytest.mark.parametrize(
-    "kind,scenario,expected,code",
+    ("kind", "scenario", "expected", "code"),
     [
         ("run", "normal", "ok", 0),
         ("run", "failed", "failed", 1),
@@ -342,10 +343,8 @@ def test_close_kills_only_owned_process_tree_and_reaps(manager, monkeypatch):
     assert process.poll() is not None
     state = manager.snapshot(job_id)
     assert state["status"] == "error" and not state["active"]
-    try:
+    with contextlib.suppress(psutil.NoSuchProcess):
         assert not child.is_running() or child.status() == psutil.STATUS_ZOMBIE
-    except psutil.NoSuchProcess:
-        pass
     assert psutil.Process().is_running()
     manager.close()
     with pytest.raises(RuntimeError, match="closed"):
@@ -382,19 +381,19 @@ def test_spawn_failure_is_an_error_and_releases_slot(manager):
 
 
 def test_bad_arguments_do_not_reserve_a_job(manager):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Unsupported job kind"):
         manager.start("other", config={})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="requires a config dictionary"):
         manager.start("run")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="inspect requires input_path"):
         manager.start("inspect")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="valid finite JSON values"):
         manager.start("validate", config={"n": float("nan")})
     with pytest.raises(KeyError):
         manager.request_cancel("unknown")
     assert manager.history() == []
     for timeout in (0, -1, float("inf"), float("nan")):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="command_timeout"):
             JobManager(manager.root, command_timeout=timeout)
 
 
@@ -457,5 +456,45 @@ def test_latest_cell_progress_uses_cached_state_or_events_fallback():
     assert runner.latest_cell_progress(fallback_job) == fallback_event
     assert (
         runner.latest_cell_progress({"progress": {"variable": "tmax"}, "events": []})
+        is None
+    )
+
+
+def test_cli_json_sanitizes_short_period_nan_for_job_manager_decode(capsys):
+    import numpy as np
+    import pandas as pd
+    import xarray as xr
+
+    from bcflow.cli import _emit_json
+    from bcflow.evaluate import evaluate, summarize
+
+    time = pd.date_range("2020-01-01", periods=10, freq="D")
+    coords = {"time": time, "station": ["ST01"]}
+    obs = xr.DataArray(np.arange(10.0).reshape(10, 1), dims=("time", "station"), coords=coords)
+    raw = obs + 1.0
+    corr = obs + 0.5
+    table = evaluate(obs, raw, corr)
+    qa = []
+    summarize(table, qa, name="tmax", label="validation", period=("2020-01-01", "2020-01-10"))
+
+    _emit_json({"event": "qa", "variable": "tmax", "check": qa[0].as_dict()})
+    _emit_json(
+        {
+            "event": "run_finished",
+            "status": "ok",
+            "exit_code": 0,
+            "qa": [c.as_dict() for c in qa],
+        }
+    )
+
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 2
+    decoded = [JobManager._decode(line.encode("utf-8")) for line in lines]
+    assert (
+        decoded[0]["check"]["context"]["mean_abs_deviation"]["annual_cycle_rmse"]["raw"]
+        is None
+    )
+    assert (
+        decoded[1]["qa"][0]["context"]["mean_abs_deviation"]["annual_cycle_rmse"]["corrected"]
         is None
     )

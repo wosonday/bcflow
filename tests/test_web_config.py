@@ -51,7 +51,7 @@ def test_load_and_resolve_match_backend(tmp_path, suffix):
 
 
 @pytest.mark.parametrize(
-    "text, suffix, error",
+    ("text", "suffix", "error"),
     [
         ("{broken", ".json", "JSON"),
         ("key: [broken", ".yaml", "YAML"),
@@ -169,7 +169,7 @@ def test_failed_atomic_publication_cleans_temporary_file(tmp_path, monkeypatch):
 def test_recursive_or_excessively_nested_documents_raise_value_error(tmp_path):
     with pytest.raises(ValueError, match="YAML"):
         service.resolve_document("key: " + "[" * 2000 + "]" * 2000, ".yaml", tmp_path)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Cannot resolve config paths"):
         service.resolve_document(
             '{"key":' + "[" * 2000 + "]" * 2000 + "}", ".json", tmp_path
         )

@@ -178,7 +178,7 @@ def extract_nearest(
         cell_lat, cell_lon = grid.coords(a, b)
         moved[stations[k]] = {"lat": cell_lat, "lon": cell_lon}
 
-    cells = {(int(a), int(b)) for a, b in zip(i, j)}
+    cells = {(int(a), int(b)) for a, b in zip(i, j, strict=True)}
     qa.append(
         QACheck(
             name=f"extract:{source_label}:nearest",
@@ -195,7 +195,7 @@ def extract_nearest(
         )
     )
     if outside.any():
-        names = [s for s, o in zip(stations, outside) if o]
+        names = [s for s, o in zip(stations, outside, strict=True) if o]
         qa.append(
             QACheck(
                 name=f"extract:{source_label}:outside_grid",

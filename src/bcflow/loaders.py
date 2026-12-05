@@ -140,7 +140,7 @@ def load_station_variable(
     wide = pd.DataFrame(series)
     ids = [str(c) for c in wide.columns]
     data = wide.to_numpy(float)
-    sentinel = [s for s, hit in zip(ids, (data == -99).any(axis=0)) if hit]
+    sentinel = [s for s, hit in zip(ids, (data == -99).any(axis=0), strict=True) if hit]
     if sentinel:
         qa.append(
             QACheck(

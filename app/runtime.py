@@ -52,9 +52,10 @@ def current_config_with_digest() -> tuple[dict | None, str, str | None]:
         )
         # YAML dates are accepted by the backend but need ISO text for JSON IPC.
         normalized, digest = normalize_config_for_json(resolved)
-        return normalized, digest, None
     except (ValueError, TypeError, OSError, RecursionError) as exc:
         return None, "", str(exc)
+    else:
+        return normalized, digest, None
 
 
 def current_config() -> tuple[dict | None, str | None]:

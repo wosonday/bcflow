@@ -128,7 +128,7 @@ def apply_adapt_freq(
     """Run seeded xsdba.processing.adapt_freq on calibration hist only."""
     # adapt_freq draws from NumPy's global generator; seed it for reproducibility.
     np.random.seed(seed)
-    hist_adapted, _pth, _dP0 = xsdba.processing.adapt_freq(
+    hist_adapted, _pth, _dp0 = xsdba.processing.adapt_freq(
         ref_cal, hist_cal, thresh=thresh, group=group
     )
     check = QACheck(

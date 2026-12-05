@@ -8,9 +8,11 @@ wheels/
 
 # Virtual environments
 .venv
+.venv-windows/
 
 # Test / tool caches
 .pytest_cache/
+.ruff_cache/
 
 # IDE
 .idea/
@@ -23,6 +25,9 @@ outputs/
 .aws/
 .codex/
 .zed/
+.ua/intermediate/
+.ua/diff-overlay.json
+.ua/.trash-*/
 
 # Toy data (regenerate with scripts/make_toy_data.py)
 data/

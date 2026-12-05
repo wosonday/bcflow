@@ -63,11 +63,12 @@
 | **Free Workers** | Quy tắc rút gọn | Giữ prompt ngắn, giới hạn phạm vi sửa đổi |
 | **Toàn hệ thống** | **Không dùng `ultra` mặc định** | Tránh việc agent chất vấn hoặc thu hẹp yêu cầu đã được CEO phê duyệt |
 
-**Quy tắc rút gọn cho Free Workers (4 dòng — nhúng trực tiếp vào prompt worker):**
+**Quy tắc rút gọn cho Free Workers (5 dòng — nhúng trực tiếp vào prompt worker):**
 1. **Khóa phạm vi:** Chỉ làm đúng Task Brief và chỉ sửa `files_allowed`; không mở rộng hay thu hẹp yêu cầu CEO đã duyệt.
-2. **Đọc & tái sử dụng trước:** Đọc tệp mục tiêu trước khi sửa; tận dụng helper/component sẵn có thay vì thêm abstraction hoặc dependency mới.
-3. **Không cắt an toàn:** Giữ nguyên validation ở ranh giới tin cậy, xử lý lỗi, bảo mật và thêm ít nhất 1 test cho logic có nhánh/vòng lặp/parser.
-4. **Báo cáo trung thực:** Trả kết quả đúng mẫu ngắn gọn, ghi rõ phần nào chưa kiểm hoặc bị bỏ qua.
+2. **Đọc, tái sử dụng & không viết code thừa:** Đọc tệp mục tiêu trước khi sửa; tận dụng helper/component sẵn có thay vì thêm abstraction, wrapper dùng một lần, nhánh fallback suy đoán, mã chết hoặc dependency mới.
+3. **Hạn chế `try/except` tối đa & giữ an toàn:** Chỉ bọc `try/except` tại 4 ranh giới core (I/O & parse đầu vào ngoài; cô lập lỗi tầng điều phối; OS/tiến trình/dọn tài nguyên; chuyển đổi đơn vị/lỗi ở biên UI). **Cấm** bọc `try/except` trong logic thuật toán/miền thuần (kiểm điều kiện, dùng `.get()` và để lỗi nổ sớm) và **cấm** dùng `try/except` trong test (dùng `pytest.raises`/`toThrow`); giữ nguyên validation, bảo mật và thêm test cho nhánh/vòng lặp/parser.
+4. **Đặt tên hàm chuẩn tiếng Anh, rõ ý định:** Bắt đầu bằng động từ hành động (`get`, `fetch`, `create`, `update`, `calculate`, `validate`, `format`; hàm boolean dùng `is`, `has`, `can`, `should`) mô tả mục đích thay vì cách làm; đúng chuẩn chữ của ngôn ngữ (`camelCase` JS/TS/Java, `snake_case` Python/Ruby/C/C++/Rust, `PascalCase` C#/Component); tránh viết tắt mơ hồ (`calcPrc`, `btnClk`) và tên chung chung (`handleData`, `doWork`, `process1`); không lặp tên class/module (`User.updateProfile()`), đúng số ít/số nhiều và nhất quán động từ trong toàn dự án.
+5. **Báo cáo trung thực:** Trả kết quả đúng mẫu ngắn gọn, ghi rõ phần nào chưa kiểm hoặc bị bỏ qua.
 
 *Xử lý `shortcut:` của Ponytail:* Cuối sprint/trước release, Claude CEO chạy `/ponytail-debt` để chốt các nợ kỹ thuật có giá trị vào `.agents/memory/published/gotchas.md`.
 
@@ -173,8 +174,8 @@ Lưu giữ các thông tin có giá trị qua nhiều task trong `.agents/memory
 ## 4. Cổng phát hành (đúng thứ tự)
 
 1. **Commit trên worktree** (code + test + `.agents/log/<ID>.md`).
-2. **Audit (script/CI):** `eslint --max-warnings 0` / `ruff` / `clippy -D warnings`, test đạt 100%, chặn `eslint-disable`/`@ts-ignore`, kiểm diff đúng phạm vi & không chạm `published/`/`.ua/`.
-3. **Reviewer (1 tầng độc lập):** đọc task + diff + log + `.ua/`, ghi `.agents/reviews/<ID>-<n>.md` (tối đa 2 vòng `CHƯA ĐẠT` → escalate CEO).
+2. **Audit (script/CI):** `eslint --max-warnings 0` / `ruff` / `clippy -D warnings` (gồm `naming-convention`, Ruff `N`, Clippy `module_name_repetitions`), test đạt 100%, chặn `eslint-disable`/`@ts-ignore`/lệnh bỏ qua lint mới (`# noqa`, `# type: ignore`, `#[allow(...)]`), kiểm diff đúng phạm vi, không code thừa và không chạm `published/`/`.ua/`.
+3. **Reviewer (1 tầng độc lập):** đọc task + diff + log + `.ua/`, ghi `.agents/reviews/<ID>-<n>.md` (tối đa 2 vòng `CHƯA ĐẠT` → escalate CEO); bắt buộc bác bỏ `try/except` thừa trong logic thuần/test, wrapper suy đoán, nhánh chết, code trùng lặp và tên hàm sai chuẩn chữ/mơ hồ/lặp ngữ cảnh/không nhất quán động từ ([chi tiết đặt tên hàm](docs/ESLINT-CI-GUARDRAILS.md#22-function-naming-conventions-all-languages)).
 4. **Docs & Báo cáo cuối (nếu có thay đổi):** `agy` (`gemini-3.8-flash-medium` / `hydrogen-low`; `hydrogen-medium` chỉ cho docs kiến trúc dài) cập nhật docs + `.agents/reports/<ID>.md` và commit lấy `head` SHA cuối.
 5. **Git Integration (`copilot-git`):** merge tuần tự đúng `head` SHA vào `main`, chạy lại Audit, dọn worktree/nhánh đã merge.
 6. **Chốt tri thức & Đồ thị (Claude CEO):** duyệt `.agents/memory/inbox/` → publish vào `.agents/memory/published/` (xóa inbox), cập nhật `HANDOFF.md`, và chạy batch incremental `/understand` khi có thay đổi cấu trúc.
@@ -190,7 +191,7 @@ Lưu giữ các thông tin có giá trị qua nhiều task trong `.agents/memory
 1. Đường dẫn trỏ tới `AGENTS-TUTORIAL.md` và `.agents/memory/published/` (`decisions.md`, `invariants.md`, `gotchas.md`).
 2. Lệnh `agm send` / `agm inbox` / `agm branch get|set` (hoặc tool MCP tương ứng cho vai quản lý) và quy tắc không tự `agm kill` Claude/Codex.
 3. Ranh giới quyền ghi (cấm non-CEO sửa `.agents/memory/published/` và `.ua/`) + mức Ponytail theo vai.
-4. Lệnh lint/test bắt buộc của dự án; trỏ [Skill Routing](docs/SKILL-ROUTING.md), mặc định một workflow + một domain và giữ verification khi kết thúc.
+4. Lệnh lint/test bắt buộc của dự án, danh sách ranh giới core được phép `try/except` (cấm ngoài ranh giới và trong test), quy tắc chống code thừa + quy ước đặt tên hàm/bộ động từ chuẩn của dự án; trỏ [Skill Routing](docs/SKILL-ROUTING.md), mặc định một workflow + một domain và giữ verification khi kết thúc.
 
 ## Nguồn tham khảo
 

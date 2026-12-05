@@ -54,9 +54,16 @@ def _parameters(ref: np.ndarray, hist: np.ndarray, method: str, kind: str,
     wet_hist = hist[hist > 0]
     if not len(wet_ref) or not len(wet_hist):
         return (np.nan,) * 4
-    difference = lambda exponent: _cv(wet_hist, exponent) - _cv(wet_ref, 1.0)
-    lower, upper = difference(0.05), difference(8.0)
-    exponent = float(optimize.brentq(difference, 0.05, 8.0)) if lower * upper < 0 else 1.0
+
+    def calculate_cv_difference(exponent: float) -> float:
+        return _cv(wet_hist, exponent) - _cv(wet_ref, 1.0)
+
+    lower, upper = calculate_cv_difference(0.05), calculate_cv_difference(8.0)
+    exponent = (
+        float(optimize.brentq(calculate_cv_difference, 0.05, 8.0))
+        if lower * upper < 0
+        else 1.0
+    )
     transformed_mean = np.mean(hist**exponent)
     factor = np.mean(ref) / transformed_mean if transformed_mean else 1.0
     return float(factor), exponent, 0.0, 0.0

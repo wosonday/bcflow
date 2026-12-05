@@ -311,7 +311,7 @@ Mỗi lần chạy tạo một thư mục mới không ghi đè `<output.path>/r
 - **`scen.nc` / `scen.csv`**: chuỗi `sim` đã hiệu chỉnh.
   - Chế độ trạm: `scen.nc` có chiều `(time, station)`; `scen.csv` dạng bảng rộng (chỉ số `time`, mỗi trạm một cột).
   - Chế độ lưới: `scen.nc` được dựng lại thành khối 3 chiều `(time, lat, lon)` nén `zlib` mức 4 (`float32`, ô không có dữ liệu là `NaN`), ghi từng năm (`_CHUNK_DAYS = 365`); `scen.csv` ở dạng bảng dài `time, lat, lon, <var>` chỉ gồm các ô đã hiệu chỉnh.
-- **`adj.nc`**: đối tượng tham số hiệu chỉnh đã huấn luyện (`adj.ds`, luôn ghi định dạng NetCDF) của các phương pháp họ `train_adjust`, cho phép áp dụng lại lên các kịch bản `sim` khác mà không cần huấn luyện lại.
+- **`adj.nc`**: đối tượng tham số hiệu chỉnh đã huấn luyện của bước chính (`adj.ds`, luôn ghi định dạng NetCDF) cho các phương pháp họ `train_adjust`, cho phép áp dụng lại lên các kịch bản `sim` khác mà không cần huấn luyện lại. Lưu ý: tệp này không chứa trạng thái bước hậu xử lý `post:` (nằm riêng trong `post_trained`), tiền xử lý (`ZeroHandling`, `adapt_freq`), đổi đơn vị hay cắt biên vật lý; nếu pipeline có các bước đó thì cần tái tạo lại các bước tương ứng để cho kết quả giống `run_pipeline()`.
 - **`hist_eval.nc` / `hist_eval.csv`**: ba chuỗi `obs`, `raw` (mô hình lịch sử gốc) và `corrected` (mô hình lịch sử sau hiệu chỉnh) ghép đúng ngày trên kỳ `calibration` và `validation`, có tọa độ/cột `period`.
   - Chế độ trạm: `hist_eval.csv` có cột `time, station, period, obs, raw, corrected`.
   - Chế độ lưới: `hist_eval.nc` có chiều `(time, lat, lon)` kèm biến `period(time)`; `hist_eval.csv` có cột `time, lat, lon, period, obs, raw, corrected`.

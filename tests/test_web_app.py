@@ -402,7 +402,7 @@ def test_monitor_cancellation_is_only_a_request(manager):
 
 
 @pytest.mark.parametrize(
-    "status, returncode, alert, message",
+    ("status", "returncode", "alert", "message"),
     [
         ("ok", 0, "success", "Job completed successfully"),
         ("cancelled", 130, "warning", "Job cancelled"),

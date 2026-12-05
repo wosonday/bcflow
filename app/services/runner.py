@@ -9,6 +9,7 @@ completed jobs are not recovered into memory after an application restart.
 from __future__ import annotations
 
 import atexit
+import contextlib
 import copy
 import json
 import math
@@ -183,10 +184,9 @@ class JobManager:
                 self._closed = True
                 active = [job for job in self._jobs.values() if job.state["active"]]
             for job in active:
-                try:
+                # Shutdown must still reap a process if its disk disappeared.
+                with contextlib.suppress(OSError):
                     self.request_cancel(job.state["id"])
-                except OSError:
-                    pass  # Shutdown must still reap a process if its disk disappeared.
                 thread = job.thread
                 assert thread is not None
                 thread.join(_CANCEL_GRACE)
@@ -267,9 +267,10 @@ class JobManager:
             return
         try:
             event = self._decode(data)
-            if not isinstance(event.get("event"), str) or not event["event"]:
-                raise ValueError("Missing event name")
         except TypeError, ValueError, RecursionError:
+            self._bad_protocol(job, "Invalid JSON event on stdout")
+            return
+        if not isinstance(event.get("event"), str) or not event["event"]:
             self._bad_protocol(job, "Invalid JSON event on stdout")
             return
         with self._lock:
@@ -362,10 +363,8 @@ class JobManager:
                 return
         discovered = {p.pid: p for p in known}
         for parent in known:
-            try:
+            with contextlib.suppress(psutil.NoSuchProcess, psutil.AccessDenied):
                 discovered.update((p.pid, p) for p in parent.children(recursive=True))
-            except psutil.NoSuchProcess, psutil.AccessDenied:
-                pass
         with self._lock:
             job.owned.update(discovered)
 
@@ -376,15 +375,11 @@ class JobManager:
             process = job.process
         # psutil Process objects check identity, protecting against PID reuse.
         for child in reversed(owned):
-            try:
+            with contextlib.suppress(psutil.NoSuchProcess, psutil.AccessDenied):
                 child.kill() if kill else child.terminate()
-            except psutil.NoSuchProcess, psutil.AccessDenied:
-                pass
         if not owned and process is not None and process.poll() is None:
-            try:
+            with contextlib.suppress(OSError):
                 process.kill() if kill else process.terminate()
-            except OSError:
-                pass
 
     def _work(self, job: _Job) -> None:
         readers = []
