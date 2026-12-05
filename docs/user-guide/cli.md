@@ -1,8 +1,8 @@
 # Hướng dẫn sử dụng giao diện dòng lệnh (CLI) `bcflow`
 
-Tài liệu này mô tả đầy đủ cách cài đặt, gọi lệnh, các tùy chọn đầu ra dạng văn bản và JSON/NDJSON, cơ chế hủy an toàn, tối ưu tài nguyên CPU/RAM cho dữ liệu lưới và cấu trúc thư mục kết quả của `bcflow`.
+Tài liệu này mô tả đầy đủ cách cài đặt, gọi lệnh, các tùy chọn đầu ra dạng văn bản và JSON/NDJSON nghiêm ngặt, cơ chế hủy an toàn, tối ưu tài nguyên CPU/RAM cho dữ liệu lưới và cấu trúc thư mục kết quả của **bcflow 0.3.1**.
 
-Để xem chi tiết quy ước dữ liệu đầu vào và các trường trong tệp cấu hình YAML/JSON, xem [input-data-and-conventions.md](input-data-and-conventions.md).
+> **Tài liệu liên quan:** [Cổng tài liệu người dùng](README.md) | [Quy ước dữ liệu và cấu hình](input-data-and-conventions.md) | [Python API](python-api.md) | [Ứng dụng Web](web-app.md) | [Quick-Start](../../HUONG_DAN_SU_DUNG.md)
 
 ## 1. Cài đặt và cách gọi
 
@@ -45,7 +45,7 @@ Hai cách gọi tương đương nhau trên mọi hệ điều hành (`src/bcflo
 In phiên bản `bcflow` hiện đang cài đặt rồi thoát với mã `0`:
 
 ```bash
-uv run bcflow --version   # In: bcflow 0.3.0
+uv run bcflow --version   # In: bcflow 0.3.1
 ```
 
 ### 2.2. `bcflow methods [--json]`
@@ -184,7 +184,7 @@ uv run bcflow run configs/cnrm_obs_vietnam.yaml --cancel-file /tmp/bcflow.cancel
 
 - **Terminal tương tác (`stderr.isatty()` = `True`, không có `--json`)**: hiển thị thanh tiến độ `tqdm` động trên `stderr` cho giai đoạn `scanning_reference` và tiến độ theo ô/block (`block_index` / `total_cells`), kèm nhãn `worker_selection` ở postfix; báo cáo QA và tổng kết từng biến in ra `stdout` khi xong.
 - **Không phải TTY (redirect log / CI, không có `--json`)**: in từng dòng tiến độ thuần dạng `[<elapsed>s] <message>` ra `stderr` (không dùng thanh `tqdm`); báo cáo tổng kết in ra `stdout`.
-- **Chế độ máy đọc (`--json`)**: `stdout` **chỉ** chứa các dòng đối tượng JSON thuần ASCII (mỗi dòng 1 đối tượng, flush ngay lập tức); mọi cảnh báo thư viện hoặc traceback đi ra `stderr`. **Giới hạn hiện tại:** nếu một chỉ số đánh giá cho ra số thực không hữu hạn (ví dụ `NaN` đối với `annual_cycle_rmse` trên chuỗi rất ngắn dưới 1 năm), bộ tuần tự hóa JSON mặc định của Python xuất chữ `NaN` nguyên văn trong **cả** sự kiện `qa` trực tiếp **lẫn** bản tổng kết kết thúc `run_finished` (vốn lặp lại danh sách `qa`), khiến các trình phân tích JSON nghiêm ngặt từ chối các dòng đó — và `JobManager` của ứng dụng web sẽ đánh dấu trạng thái job là `error` ngay cả khi tiến trình con thoát với mã `0`.
+- **Chế độ máy đọc (`--json`)**: `stdout` **chỉ** chứa các dòng đối tượng JSON thuần ASCII tuân thủ RFC 8259 (`allow_nan=False`, mỗi dòng 1 đối tượng, flush ngay lập tức); mọi cảnh báo thư viện hoặc traceback đi ra `stderr`. Trước khi tuần tự hóa, `bcflow.progress.sanitize_json()` chuyển mọi số thực không hữu hạn (`NaN`/`±Inf`) trong các sự kiện `qa` và bản tổng kết `run_finished` thành JSON `null`, bảo đảm các chỉ số có `NaN` (ví dụ `annual_cycle_rmse` trên chuỗi ngắn hơn 1 năm) vẫn được trình phân tích JSON nghiêm ngặt và ứng dụng web đọc bình thường.
 
 #### Cơ chế hủy an toàn (Ctrl+C và `--cancel-file`)
 
@@ -303,7 +303,7 @@ Mỗi lần chạy tạo một thư mục mới không ghi đè `<output.path>/r
   - Biến thành công có cấu trúc `{"status": "ok", "scen": {...}, "adj": "<var>/adj.nc" | null, "evaluation": "<var>/evaluation.csv" | null, "hist_eval": {...} | null}`.
   - **Lưu ý với phương pháp họ `adjust_only`** (`npdf_transform`, `otc`, `dotc`): không có đối tượng huấn luyện nên không ghi `adj.nc` và trường `"adj"` trong `manifest.json` có giá trị `null`.
   - Biến lỗi/hủy/bỏ qua có mục chỉ gồm `{"status": "failed" | "cancelled" | "skipped"}`.
-- **`qa.json`**: danh sách toàn bộ `QACheck` của cả lần chạy (gồm cả lỗi ghi tệp nếu xảy ra).
+- **`qa.json`**: danh sách toàn bộ `QACheck` của cả lần chạy (gồm cả lỗi ghi tệp nếu xảy ra), được chuẩn hóa qua `sanitize_json()` và ghi theo JSON nghiêm ngặt (`allow_nan=False`, chuyển `NaN`/`±Inf` thành `null`).
 - **`config.json`**: bản sao đầy đủ cấu hình đã phân giải đường dẫn để tái lập chính xác lần chạy.
 
 ### 5.2. Các tệp theo từng biến (`<var>/`)

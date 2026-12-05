@@ -2,7 +2,7 @@
 
 Ứng dụng Web của **bcflow** là giao diện đồ họa cục bộ (*local-first*) xây dựng trên Streamlit, nằm tại thư mục [`app/`](../../app/README.md) ngang hàng với `src/bcflow/`. Ứng dụng giúp bạn mở và chỉnh sửa cấu hình, kiểm tra hợp lệ, chạy hiệu chỉnh ở tiến trình nền, theo dõi tiến độ trực tiếp và xem bảng/biểu đồ đánh giá mà không cần gõ lệnh CLI.
 
-> **Mẹo liên quan:** Nếu bạn muốn tích hợp `bcflow` vào kịch bản Python hoặc phân tích sâu hơn với `xarray`, xem [Hướng dẫn Python API](python-api.md).
+> **Tài liệu liên quan:** [Cổng tài liệu người dùng](README.md) | [Quick-Start](../../HUONG_DAN_SU_DUNG.md) | [Hướng dẫn CLI](cli.md) | [Python API](python-api.md) | [Kiến trúc & kiểm thử App (English)](../../app/README.md)
 
 ## 1. Cài đặt và Khởi chạy
 
@@ -145,7 +145,7 @@ Trang **Run & monitor** ([`app/ui/monitor.py`](../../app/ui/monitor.py), [`app/s
   - Với tác vụ **`run`**: manager tạo tệp `cancel.request` trong thư mục job và chuyển trạng thái UI sang `cancelling`. Tiến trình backend kiểm tra tệp này ở ranh giới các giai đoạn/khối, giữ lại các biến đã hoàn tất, loại bỏ biến đang dở và trả về trạng thái `cancelled` (mã thoát `130`).
   - Với tác vụ **`validate` / `inspect`**: manager gửi tín hiệu dừng mềm (`terminate`) rồi buộc dừng (`kill`) sau 0,5 giây nếu chưa thoát; giao diện hiển thị mã thoát thực tế của tiến trình con thay vì `130`.
 - Một tác vụ không bao giờ bị đánh dấu thành công chỉ vì tiến trình đã thoát: `JobManager` luôn đối chiếu bản tóm tắt JSON cuối cùng với mã thoát (`returncode`) tương ứng.
-- **Giới hạn hiện tại với sự kiện JSON chứa `NaN`**: `JobManager` phân tích `stdout` của `bcflow run --json` bằng trình phân tích JSON nghiêm ngặt. Nếu một chỉ số đánh giá sinh giá trị số không hữu hạn (ví dụ `NaN` đối với `annual_cycle_rmse` trên chuỗi ngắn hơn 1 năm), CLI hiện tại xuất nguyên chữ `NaN` trong **cả** sự kiện `qa` trực tiếp **lẫn** bản tổng kết kết thúc `run_finished` (vốn lặp lại dữ liệu QA); `JobManager` từ chối các dòng này và đánh dấu trạng thái job web là `error` ngay cả khi tiến trình con thoát với mã `0`.
+- **Chuẩn hóa JSON nghiêm ngặt (RFC 8259):** `JobManager` phân tích `stdout` của `bcflow run --json` bằng bộ giải mã JSON nghiêm ngặt (`allow_nan=False`). Đồng bộ với yêu cầu này, backend `bcflow` dùng `sanitize_json()` để chuyển mọi số thực không hữu hạn (`NaN`, `±Inf`) trong sự kiện `qa` và bản tổng kết `run_finished` thành JSON `null`, nên các lượt chạy có chỉ số `NaN` (ví dụ `annual_cycle_rmse` trên chuỗi ngắn hơn 1 năm) vẫn hoàn tất bình thường trên web app mà không bị đánh dấu nhầm là `error`.
 
 ### Log chẩn đoán, sự kiện và thư mục artifact của job
 

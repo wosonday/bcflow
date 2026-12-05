@@ -1,8 +1,8 @@
 # Hướng dẫn Python API của bcflow
 
-Tài liệu này mô tả giao diện lập trình Python của **bcflow 0.3.0**, từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
+Tài liệu này mô tả giao diện lập trình Python của **bcflow 0.3.1**, từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
 
-> **Mẹo liên quan:** Nếu bạn muốn thao tác trực quan trên trình duyệt thay vì viết mã Python, xem [Hướng dẫn ứng dụng Web (Streamlit)](web-app.md).
+> **Tài liệu liên quan:** [Cổng tài liệu người dùng](README.md) | [Quy ước dữ liệu và cấu hình](input-data-and-conventions.md) | [Hướng dẫn CLI](cli.md) | [Ứng dụng Web (Streamlit)](web-app.md)
 
 ## 1. Thiết kế gói và Lazy Imports
 
@@ -36,7 +36,7 @@ from bcflow._version import bcflow_version
 # Hoặc thông qua tầng service:
 from bcflow.service import bcflow_version as service_version
 
-print(bcflow_version())  # Ví dụ: "0.3.0" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
+print(bcflow_version())  # Ví dụ: "0.3.1" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
 ```
 
 Hàm này đọc metadata gói cài đặt qua `importlib.metadata.version("bcflow")` và trả về `"unknown"` nếu gói đang chạy trực tiếp từ cây mã nguồn chưa được cài đặt.
@@ -161,10 +161,11 @@ Ghi toàn bộ `out` (do `run_pipeline` trả về) vào thư mục mới `<outp
 - `run_variable(cfg: PipelineConfig, variable: str, qa: list[QACheck], *, control: RunControl | None = None) -> dict`: chạy hiệu chỉnh cho một biến đơn lẻ. Trả về `{"scen": xr.DataArray, "adj": Any | None, "evaluation": pd.DataFrame | None, "hist_eval": xr.Dataset | None, "grid": TargetGrid | None}`.
 - `run_target(cfg: PipelineConfig, target: TargetConfig, qa: list[QACheck], *, control: RunControl | None = None) -> dict[str, dict]`: chạy một `TargetConfig` đơn biến hoặc đa biến (trên trạm hoặc lưới), trả về `{var_name: result_dict}` cùng cấu trúc với `run_variable`.
 
-### Điều khiển tiến trình và hủy hợp tác (`bcflow.progress`)
+### Điều khiển tiến trình, chuẩn hóa JSON và hủy hợp tác (`bcflow.progress`)
 
-Module [`src/bcflow/progress.py`](../../src/bcflow/progress.py) cung cấp cơ chế theo dõi sự kiện và hủy lượt chạy an toàn trên cả Linux/macOS lẫn Windows:
+Module [`src/bcflow/progress.py`](../../src/bcflow/progress.py) thuần stdlib, cung cấp cơ chế theo dõi sự kiện, chuẩn hóa JSON nghiêm ngặt và hủy lượt chạy an toàn trên cả Linux/macOS lẫn Windows:
 
+- `sanitize_json(obj)`: duyệt đệ quy qua `float`, `dict`, `list`, `tuple` (và vô hướng/mảng NumPy qua `sys.modules.get("numpy")` nếu đã nạp, không bắt buộc import NumPy) để chuyển mọi giá trị không hữu hạn (`NaN`, `+Inf`, `-Inf`) thành `None` (`null` trong JSON). CLI `--json` và `write_qa()` trong `bcflow.writers` dùng hàm này trước khi ghi với `allow_nan=False`.
 - `RunControl(on_event: EventHandler | None = None, *, cancel_file: str | Path | None = None)`:
   - `request_cancel() -> None`: đặt cờ `cancelled = True` từ mã Python.
   - `check_cancelled() -> None`: kiểm tra cờ `cancelled` và sự tồn tại của `cancel_file`; nếu đã yêu cầu hủy thì ném `RunCancelled`.

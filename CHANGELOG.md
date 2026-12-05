@@ -4,6 +4,18 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-05
+
+### Changed
+
+- Rewrote `README.md` and `app/README.md` in concise GitHub/PyPI-ready English,
+  removing obsolete `learning/rust-desktop/` and `desktop/` references.
+- Streamlined `HUONG_DAN_SU_DUNG.md` as a 5-minute Vietnamese Quick-Start
+  Cookbook and refreshed cross-links across `docs/user-guide/`.
+- Documented `bcflow.progress.sanitize_json()` and strict RFC 8259 JSON
+  (`allow_nan=False`) behavior across CLI, Python API, and Streamlit web app
+  guides, removing stale pre-fix `NaN` limitation notes.
+
 ## [0.3.0] - 2026-12-03
 
 ### Added
