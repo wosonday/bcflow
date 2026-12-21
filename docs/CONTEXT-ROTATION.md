@@ -10,9 +10,11 @@ Percentages mean **context already used**, not quota consumed or context remaini
 |---|---|---|
 | Claude CEO / Architect | Request rotation at 50%; use the 50–55% band only to reach a safe handoff point | Normally 40%, with a 35–45% planning band; lower if the projected next step would exhaust the handoff reserve |
 | Codex High / high-reasoning manager, developer or reviewer | Request rotation at 50%; do not start another large phase at or above 55% | Normally 40%, with a 35–45% planning band; lower when justified by the next step |
-| Other OpenCode workers | Existing shared `ctx_rotate` setting, currently 70% in the example | Existing worker policy unless the brief explicitly assigns an earlier threshold |
+| Other OpenCode workers | Shared `ctx_rotate` setting, default 70% | Existing worker policy unless the brief explicitly assigns an earlier threshold |
 
 Codex High describes the reasoning/work profile, not a hard-coded model slug. A task brief or session startup identifies this profile. Do not infer context usage from the model's name, reasoning token count or subscription quota.
+
+An `agm run start` record for a headless worker is not a managed interactive terminal. To continue a headless task with the previous prompt, use the [retake workflow](AGM-0.4.0-GUIDE.md#12-agm-090).
 
 For CEO/Codex High, **50% is the default request point, not 55%**. The extra five percentage points are a handoff reserve, not permission to start more work. If already beyond the band, hand off at the next safe point rather than waiting for another threshold.
 
@@ -28,7 +30,7 @@ When context telemetry is unavailable, report that limitation and hand off at a 
 
 ## 3. Use the Existing AGM Handoff Path
 
-AGM 0.4.0 has a **shared** `[policy].ctx_rotate` threshold. `agm manage` has no per-role threshold option. Therefore, changing the global value to 50–55% would also change ordinary workers. This harness leaves that shared fallback alone and implements the CEO/Codex High rule through the session's own proactive rotation request.
+AGM has separate thresholds for Claude Code and Codex sessions: `[policy].interactive_ctx_warn` (default 40%) and `[policy].interactive_ctx_rotate` (default 50%). The daemon rotates a managed Claude/Codex session once it reaches `interactive_ctx_rotate` and is idle, so 50% is enforced even if the session forgets to ask. OpenCode workers keep the shared `ctx_warn`/`ctx_rotate` (50/70). An earlier target such as 40% for context-heavy work is still the session's own proactive request; `agm manage` has no per-session threshold option.
 
 For interactive Claude/Codex sessions, the user first enables management once for the session, preserving the correct launch command when necessary:
 
@@ -45,7 +47,9 @@ agm rotate ceo-platform
 agm rotate codex-mgr
 ```
 
-Use the actual own terminal name/address, not another lane's session. The daemon queues the handoff and opens the successor through its existing managed rotation state machine. This is an agent-initiated request, not a newly installed per-role daemon threshold or background watcher. MCP currently exposes no rotate tool; use CLI when authorized.
+Use the actual own terminal name/address, not another lane's session. The daemon queues the handoff and opens the successor through its existing managed rotation state machine. In `agm >= 0.10.3`, `[policy].spawn_wait_max_min` (default `30`) moves timed-out stage waits to `needs_attention` while keeping the source live, and the daemon opens one `waiting_idle` inbox notice for non-idle `pending` sources (never for provider blocks). Provider-blocked idle rotations are exempt from `0.11.0` `[policy].block_on_stale_quota` and wait indefinitely by default. From 0.11.3, `[policy].provider_wait_max_min` can set a deadline for those waits. See the [AGM guide](AGM-0.4.0-GUIDE.md#144-bản-0113).
+
+This is an agent-initiated request, not a newly installed per-role daemon threshold or background watcher. MCP currently exposes no rotate tool; use CLI when authorized.
 
 If the session is not managed, report that prerequisite and save the handoff; do not claim a successor was opened. If policy is off, respect the emergency stop, save state and report instead of enabling it. Do not kill/interrupt Claude or Codex to force a rotation. If the successor cannot be opened or linked, preserve state and report the failure.
 
@@ -65,16 +69,20 @@ The durable handoff is concise (normally at most 300 words plus references) and 
 
 For managed Claude/Codex rotation, write the daemon-requested `.agents/handoff/<id>-<ts>.md`, include its exact `rotation_id` and finish with `<!-- agm:handoff-done -->`. Do not invent an ID before the daemon issues it. Follow the link/acknowledgement protocol; after successful handoff, the old session takes no new task. Only the user cleans up old protected sessions with the existing `agm cleanup` flow.
 
+**Cross-environment handoff (`win` ↔ `wsl`):** `agy` `conversation_id` and Codex session state cannot be resumed across Windows and WSL because each environment stores its own home and history. When moving work between `win` and `wsl` (for quota fallback or role handoff), write the same concise handoff (<= 300 words plus repo-relative paths, branch, HEAD SHA, and active environment) and rely on the shared `.agents/memory/` folder. See [WINDOWS-AGENT-RUNTIME.md](WINDOWS-AGENT-RUNTIME.md#15-parallel-windows-and-wsl-lanes-win-and-wsl).
+
 ## 5. Configuration Boundary
 
-The shared fallback can remain:
+The defaults are:
 
 ```toml
 [policy]
-ctx_warn = 50
+ctx_warn = 50                # OpenCode workers and other apps
 ctx_rotate = 70
+interactive_ctx_warn = 40    # Claude Code and Codex sessions
+interactive_ctx_rotate = 50
 ```
 
-This snippet is the ordinary worker/global fallback, **not** the CEO/Codex High target. Do not add guessed keys such as `ceo_ctx_rotate` or unsupported `agm manage --ctx-rotate` flags. A future daemon-enforced per-role threshold requires an AGM implementation change and tests; the current policy uses the verified `agm rotate` path.
+`interactive_ctx_rotate` is the daemon backstop for every managed Claude/Codex session, not only the CEO/Codex High profile. Do not add guessed keys such as `ceo_ctx_rotate` or unsupported `agm manage --ctx-rotate` flags; a per-role threshold beyond the app split still needs an AGM implementation change and tests.
 
 Validation for this update covers document consistency, links and the existing harness test suite. It does not claim a live rotation was performed or modify the machine-wide configuration.

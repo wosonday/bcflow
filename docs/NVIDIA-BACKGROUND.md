@@ -1,11 +1,10 @@
-# NVIDIA NIM — Read-Only Background Work, Off the Critical Path
+# NVIDIA NIM — Optional Read-Only Background Experiment (Non-Mandatory)
 
-
-Policy A in [AGENTS-TUTORIAL.md](../AGENTS-TUTORIAL.md) uses slower NVIDIA models for nonurgent work; DeepSeek Go handles interactive work per the [routing table](OPENCODE-WORKERS-REVIEWER.md). No additional review stage or pre-merge gate.
+> **Status:** Optional, non-mandatory appendix (removed from `lint_harness.py` required policy contracts to avoid overhead). For stateless log, PDF, screenshot, or research synthesis on a separate quota pool, prefer **`gemini-api`** ([GEMINI-API-CLI.md](GEMINI-API-CLI.md)). For interactive lookup and leaf edits, use [OpenCode Free](OPENCODE-WORKERS-REVIEWER.md#dispatch-with-opencode-free). NVIDIA adds no review stage or pre-merge gate.
 
 ## 1. Models and Trial Roles
 
-These three IDs are present in the workspace catalog. API quality, latency, actual context limits, tool calling, pricing and quota have not been benchmarked. Assignments below are **trial hypotheses**, not capability rankings.
+All three IDs appear in `opencode models`. In the [Windows log trials](WINDOWS-AGENT-RUNTIME.md#8-nvidia-background-qualification), Nemotron found five planted issues in 161 seconds; Mistral later summarized longer logs where Nemotron and Kimi timed out. These results apply to those snapshots only. Check cost, quota and suitability for the specific task before dispatch.
 
 <!-- harness:background:start -->
 | Role | Model | Expected output |
@@ -17,9 +16,9 @@ These three IDs are present in the workspace catalog. API quality, latency, actu
 
 Do not assign code, default review or Audit; do not let these agents edit docs/harness files. Existing Docs and Gemini Argon roles still decide and write official changes.
 
-## 2. Safety Contract
+## 2. Safety Guidelines
 
-Lint checks this table across languages. **This is not OpenCode configuration or keys automatically interpreted by `agm`**; the CEO enforces new limits manually until a verified wrapper exists.
+If you opt into running an NVIDIA background job manually, apply every limit below; `agm` does not read these as configuration keys.
 
 <!-- harness:safety:start -->
 | Rule | Value | Meaning |
