@@ -170,7 +170,7 @@ model:
   var_map: { precip: pr, tmax: tasmax, tmin: tasmin }
 periods:
   calibration: ["1980", "2004"]
-  validation: ["2005", "2014"]
+  validation: ["2005", "2010"]
   min_coverage: 0.8
 output:
   path: ../outputs/cnrm_obs_vietnam

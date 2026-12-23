@@ -117,7 +117,7 @@ model:
 
 periods:
   calibration: ["1980", "2004"]   # không trùng với validation
-  validation: ["2005", "2014"]
+  validation: ["2005", "2010"]
   min_coverage: 0.8
 
 correction:

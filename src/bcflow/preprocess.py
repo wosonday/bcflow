@@ -12,8 +12,6 @@ from typing import Any
 
 import numpy as np
 import xarray as xr
-import xsdba
-from xsdba.base import Grouper
 from xsdba.units import convert_units_to
 
 from .discovery import MethodMeta
@@ -84,18 +82,15 @@ def resolve_adapt_freq(
     spec: VariableSpec,
     method_meta: MethodMeta,
     train_kws: Mapping[str, Any],
-) -> tuple[str | None, bool]:
-    """Decide whether adapt_freq runs pre-train, natively in xsdba, or not at all.
+) -> str | None:
+    """Threshold for xsdba's native frequency adaptation, or None when it does not run.
 
-    Returns ``(thresh, is_native)``:
-    - If ``adapt_freq_thresh`` is explicitly present in ``train_kws``:
-      returns ``(train_kws["adapt_freq_thresh"], True)`` when the method supports
-      native frequency adaptation so external ``adapt_freq`` is never applied
-      twice; otherwise raises ``ValueError``.
-    - Else if ``spec.adapt_freq`` is true:
-      returns ``(spec.adapt_freq_thresh, False)``, raising ``ValueError`` when
-      ``spec.adapt_freq_thresh`` is missing.
-    - Otherwise returns ``(None, False)``.
+    Native adaptation changes the wet-day frequency of the training series AND of
+    every series adjusted later. Adapting the training series alone leaves a model
+    with too few wet days too dry, so methods without native support get None.
+
+    An explicit ``adapt_freq_thresh`` in ``train_kws`` wins over the variable's own
+    setting, and raises ``ValueError`` for a method that cannot use it.
     """
     if "adapt_freq_thresh" in train_kws:
         if not method_meta.native_adapt_freq:
@@ -103,41 +98,15 @@ def resolve_adapt_freq(
                 f"Method '{method_meta.name}' does not support native "
                 "'adapt_freq_thresh' in train_params."
             )
-        return train_kws["adapt_freq_thresh"], True
+        return train_kws["adapt_freq_thresh"]
 
-    if spec.adapt_freq:
-        thresh = spec.adapt_freq_thresh
-        if not thresh:
-            raise ValueError(
-                f"correction.{spec.name}: adapt_freq=true requires 'adapt_freq_thresh'."
-            )
-        return thresh, False
-
-    return None, False
-
-
-def apply_adapt_freq(
-    ref_cal: xr.DataArray,
-    hist_cal: xr.DataArray,
-    thresh: str,
-    group: Grouper | str,
-    *,
-    variable: str,
-    seed: int = SEED,
-) -> tuple[xr.DataArray, QACheck]:
-    """Run seeded xsdba.processing.adapt_freq on calibration hist only."""
-    # adapt_freq draws from NumPy's global generator; seed it for reproducibility.
-    np.random.seed(seed)
-    hist_adapted, _pth, _dp0 = xsdba.processing.adapt_freq(
-        ref_cal, hist_cal, thresh=thresh, group=group
-    )
-    check = QACheck(
-        name=f"adapt_freq:{variable}:applied",
-        status="pass",
-        message=f"Completed frequency adaptation for '{variable}' (thresh={thresh}).",
-        context={"variable": variable},
-    )
-    return hist_adapted, check
+    if not spec.adapt_freq:
+        return None
+    if not spec.adapt_freq_thresh:
+        raise ValueError(
+            f"correction.{spec.name}: adapt_freq=true requires 'adapt_freq_thresh'."
+        )
+    return spec.adapt_freq_thresh if method_meta.native_adapt_freq else None
 
 
 def clip_to_bounds(

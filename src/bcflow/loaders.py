@@ -31,6 +31,7 @@ from .config_schema import GridReferenceConfig, ModelConfig, StationsConfig, _sp
 from .grouping import resolve_latlon_dims
 from .qa import QACheck
 from .regrid import TargetGrid
+from .variables import VARIABLES
 
 _REQUIRED_META = ("id", "name", "lat", "lon")
 _META_ALIASES = {
@@ -140,7 +141,25 @@ def load_station_variable(
     wide = pd.DataFrame(series)
     ids = [str(c) for c in wide.columns]
     data = wide.to_numpy(float)
-    sentinel = [s for s, hit in zip(ids, (data == -99).any(axis=0), strict=True) if hit]
+    # No built-in variable can reach -99, so -99, -99.9, -999... are missing-value codes.
+    # A custom variable (e.g. a level) may really be that low: only warn on exactly -99.
+    builtin = variable in VARIABLES
+    coded = data <= -99 if builtin else data == -99
+    sentinel = [s for s, hit in zip(ids, coded.any(axis=0), strict=True) if hit]
+    if sentinel and builtin:
+        message = (
+            f"{len(sentinel)} station(s) contain a missing-value code (-99 or lower) in "
+            f"'{variable}'; leave the cell empty when a value is missing: {sentinel[:10]}"
+        )
+        qa.append(
+            QACheck(
+                name=f"stations:{variable}:minus_99",
+                status="fail",
+                message=message,
+                context={"variable": variable, "stations": sentinel},
+            )
+        )
+        raise ValueError(message)
     if sentinel:
         qa.append(
             QACheck(

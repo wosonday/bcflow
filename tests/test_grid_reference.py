@@ -76,6 +76,17 @@ def test_blocks_do_not_change_the_result(grid_config):
     )
 
 
+def test_same_warning_from_many_blocks_is_reported_once(grid_config):
+    grid_config["variables"] = ["precip"]
+    grid_config["correction"] = {"precip": {"method": "scaling"}}
+    grid_config["grid"]["region"] = {"lat": [15.0, 16.0], "lon": [107.0, 109.0]}
+    grid_config["grid"]["block_size"] = 4
+    qa = run_pipeline(grid_config)["qa"]
+    done = next(c for c in qa if c.name == "train_adjust:precip:done")
+    assert "1 block(s)" not in done.message
+    assert [c.name for c in qa].count("adapt_freq:precip:skipped") == 1
+
+
 def test_change_signal_matches_between_sequential_and_parallel_blocks(
     grid_config, monkeypatch
 ):

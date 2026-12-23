@@ -559,12 +559,12 @@ def _run_grid(
             control.check_cancelled()
             for context, (part, block_qa) in zip(contexts, batch_parts, strict=True):
                 parts.append(part)
-                qa.extend(
-                    c
-                    for c in block_qa
-                    if not c.name.startswith("bounds:")
-                    and (context["block_index"] == 1 or c.status != "pass")
-                )
+                for c in block_qa:
+                    if c.name.startswith("bounds:"):
+                        continue
+                    if context["block_index"] > 1 and (c.status == "pass" or c in qa):
+                        continue  # a later block repeats what an earlier one reported
+                    qa.append(c)
                 completed_cells += context["block_cells"]
                 control.progress(
                     label,

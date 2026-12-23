@@ -124,7 +124,7 @@ stations:
   - Nếu có **ngày trùng lặp** trong cùng một tệp trạm, `bcflow` gom theo ngày (`groupby(level=0).first()`) — tức giữ **giá trị không khuyết đầu tiên theo thứ tự dòng đầu vào** của ngày đó — rồi sắp xếp tăng dần theo thời gian.
   - Tệp CSV trạm **không mang metadata đơn vị**: `bcflow` mặc định chuỗi trạm đã ở đúng đơn vị khai báo trong `VariableSpec.units` (ví dụ `precip` là `mm d-1`, `tmax` là `degC`).
 - Xử lý giá trị khuyết và trạm thiếu:
-  - **Cảnh báo `-99`**: nếu bất kỳ trạm nào chứa đúng giá trị `-99` (mã khuyết phổ biến của dữ liệu khí tượng cũ), `bcflow` phát `warn` (`stations:<var>:minus_99`) nhưng **vẫn giữ `-99` như giá trị thật**. Người dùng phải để trống ô hoặc ghi `NaN` nếu đó là giá trị khuyết.
+  - **Mã thiếu `-99`**: với 6 biến chuẩn, giá trị từ `-99` trở xuống (`-99`, `-99.9`, `-999`...) là mã khuyết, nên `bcflow` phát `fail` (`stations:<var>:minus_99`) và **dừng biến đó**. Hãy để trống ô khi thiếu số liệu. Với biến tùy chỉnh, giá trị đúng bằng `-99` chỉ phát `warn` và vẫn được dùng như giá trị thật.
   - Trạm có trong metadata nhưng thiếu tệp CSV hoặc thiếu cột `date`/`<var>` sẽ được **bỏ qua kèm cảnh báo `warn`** (`stations:<var>:missing_file` hoặc `stations:<var>:missing_column`), các trạm còn lại vẫn tiếp tục chạy.
   - Nếu **không nạp được trạm nào** cho biến đó, pipeline ghi nhận `fail` (`stations:<var>:none_loaded`) và dừng xử lý biến đó.
 
@@ -251,9 +251,9 @@ Quy tắc cấu hình `targets:` và `post:`:
 
 - **Hạt giống cố định `SEED = 0`** (`src/bcflow/preprocess.py`): mọi bước ngẫu nhiên (zero-jitter, `adapt_freq`, phép xoay ngẫu nhiên của `mbcn`/`npdf_transform`) đều dùng hạt giống cố định `0`, đảm bảo hai lần chạy trên cùng dữ liệu cho ra kết quả giống hệt nhau.
 - **Zero-jitter (`jitter_under_thresh`)**: với biến đơn biến có `jitter_under_thresh` (như `precip`: `"0.01 mm d-1"`) và phương pháp có `uses_quantiles = true`, các giá trị nhỏ hơn ngưỡng được thay bằng nhiễu đều dương dưới ngưỡng trước khi huấn luyện/hiệu chỉnh; ở bước khôi phục cuối cùng, mọi giá trị sau hiệu chỉnh nhỏ hơn ngưỡng đều được gán về `0.0` bất kể giá trị đầu vào ban đầu.
-- **Tránh chạy `adapt_freq` hai lần (`resolve_adapt_freq`)**:
-  - Nếu người dùng truyền `adapt_freq_thresh` trực tiếp trong `train_params` (chỉ hợp lệ cho phương pháp có `native_adapt_freq = true` như EQM/DQM/QDM), `bcflow` dùng cơ chế nội sinh của `xsdba` và **không** gọi thêm `xsdba.processing.adapt_freq()` bên ngoài.
-  - Ngược lại, nếu `spec.adapt_freq = true` (mặc định cho `precip`), `bcflow` chạy `xsdba.processing.adapt_freq()` đúng một lần trên `hist_cal` trước khi huấn luyện.
+- **Hiệu chỉnh tần suất ngày mưa (`resolve_adapt_freq`)**: luôn dùng cơ chế có sẵn của `xsdba`, áp dụng cho cả chuỗi huấn luyện lẫn chuỗi được hiệu chỉnh.
+  - Phương pháp có `native_adapt_freq = true` (EQM/DQM/QDM): khi `adapt_freq = true` (mặc định của `precip`), `bcflow` truyền `adapt_freq_thresh` vào `train_params`. Giá trị người dùng đặt trong `train_params.adapt_freq_thresh` được ưu tiên.
+  - Phương pháp đơn biến khác (`scaling`, `loci`, ...): không áp dụng `adapt_freq` và phát `warn` (`adapt_freq:<var>:skipped`). Đặt `correction.<var>.adapt_freq: false` để bỏ cảnh báo này.
 - **Cắt cận vật lý sau hiệu chỉnh (`clip_to_bounds`)**: mọi biến có `bounds` khác `(None, None)` được cắt về `[low, high]`; nếu có giá trị bị cắt sẽ phát `warn` (`bounds:<var>:clipped`), ngược lại `pass` (`bounds:<var>:ok`).
 
 ## 8. Bảng đối chiếu nhanh mã QA và tạo dữ liệu thử
@@ -265,7 +265,7 @@ Quy tắc cấu hình `targets:` và `post:`:
 | `stations:<var>:loaded` | `pass` | Đã nạp dữ liệu trạm thành công |
 | `stations:<var>:missing_file` | `warn` | Một số trạm thiếu tệp CSV theo `file_pattern` (đã bỏ qua) |
 | `stations:<var>:missing_column` | `warn` | Một số tệp trạm thiếu cột `date` hoặc `<var>` (đã bỏ qua) |
-| `stations:<var>:minus_99` | `warn` | Dữ liệu trạm chứa `-99` (đang được dùng như giá trị thật; hãy để trống ô nếu là khuyết) |
+| `stations:<var>:minus_99` | `fail` / `warn` | Dữ liệu trạm chứa mã khuyết `-99` hoặc thấp hơn; hãy để trống ô (`warn` với biến tùy chỉnh) |
 | `stations:<var>:none_loaded` | `fail` | Không nạp được trạm nào cho biến này |
 | `grid:<var>:ref:bad_units` | `fail` | Đơn vị lưới tham chiếu không hợp lệ (ví dụ `"var_unit"`); đặt `grid.units.<var>` |
 | `grid:<var>:ref:not_regular` | `fail` | Lưới tham chiếu không có trục `lat`/`lon` 1-D |
@@ -292,7 +292,9 @@ Quy tắc cấu hình `targets:` và `post:`:
 | `grouping:<var>:window_units` | `warn` | Dùng `window > 1` với `group: month` hoặc `season` |
 | `grouping:<var>:sample_size` | `pass` / `warn` | Kiểm tra số mẫu mỗi nhóm so với `3 * nquantiles` |
 | `preprocess:<var>:jitter` | `pass` | Đã áp dụng seeded zero-jitter |
-| `adapt_freq:<var>:applied` | `pass` | Đã áp dụng hiệu chỉnh tần suất ngày mưa (ngoài hoặc nội sinh) |
+| `adapt_freq:<var>:applied` | `pass` | Đã áp dụng hiệu chỉnh tần suất ngày mưa có sẵn của `xsdba` |
+| `adapt_freq:<var>:skipped` | `warn` | Phương pháp không hỗ trợ `adapt_freq` nên bước này không chạy |
+| `consistency:tmax_tmin:inverted` / `ok` | `warn` / `pass` | Đếm số ngày `tmax` sau hiệu chỉnh thấp hơn `tmin` (giá trị được giữ nguyên) |
 | `method:<label>:invalid_family` / `no_projection` / `min_vars` / `unavailable` | `fail` | Lỗi tương thích họ phương pháp, chiếu `sim`, số biến hoặc thiếu gói `POT` |
 | `target:<name>:station_intersection` | `warn` / `fail` | Bỏ bớt trạm không có mặt ở đủ mọi biến của target (`fail` nếu còn 0 trạm) |
 | `target:<name>:time_intersection` | `fail` | Các biến trong target đa biến không còn ngày chung |

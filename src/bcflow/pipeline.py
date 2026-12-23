@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from .adjust import run_target, run_variable
 from .config_schema import PipelineConfig, load_config
+from .evaluate import check_temperature_order
 from .progress import EventHandler, RunControl
 from .qa import QACheck
 
@@ -129,6 +130,10 @@ def run_pipeline(
                     }
                 )
         control.check_cancelled()
+        order = check_temperature_order(results)
+        if order is not None:
+            qa.append(order)
+            emit({"event": "qa", "variable": "tmax", "check": order.as_dict()})
     except KeyboardInterrupt:
         control.request_cancel()
         if active_vars:
