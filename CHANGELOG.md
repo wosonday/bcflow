@@ -4,6 +4,8 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
 ### Fixed
 
 - **Corrected precipitation was too dry.** Frequency adaptation (`adapt_freq`, on by
