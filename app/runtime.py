@@ -44,7 +44,7 @@ def current_config_with_digest() -> tuple[dict | None, str, str | None]:
     document = st.session_state.get(SessionKeys.DOCUMENT)
     if document is None:
         return None, "", None
-    try:
+    try:  # boundary: parse
         resolved = resolve_document(
             st.session_state.get(SessionKeys.EDITOR_BUFFER, document["text"]),
             document["format"],

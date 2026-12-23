@@ -34,7 +34,7 @@ def _via_water_density(da: xr.DataArray, src: str, target: str) -> xr.DataArray:
     """
     quantity, target_units = str2pint(src), str2pint(target).units
     for bridged in (quantity / _WATER_DENSITY, quantity * _WATER_DENSITY):
-        try:
+        try:  # boundary: parse
             factor = bridged.to(target_units).magnitude
         except pint.DimensionalityError:
             continue
@@ -63,8 +63,8 @@ def to_units(
         )
         return da.assign_attrs(units=target), None
 
-    try:
-        try:
+    try:  # boundary: parse
+        try:  # boundary: parse
             out = cast(xr.DataArray, convert_units_to(da, target))
         except pint.DimensionalityError:
             out = _via_water_density(da, src, target)

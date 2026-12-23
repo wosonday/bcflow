@@ -1095,7 +1095,7 @@ def _check_post_steps(
                 {ctx_key: label, "method": step.method, "family": post_spec.family},
                 exc_msg=msg,
             )
-        try:
+        try:  # boundary: orchestration
             check_available(post_spec)
         except ValueError as exc:
             qa.append(
@@ -1208,7 +1208,7 @@ def _validate_primary_method(
             exc_msg=msg,
         )
 
-    try:
+    try:  # boundary: orchestration
         check_available(method)
     except ValueError as exc:
         qa.append(
@@ -1431,7 +1431,7 @@ def _evaluate_block(
                     )
                 )
             continue
-        try:
+        try:  # boundary: orchestration
             obs_slice, raw_slice = _slice_evaluation_inputs(
                 variables, ref_by_var, hist_by_var, period
             )
@@ -1542,7 +1542,7 @@ def _wet_threshold(spec: VariableSpec, units: str) -> float | None:
     """Wet-day threshold for precipitation, in the data's units; None otherwise."""
     if spec.name != "precip" or not units:
         return None
-    try:
+    try:  # boundary: parse
         return float(
             convert_units_to(spec.adapt_freq_thresh or _DEFAULT_WET_DAY, units)
         )

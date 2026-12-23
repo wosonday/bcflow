@@ -311,7 +311,7 @@ def open_grid_reference(
     path, file_var = Path(grid.path), da.name
 
     units = grid.units.get(variable) or da.attrs.get("units", "")  # type: ignore[call-overload]
-    try:
+    try:  # boundary: parse
         str2pint(units)
     except Exception:  # noqa: BLE001 -- pint raises several error types for bad strings
         _fail(

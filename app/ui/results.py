@@ -98,7 +98,7 @@ def _render_status(manifest: dict) -> None:
 @st.fragment
 def _render_qa(manifest_path: str, manifest: dict) -> None:
     st.subheader("Quality checks", anchor=False)
-    try:
+    try:  # boundary: ui
         relative_qa = manifest.get("qa")
         if relative_qa is None:
             checks = []
@@ -137,7 +137,7 @@ def _render_evaluation(manifest_path: str, manifest: dict) -> None:
     if variable is None:
         return
     record = manifest["variables"][variable]
-    try:
+    try:  # boundary: ui
         csv = service.artifact_path(manifest_path, record["evaluation"])
         data = _read_evaluation(
             manifest_path,
@@ -220,7 +220,7 @@ def _render_change_signal(manifest_path: str, manifest: dict) -> None:
     )
     if variable is None:
         return
-    try:
+    try:  # boundary: ui
         csv = service.artifact_path(
             manifest_path, manifest["variables"][variable]["change_signal"]
         )
@@ -272,7 +272,7 @@ def _render_artifacts(manifest_path: str, manifest: dict) -> None:
         )
         rows = []
         for label, relative in service.declared_artifacts(manifest):
-            try:
+            try:  # boundary: ui
                 path = service.artifact_path(manifest_path, relative)
             except (ValueError, OSError, RuntimeError) as exc:
                 show_warning(f"Unavailable artifact ({label})", exc)
@@ -311,7 +311,7 @@ def render() -> None:
         _read_qa.clear()
         _read_evaluation.clear()
         _read_change_signal.clear()
-    try:
+    try:  # boundary: ui
         root = resolve_local_path(folder, cwd)
         manifests = _list_manifests(str(root))
         latest = service.latest_manifest(manager.history(), cwd)
@@ -346,7 +346,7 @@ def render() -> None:
         )
         if not selected.strip():
             return
-    try:
+    try:  # boundary: ui
         manifest_path = str(resolve_local_path(selected, cwd))
         manifest = service.load_manifest(manifest_path)
     except (ValueError, OSError, RuntimeError) as exc:

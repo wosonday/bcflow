@@ -31,7 +31,7 @@ def _choose_example() -> None:
 
 
 def _start_and_monitor(manager, kind: str, **kwargs) -> None:
-    try:
+    try:  # boundary: ui
         st.session_state[SessionKeys.TRACKED_JOB_ID] = manager.start(kind, **kwargs)
         st.switch_page("app_pages/monitor.py")
     except (ValueError, OSError, RuntimeError) as exc:
@@ -81,7 +81,7 @@ def render() -> None:
         icon=":material/folder_open:",
         disabled=dirty and not discard,
     ):
-        try:
+        try:  # boundary: ui
             path = resolve_local_path(
                 st.session_state[SessionKeys.CONFIG_PATH], manager.cwd
             )
@@ -166,7 +166,7 @@ def render() -> None:
             )
             overwrite = st.checkbox("Replace an existing copy", key="overwrite_copy")
             if st.button("Save copy", key="save_copy"):
-                try:
+                try:  # boundary: ui
                     target = resolve_local_path(copy_path, manager.cwd, resolve=True)
                     saved = save_copy(
                         config,

@@ -354,3 +354,20 @@ def test_write_qa_sanitizes_non_finite_values_to_null(tmp_path):
         "corrected": None,
     }
     assert loaded[0]["context"]["array_metric"] == [1.0, None]
+
+
+def test_saved_config_is_strict_json_when_a_parameter_is_not_finite(tmp_path):
+    """YAML accepts .nan/.inf, but strict JSON readers reject those tokens."""
+
+    def reject_constant(token):
+        raise ValueError(f"non-finite JSON token {token}")
+
+    config = {"adjust_params": {"a": float("nan"), "b": [float("inf"), 1.5]}}
+    manifest = write_run(
+        {"results": {}, "qa": []},
+        OutputConfig(path=str(tmp_path / "out")),
+        config=config,
+    )
+    text = (manifest.parent / "config.json").read_text(encoding="utf-8")
+    saved = json.loads(text, parse_constant=reject_constant)
+    assert saved == {"adjust_params": {"a": None, "b": [None, 1.5]}}

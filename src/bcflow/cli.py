@@ -250,7 +250,7 @@ def _cmd_run(args) -> int:
         signal.signal(signal.SIGINT, cancel_run) if install_handler else None
     )
     try:
-        try:
+        try:  # boundary: process
             summary = service.run_config_file(args.config, control=control)
         except KeyboardInterrupt, _ForcedCancellation:
             print(
@@ -313,7 +313,7 @@ def _cmd_validate(args) -> int:
 def _cmd_inspect(args) -> int:
     from . import service
 
-    try:
+    try:  # boundary: io
         info = service.inspect_path(args.path)
     except (OSError, ValueError) as exc:
         if args.json:

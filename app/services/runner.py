@@ -148,7 +148,7 @@ class JobManager:
             job.thread = threading.Thread(
                 target=self._work, args=(job,), name=f"bcflow-{job_id}", daemon=True
             )
-            try:
+            try:  # boundary: process
                 job.thread.start()
             except RuntimeError as exc:
                 job.failure = f"Cannot start job thread: {exc}"
@@ -265,7 +265,7 @@ class JobManager:
     def _event(self, job: _Job, data: bytes) -> None:
         if not data.strip():
             return
-        try:
+        try:  # boundary: parse
             event = self._decode(data)
         except TypeError, ValueError, RecursionError:
             self._bad_protocol(job, "Invalid JSON event on stdout")
@@ -289,7 +289,7 @@ class JobManager:
         pending = bytearray()
         oversized = False
         run = stdout and job.state["kind"] == "run"
-        try:
+        try:  # boundary: io
             with destination.open("xb") as output:
                 while chunk := pipe.read1(65536):
                     if captured < _DISK_LIMIT:
@@ -331,7 +331,7 @@ class JobManager:
                     if run:
                         self._event(job, bytes(pending))
                     else:
-                        try:
+                        try:  # boundary: parse
                             summary = self._decode(bytes(pending))
                         except TypeError, ValueError, RecursionError:
                             self._bad_protocol(job, "Invalid JSON document on stdout")
@@ -342,7 +342,7 @@ class JobManager:
             with self._lock:
                 job.failure = f"Cannot capture subprocess output: {exc}"
             # Keep draining even on a full disk so the child cannot deadlock.
-            try:
+            try:  # boundary: io
                 while pipe.read1(65536):
                     pass
             except OSError:
@@ -357,7 +357,7 @@ class JobManager:
         if process is None:
             return
         if not known:
-            try:
+            try:  # boundary: process
                 known = [psutil.Process(process.pid)]
             except psutil.NoSuchProcess:
                 return
@@ -383,7 +383,7 @@ class JobManager:
 
     def _work(self, job: _Job) -> None:
         readers = []
-        try:
+        try:  # boundary: process
             process = subprocess.Popen(
                 job.command,
                 cwd=self.cwd,
@@ -502,7 +502,7 @@ class JobManager:
             error = "Inspection summary and process exit code do not match"
         job.finished = time.monotonic()
         job.state.update(status=status, error=error, active=False)
-        try:
+        try:  # boundary: io
             self._persist(job)
         except OSError as exc:
             job.state.update(status="error", error=f"Cannot persist job status: {exc}")

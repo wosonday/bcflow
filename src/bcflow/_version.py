@@ -5,7 +5,7 @@ from importlib.metadata import PackageNotFoundError, version
 
 
 def bcflow_version() -> str:
-    try:
+    try:  # boundary: io
         return version("bcflow")
     except PackageNotFoundError:  # running from a source tree that is not installed
         return "unknown"

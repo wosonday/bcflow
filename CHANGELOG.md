@@ -4,6 +4,11 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ## [Unreleased]
 
+### Fixed
+
+- `config.json` of a run is now strict JSON: a `.nan`/`.inf` value in the YAML config is
+  saved as `null` instead of a `NaN`/`Infinity` token that strict readers reject.
+
 ## [0.4.0] - 2026-12-23
 
 ### Fixed

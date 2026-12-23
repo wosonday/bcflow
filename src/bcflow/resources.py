@@ -31,7 +31,7 @@ class WorkerSelection:
 
 
 def _read_text(path: Path) -> str | None:
-    try:
+    try:  # boundary: process
         return path.read_text(encoding="utf-8").strip()
     except OSError, UnicodeError:
         return None
@@ -105,7 +105,7 @@ def _reclaimable_cache(path: Path, v2: bool) -> int:
 
 
 def _available_bytes() -> int:
-    try:
+    try:  # boundary: process
         available = max(0, int(psutil.virtual_memory().available))
     except OSError:
         return 0

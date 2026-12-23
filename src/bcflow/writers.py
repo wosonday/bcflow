@@ -390,7 +390,9 @@ def write_manifest(
         "variables": variables,
     }
     path = run_dir / "manifest.json"
-    path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    path.write_text(
+        json.dumps(manifest, indent=2, allow_nan=False), encoding="utf-8"
+    )
     return path
 
 
@@ -416,7 +418,8 @@ def write_run(
 ) -> Path:
     """Write a whole run (the dict returned by pipeline.run_pipeline()) to disk.
 
-    `config`, if given, is saved as config.json so the run can be reproduced.
+    `config`, if given, is saved as config.json so the run can be reproduced;
+    a NaN/Inf value in it is saved as null, since strict JSON has no such value.
 
     A failure while writing one variable is isolated the same way
     run_pipeline() isolates computation failures: a 'fail' QACheck is
@@ -433,7 +436,10 @@ def write_run(
     if config is not None:
         config_path = run_dir / "config.json"
         config_path.write_text(
-            json.dumps(config, indent=2, default=str), encoding="utf-8"
+            json.dumps(
+                sanitize_json(config), indent=2, default=str, allow_nan=False
+            ),
+            encoding="utf-8",
         )
 
     per_variable: dict[str, dict | None] = {}
@@ -444,7 +450,7 @@ def write_run(
         if control is not None:
             # Cancellation stops computation, not preservation of completed results.
             control.emit({"event": "progress", "variable": name, "stage": "writing"})
-        try:
+        try:  # boundary: orchestration
             per_variable[name] = write_result(
                 res["scen"],
                 res["adj"],

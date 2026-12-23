@@ -41,7 +41,7 @@ def load_document(path: str | Path) -> dict:
     source = Path(path).resolve()
     suffix = _format(source.suffix)
     raw = read_bounded_bytes(source, _MAX_DOCUMENT_BYTES, label="Config document")
-    try:
+    try:  # boundary: parse
         text = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise ValueError(f"Config document is not valid UTF-8: {source}") from exc
@@ -58,7 +58,7 @@ def load_document(path: str | Path) -> dict:
 def resolve_document(text: str, format: str, base_dir: str | Path) -> dict:
     """Parse a mapping and resolve paths exactly as the backend loader does."""
     suffix = _format(format)
-    try:
+    try:  # boundary: parse
         raw = json.loads(text) if suffix == ".json" else yaml.safe_load(text)
     except (json.JSONDecodeError, yaml.YAMLError, RecursionError) as exc:
         kind = "JSON" if suffix == ".json" else "YAML"
@@ -67,7 +67,7 @@ def resolve_document(text: str, format: str, base_dir: str | Path) -> dict:
         raise ValueError(
             "Config document must be a mapping (key: value) at the top level."
         )
-    try:
+    try:  # boundary: io
         return resolve_config_paths(raw, base_dir)
     except (RecursionError, OSError) as exc:
         raise ValueError(f"Cannot resolve config paths: {exc}") from exc

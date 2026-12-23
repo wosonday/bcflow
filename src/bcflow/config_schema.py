@@ -68,7 +68,7 @@ class StationsConfig(BaseModel):
 
     @field_validator("file_pattern")
     @classmethod
-    def _has_placeholder(cls, value: str) -> str:
+    def _validate_file_pattern(cls, value: str) -> str:
         if "{id}" not in value and "{name}" not in value:
             raise ValueError(
                 "file_pattern must contain {id} or {name}, e.g. '{id}.csv'."
@@ -89,7 +89,7 @@ class RegionConfig(BaseModel):
     lon: tuple[float, float]
 
     @model_validator(mode="after")
-    def _ordered(self) -> RegionConfig:
+    def _validate_ranges(self) -> RegionConfig:
         for name in ("lat", "lon"):
             lo, hi = getattr(self, name)
             if lo >= hi:
@@ -229,7 +229,7 @@ class CorrectionConfig(BaseModel):
     regrid_params: dict[str, Any] | None = None  # e.g. idw: {neighbours: 4, power: 2}
 
     @model_validator(mode="after")
-    def _no_window_with_group_none(self) -> CorrectionConfig:
+    def _validate_window(self) -> CorrectionConfig:
         if self.window is not None and self.window > 1 and self.group == "none":
             raise ValueError(
                 "window > 1 cannot be used with group='none' (single whole-year group)."
@@ -240,7 +240,7 @@ class CorrectionConfig(BaseModel):
 def _span(period: tuple[str, str], field: str) -> tuple[pd.Timestamp, pd.Timestamp]:
     """First and last instant covered: ("2000", "2014") -> 2000-01-01 .. 2014-12-31."""
     message = f"periods.{field}: invalid date in {list(period)}; use e.g. '2000' or '2000-01-31'."
-    try:
+    try:  # boundary: parse
         first, last = pd.Period(period[0]), pd.Period(period[1])
     except ValueError:
         raise ValueError(message) from None
@@ -272,7 +272,7 @@ class PeriodsConfig(BaseModel):
     min_coverage: float = Field(default=0.8, gt=0, le=1)
 
     @model_validator(mode="after")
-    def _ordered_and_disjoint(self) -> PeriodsConfig:
+    def _validate_periods(self) -> PeriodsConfig:
         if self.validation is not None and self.calibration is None:
             raise ValueError(
                 "periods: validation requires calibration -- otherwise training would use "
@@ -328,7 +328,7 @@ class PipelineConfig(BaseModel):
     output: OutputConfig = Field(default_factory=OutputConfig)
 
     @model_validator(mode="after")
-    def _consistent(self) -> PipelineConfig:
+    def _validate_pipeline(self) -> PipelineConfig:
         if (self.stations is None) == (self.grid is None):
             raise ValueError(
                 "Set exactly one reference: 'stations' (station CSV files) or 'grid' "

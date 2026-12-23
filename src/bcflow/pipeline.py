@@ -72,7 +72,7 @@ def run_pipeline(
             )
             emit({"event": "qa", "variable": variable, "check": check.as_dict()})
 
-    try:
+    try:  # boundary: process
         control.check_cancelled()
         for target in cfg.resolved_targets():
             control.check_cancelled()
@@ -90,7 +90,7 @@ def run_pipeline(
                     }
                 )
             control.check_cancelled()
-            try:
+            try:  # boundary: orchestration
                 if cfg.targets is None:
                     target_results = {
                         t_vars[0]: run_variable(cfg, t_vars[0], qa, control=control)
