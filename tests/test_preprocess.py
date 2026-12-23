@@ -8,11 +8,9 @@ import pytest
 import xarray as xr
 
 from bcflow.discovery import get_method_meta
-from bcflow.grouping import build_grouper
 from bcflow.preprocess import (
     SEED,
     ZeroHandling,
-    apply_adapt_freq,
     clip_to_bounds,
     maybe_jitter,
     resolve_adapt_freq,
@@ -98,22 +96,21 @@ def test_maybe_jitter_skipped_when_spec_has_no_thresh():
 # --- resolve_adapt_freq -----------------------------------------------------
 
 
-def test_resolve_adapt_freq_default_uses_pretrain():
+def test_resolve_adapt_freq_default_is_native_or_nothing():
     spec = DEFAULTS["precip"]
     qdm = get_method_meta("quantile_delta_mapping")
     scaling = get_method_meta("scaling")
 
-    assert resolve_adapt_freq(spec, qdm, {}) == ("1 mm d-1", False)
-    assert resolve_adapt_freq(spec, scaling, {}) == ("1 mm d-1", False)
+    assert resolve_adapt_freq(spec, qdm, {}) == "1 mm d-1"
+    assert resolve_adapt_freq(spec, scaling, {}) is None
 
 
-def test_resolve_adapt_freq_native_guard_prevents_double_application():
+def test_resolve_adapt_freq_explicit_train_param_wins():
     spec = DEFAULTS["precip"]  # adapt_freq=True, adapt_freq_thresh="1 mm d-1"
     qdm = get_method_meta("quantile_delta_mapping")
 
-    thresh, is_native = resolve_adapt_freq(spec, qdm, {"adapt_freq_thresh": "2 mm d-1"})
+    thresh = resolve_adapt_freq(spec, qdm, {"adapt_freq_thresh": "2 mm d-1"})
     assert thresh == "2 mm d-1"
-    assert is_native is True
 
 
 def test_resolve_adapt_freq_explicit_thresh_on_non_native_raises():
@@ -130,7 +127,7 @@ def test_resolve_adapt_freq_explicit_thresh_on_non_native_raises():
 def test_resolve_adapt_freq_disabled_returns_none():
     spec = DEFAULTS["tmax"]
     qdm = get_method_meta("quantile_delta_mapping")
-    assert resolve_adapt_freq(spec, qdm, {}) == (None, False)
+    assert resolve_adapt_freq(spec, qdm, {}) is None
 
 
 def test_resolve_adapt_freq_true_without_thresh_raises():
@@ -142,43 +139,6 @@ def test_resolve_adapt_freq_true_without_thresh_raises():
         ValueError, match="adapt_freq=true requires 'adapt_freq_thresh'"
     ):
         resolve_adapt_freq(spec, qdm, {})
-
-
-# --- apply_adapt_freq -------------------------------------------------------
-
-
-def test_apply_adapt_freq_reproducible_and_emits_qa():
-    rng = np.random.default_rng(42)
-    n = 365 * 3
-    ref_vals = np.where(rng.random(n) < 0.4, 0.0, rng.gamma(2.0, 3.0, n))
-    hist_vals = np.where(rng.random(n) < 0.75, 0.0, rng.gamma(2.0, 2.0, n))
-
-    ref_cal = _daily_da(ref_vals)
-    hist_cal = _daily_da(hist_vals)
-    group = build_grouper(DEFAULTS["precip"])
-
-    np.random.seed(999)
-    out1, qa1 = apply_adapt_freq(
-        ref_cal, hist_cal, "1 mm d-1", group, variable="precip", seed=SEED
-    )
-    np.random.seed(12345)  # mutate global RNG before second call
-    out2, qa2 = apply_adapt_freq(
-        ref_cal, hist_cal, "1 mm d-1", group, variable="precip", seed=SEED
-    )
-
-    # xsdba stamps attrs["history"] with a wall-clock timestamp, so assert_equal
-    # (values/coords, not attrs) plus explicit units checks stays reproducible
-    # without weakening the numerical comparison.
-    xr.testing.assert_equal(out1, out2)
-    assert out1.name == out2.name
-    assert out1.attrs.get("units") == out2.attrs.get("units")
-    assert out1.attrs.get("units") == ref_cal.attrs.get("units")
-    assert qa1 == qa2
-    assert qa1.name == "adapt_freq:precip:applied"
-    assert qa1.status == "pass"
-    assert qa1.context == {"variable": "precip"}
-    # Frequency adaptation should reduce excess dry days in hist toward ref.
-    assert int((out1.values < 1.0).sum()) < int((hist_cal.values < 1.0).sum())
 
 
 # --- clip_to_bounds ---------------------------------------------------------

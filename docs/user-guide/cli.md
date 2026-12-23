@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng giao diện dòng lệnh (CLI) `bcflow`
 
-Tài liệu này mô tả đầy đủ cách cài đặt, gọi lệnh, các tùy chọn đầu ra dạng văn bản và JSON/NDJSON nghiêm ngặt, cơ chế hủy an toàn, tối ưu tài nguyên CPU/RAM cho dữ liệu lưới và cấu trúc thư mục kết quả của **bcflow 0.3.2**.
+Tài liệu này mô tả đầy đủ cách cài đặt, gọi lệnh, các tùy chọn đầu ra dạng văn bản và JSON/NDJSON nghiêm ngặt, cơ chế hủy an toàn, tối ưu tài nguyên CPU/RAM cho dữ liệu lưới và cấu trúc thư mục kết quả của **bcflow 0.4.0**.
 
 > **Tài liệu liên quan:** [Cổng tài liệu người dùng](README.md) | [Quy ước dữ liệu và cấu hình](input-data-and-conventions.md) | [Python API](python-api.md) | [Ứng dụng Web](web-app.md) | [Quick-Start](../../HUONG_DAN_SU_DUNG.md)
 
@@ -45,7 +45,7 @@ Hai cách gọi tương đương nhau trên mọi hệ điều hành (`src/bcflo
 In phiên bản `bcflow` hiện đang cài đặt rồi thoát với mã `0`:
 
 ```bash
-uv run bcflow --version   # In: bcflow 0.3.2
+uv run bcflow --version   # In: bcflow 0.4.0
 ```
 
 ### 2.2. `bcflow methods [--json]`

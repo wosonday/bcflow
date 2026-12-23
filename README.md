@@ -6,7 +6,7 @@ Config-driven climate and hydrological bias-correction pipeline built on
 outputs in YAML or JSON rather than editing Python scripts, and run via CLI,
 Python API, or the local Streamlit web app.
 
-- **Version:** `0.3.2` ([CHANGELOG.md](CHANGELOG.md))
+- **Version:** `0.4.0` ([CHANGELOG.md](CHANGELOG.md))
 - **Python:** `>= 3.14` ([pyproject.toml](pyproject.toml))
 - **License:** Apache-2.0 ([LICENSE](LICENSE))
 
@@ -170,7 +170,7 @@ model:
   var_map: { precip: pr, tmax: tasmax, tmin: tasmin }
 periods:
   calibration: ["1980", "2004"]
-  validation: ["2005", "2014"]
+  validation: ["2005", "2010"]
   min_coverage: 0.8
 output:
   path: ../outputs/cnrm_obs_vietnam

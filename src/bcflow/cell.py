@@ -16,7 +16,6 @@ from .methods import MethodSpec, check_available, get_method
 from .preprocess import (
     SEED,
     ZeroHandling,
-    apply_adapt_freq,
     clip_to_bounds,
     resolve_adapt_freq,
 )
@@ -258,7 +257,7 @@ def _preprocess(
     seed: int,
     multivariate: bool,
 ) -> tuple[xr.DataArray, xr.DataArray, ZeroHandling | None]:
-    """Step 4: univariate quantile-gated jitter, hist-only adapt_freq, and group attachment."""
+    """Step 4: univariate quantile-gated jitter, native adapt_freq, and group attachment."""
     zeros: ZeroHandling | None = None
 
     if not multivariate:
@@ -283,13 +282,9 @@ def _preprocess(
                 )
             )
 
-        thresh, is_native = resolve_adapt_freq(spec, method.meta, train_kws)
-        if thresh and not is_native:
-            hist_t, check = apply_adapt_freq(
-                ref_t, hist_t, thresh, grouper, variable=name, seed=seed
-            )
-            qa.append(check)
-        elif thresh and is_native:
+        thresh = resolve_adapt_freq(spec, method.meta, train_kws)
+        if thresh:
+            train_kws["adapt_freq_thresh"] = thresh
             qa.append(
                 QACheck(
                     name=f"adapt_freq:{name}:applied",
@@ -299,6 +294,18 @@ def _preprocess(
                         f"(thresh={thresh})."
                     ),
                     context={"variable": name, "thresh": thresh, "native": True},
+                )
+            )
+        elif spec.adapt_freq:
+            qa.append(
+                QACheck(
+                    name=f"adapt_freq:{name}:skipped",
+                    status="warn",
+                    message=(
+                        f"Method '{method.name}' has no native frequency adaptation, so "
+                        f"adapt_freq is not applied to '{name}'."
+                    ),
+                    context={"variable": name, "method": method.name},
                 )
             )
 
@@ -333,9 +340,8 @@ def _train(
 ) -> tuple[Any | None, xr.Dataset | None]:
     """Step 5: fit train_adjust methods; return (None, None) for adjust_only."""
     if method.family == "train_adjust":
-        if method.name == "mbcn":
-            # xsdba's random rotations draw from NumPy's global generator.
-            np.random.seed(seed)
+        # Random rotations (mbcn) and native adapt_freq draw from NumPy's global generator.
+        np.random.seed(seed)
         trained = method.cls.train(ref_t, hist_t, **train_kws)
         return trained, trained.ds
     return None, None
@@ -373,15 +379,13 @@ def _adjust(
     ):
         adjust_kws = {**adjust_kws, "interp": "nearest"}
 
+    np.random.seed(seed)
     if method.family == "train_adjust":
         if method.name == "mbcn":
-            np.random.seed(seed)
             scen_t = trained.adjust(sim_t, ref_t, hist_t, **adjust_kws)
         else:
             scen_t = trained.adjust(sim_t, **adjust_kws)
     elif method.supports_projection:
-        if method.name == "npdf_transform":
-            np.random.seed(seed)
         scen_t = method.cls.adjust(ref_t, hist_t, sim_t, **adjust_kws)
     else:
         scen_t = method.cls.adjust(ref_t, hist_t, **adjust_kws)

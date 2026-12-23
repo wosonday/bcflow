@@ -115,16 +115,32 @@ def test_file_pattern_by_name(toy_paths):
     assert da.sizes["station"] == 3
 
 
-def test_minus_99_is_flagged(toy_paths):
+@pytest.mark.parametrize("code", [-99, -99.9, -999, -9999])
+def test_missing_value_code_stops_a_builtin_variable(toy_paths, code):
     f = toy_paths["weather_dir"] / "ST01.csv"
     df = pd.read_csv(f)
-    df.loc[10, "precip"] = -99
+    df["precip"] = df["precip"].astype(float)
+    df.loc[10, "precip"] = code
     df.to_csv(f, index=False)
     qa: list[QACheck] = []
 
-    load_station_variable(_stations(toy_paths), "precip", "mm d-1", qa)
+    with pytest.raises(ValueError, match="missing-value code.*ST01"):
+        load_station_variable(_stations(toy_paths), "precip", "mm d-1", qa)
 
-    assert any(c.name == "stations:precip:minus_99" and c.status == "warn" for c in qa)
+    assert any(c.name == "stations:precip:minus_99" and c.status == "fail" for c in qa)
+
+
+def test_minus_99_only_warns_for_a_custom_variable(toy_paths):
+    f = toy_paths["weather_dir"] / "ST01.csv"
+    df = pd.read_csv(f)
+    df["level"] = 1.0
+    df.loc[10, "level"] = -99
+    df.to_csv(f, index=False)
+    qa: list[QACheck] = []
+
+    load_station_variable(_stations(toy_paths), "level", "m", qa)
+
+    assert any(c.name == "stations:level:minus_99" and c.status == "warn" for c in qa)
 
 
 def _model(toy_paths, **changes) -> ModelConfig:

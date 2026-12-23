@@ -173,25 +173,17 @@ def test_qdm_precip_jitter_adapt_freq_and_seed_parity():
     assert res1.timing["total"] >= 0.0
 
 
-def test_qdm_native_adapt_freq_guard_avoids_double_application(monkeypatch):
+@pytest.mark.parametrize("train_params", [(), (("adapt_freq_thresh", "1 mm d-1"),)])
+def test_qdm_adapt_freq_is_native_by_default_and_when_explicit(train_params):
     ref = _make_dataset(years=2, start="2000-01-01", seed=11)
     hist = _make_dataset(years=2, start="2000-01-01", seed=12)
     sim = _make_dataset(years=2, start="2030-01-01", seed=13)
-
-    called = False
-
-    def _boom(*args, **kwargs):
-        nonlocal called
-        called = True
-        raise AssertionError("apply_adapt_freq should not be called when native")
-
-    monkeypatch.setattr("bcflow.cell.apply_adapt_freq", _boom)
 
     plan = CellPlan(
         target_name="precip",
         variables=("precip",),
         method="quantile_delta_mapping",
-        train_params=(("adapt_freq_thresh", "1 mm d-1"),),
+        train_params=train_params,
     )
     res = run_cell(
         plan,
@@ -201,7 +193,8 @@ def test_qdm_native_adapt_freq_guard_avoids_double_application(monkeypatch):
         specs=_specs("precip"),
         units=_units("precip"),
     )
-    assert not called
+    assert res.trained_ds is not None
+    assert {"P0_ref", "P0_hist", "pth"} <= set(res.trained_ds.data_vars)
     af = next(c for c in res.qa if c.name == "adapt_freq:precip:applied")
     assert af.status == "pass"
     assert af.context.get("native") is True
@@ -212,7 +205,7 @@ def test_scaling_omits_nquantiles_extrapolation_and_jitter():
     hist = _make_dataset(years=2, start="2000-01-01", seed=22)
     sim = _make_dataset(years=2, start="2030-01-01", seed=23)
 
-    # precip with scaling: no jitter, no nquantiles, no extrapolation, adapt_freq still runs
+    # precip with scaling: no jitter, no nquantiles, no extrapolation, no adapt_freq
     plan = CellPlan(
         target_name="precip",
         variables=("precip",),
@@ -229,10 +222,11 @@ def test_scaling_omits_nquantiles_extrapolation_and_jitter():
     )
     assert res.trained_ds is not None
     assert "quantiles" not in res.trained_ds.dims
-    qa_names = {c.name for c in res.qa}
+    qa_names = {c.name: c.status for c in res.qa}
     assert "preprocess:precip:jitter" not in qa_names
     assert "grouping:precip:sample_size" not in qa_names
-    assert "adapt_freq:precip:applied" in qa_names
+    assert "adapt_freq:precip:applied" not in qa_names
+    assert qa_names["adapt_freq:precip:skipped"] == "warn"
     assert res.scen["precip"].attrs["units"] == "mm d-1"
 
 

@@ -4,6 +4,31 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+### Fixed
+
+- **Corrected precipitation was too dry.** Frequency adaptation (`adapt_freq`, on by
+  default for `precip`) changed only the training series, never the series being
+  corrected, so cells where the model has too few wet days stayed too dry. EQM, DQM
+  and QDM now use xsdba's native adaptation for both. On 55 cells of OBS.Vietnam and
+  CNRM-ESM2-1 (1980-2004, QDM) the median bias goes from -5.7% to -0.3% and the
+  wet-day share from 38.5% to 45.5% (observed: 45.4%).
+  **Rain from earlier versions run with the defaults should be produced again.**
+
+### Changed
+
+- Other univariate methods (`scaling`, `loci`, ...) no longer apply `adapt_freq`; they
+  report `adapt_freq:<var>:skipped` instead.
+- Station values of -99 or lower in a built-in variable now stop that variable instead
+  of being used as real data. Custom variables still get a warning for -99.
+- `configs/cnrm_obs_vietnam.yaml` validates on 2005-2010, because the wet-day share of
+  OBS.Vietnam changes in 2011.
+
+### Added
+
+- `consistency:tmax_tmin` check: counts corrected days with `tmax` below `tmin`.
+
 ## [0.3.2] - 2026-12-05
 
 ### Added

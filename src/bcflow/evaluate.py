@@ -50,7 +50,7 @@ References
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 import numpy as np
 import pandas as pd
@@ -368,6 +368,39 @@ def paired_series(
         }
     )
     return ds.assign_coords(period=("time", np.full(ds.sizes["time"], period)))
+
+
+def check_temperature_order(results: Mapping[str, dict | None]) -> QACheck | None:
+    """Count corrected days with tmax below tmin; None unless both can be compared.
+
+    The two variables are usually corrected separately, so nothing keeps them in order.
+    """
+    tmax, tmin = results.get("tmax"), results.get("tmin")
+    if tmax is None or tmin is None:
+        return None
+    high, low = xr.align(tmax["scen"], tmin["scen"], join="inner")
+    gap = low - high
+    n_compared = int(gap.notnull().sum())
+    if n_compared == 0:
+        return None
+    n_inverted = int((gap > 0).sum())
+    share = 100 * n_inverted / n_compared
+    return QACheck(
+        name=f"consistency:tmax_tmin:{'inverted' if n_inverted else 'ok'}",
+        status="warn" if n_inverted else "pass",
+        message=(
+            f"Corrected tmax is below tmin on {n_inverted} of {n_compared} station-day(s) "
+            f"({share:.2f}%); values are left as they are."
+            if n_inverted
+            else f"Corrected tmax is never below tmin ({n_compared} station-day(s))."
+        ),
+        context={
+            "variable": "tmax",
+            "n_inverted": n_inverted,
+            "n_compared": n_compared,
+            "max_gap": max(float(gap.max()), 0.0),
+        },
+    )
 
 
 def summarize(

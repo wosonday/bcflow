@@ -24,11 +24,13 @@ model:
 
 periods:
   calibration: ["1980", "2004"]   # 25 years: a warning recommends >= 30
-  validation: ["2005", "2014"]
+  # Stop at 2010: from 2011 the rain in OBS.Vietnam has far more wet days (about 61%
+  # of days against 45% before), so later years do not test the correction.
+  validation: ["2005", "2010"]
   min_coverage: 0.8
 
 # Defaults: QDM grouped by month; precip regridded conservatively with
-# adapt_freq at 1 mm/d, tmax/tmin regridded bilinearly. Override per variable,
+# native adapt_freq at 1 mm/d, tmax/tmin regridded bilinearly. Override per variable,
 # e.g. (dayofyear with a 31-day window is smoother but several times slower):
 # correction:
 #   tmax: { group: dayofyear, window: 31, regrid: bicubic }
