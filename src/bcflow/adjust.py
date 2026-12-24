@@ -30,7 +30,6 @@ from typing import Any, NoReturn, cast
 
 import numpy as np
 import pandas as pd
-import pint
 import xarray as xr
 from dask.base import compute
 from dask.delayed import delayed
@@ -1550,7 +1549,7 @@ def _wet_threshold(
     thresh = spec.adapt_freq_thresh or _DEFAULT_WET_DAY
     try:  # boundary: orchestration
         return float(convert_units_to(thresh, units))
-    except (pint.PintError, ValueError) as exc:
+    except Exception as exc:  # noqa: BLE001 -- pint raises several error types for bad strings
         qa.append(
             QACheck(
                 name=f"evaluation:{spec.name}:{label}:wet_days_skipped",
