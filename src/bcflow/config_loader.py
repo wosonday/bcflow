@@ -55,12 +55,12 @@ def load_config_file(path: str | Path) -> dict:
     text = cfg_path.read_text(encoding="utf-8")
 
     if suffix == ".json":
-        try:
+        try:  # boundary: parse
             raw = json.loads(text)
         except json.JSONDecodeError as exc:
             raise ValueError(f"{cfg_path} is not valid JSON: {exc}") from exc
     else:
-        try:
+        try:  # boundary: parse
             raw = yaml.safe_load(text)
         except yaml.YAMLError as exc:
             raise ValueError(f"{cfg_path} is not valid YAML: {exc}") from exc

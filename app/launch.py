@@ -20,7 +20,7 @@ def streamlit_argv(args: list[str]) -> list[str]:
 
 
 def main() -> int:
-    try:
+    try:  # boundary: process
         from streamlit.web import cli
     except ImportError:
         print("Install the web extra first: uv sync --extra web", file=sys.stderr)

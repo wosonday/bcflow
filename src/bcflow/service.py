@@ -95,7 +95,7 @@ def _station_errors(st: StationsConfig) -> list[dict]:
             }
         )
     if not missing:
-        try:
+        try:  # boundary: io
             meta = load_station_metadata(st)
         except (OSError, ValueError) as exc:
             errors.append(
@@ -131,7 +131,7 @@ def _grid_errors(cfg: PipelineConfig) -> list[dict]:
         ]
     errors: list[dict] = []
     for v in cfg.variables:
-        try:
+        try:  # boundary: io
             open_grid_reference(grid, v, [])
         except (OSError, ValueError) as exc:
             loc = (
@@ -209,7 +209,7 @@ def _validate_method_entry(
                 ),
             }
         )
-    try:
+    try:  # boundary: orchestration
         check_available(get_method(method))
     except ValueError as exc:
         errors.append({"variable": variable, "loc": method_loc, "message": str(exc)})
@@ -246,7 +246,7 @@ def _validate_post_steps(
                 }
             )
         else:
-            try:
+            try:  # boundary: orchestration
                 check_available(get_method(step.method))
             except ValueError as exc:
                 errors.append({"variable": variable, "loc": loc, "message": str(exc)})
@@ -347,7 +347,7 @@ def _data_checks(cfg: PipelineConfig) -> tuple[list[dict], list[dict]]:
         return errors, warnings
     for v in cfg.variables:
         qa: list[QACheck] = []
-        try:
+        try:  # boundary: io
             ref = load_station_variable(cfg.stations, v, cfg.spec(v).units, qa)
         except (OSError, ValueError) as exc:
             errors.append({"variable": v, "loc": ["variables"], "message": str(exc)})
@@ -388,7 +388,7 @@ def validate_config_file(path: str | Path) -> dict:
     Warnings (e.g. stations with too few calibration days) do not make the
     config invalid.
     """
-    try:
+    try:  # boundary: parse
         raw = load_config_file(path)
     except ValueError as exc:
         return {
@@ -404,7 +404,7 @@ def validate_config_file(path: str | Path) -> dict:
     known_variables = set(VARIABLES) | (
         {str(name) for name in custom} if isinstance(custom, dict) else set()
     )
-    try:
+    try:  # boundary: parse
         cfg = load_config(raw)
     except ValidationError as exc:
         return {
@@ -600,7 +600,7 @@ def run_config_file(
     if on_event is not None:
         control.on_event = on_event
     emit = control.emit
-    try:
+    try:  # boundary: orchestration
         raw = load_config_file(path)
         # The whole config is validated before any variable is computed;
         # pydantic's ValidationError is a ValueError.
@@ -610,10 +610,10 @@ def run_config_file(
         return _summary(None, None, error=str(exc))
 
     n_before = len(out["qa"])
-    try:
+    try:  # boundary: io
         # Retry persistence once after a direct KeyboardInterrupt from a library
         # caller. The CLI defers its first SIGINT and bypasses this on forced exit.
-        try:
+        try:  # boundary: process
             manifest = write_run(out, cfg.output, config=raw, control=control)
         except KeyboardInterrupt:
             control.request_cancel()
@@ -631,7 +631,9 @@ def run_config_file(
             saved = json.loads(manifest.read_text(encoding="utf-8"))
             if saved.get("status") != "cancelled":
                 saved["status"] = "cancelled"
-                manifest.write_text(json.dumps(saved, indent=2), encoding="utf-8")
+                manifest.write_text(
+                    json.dumps(saved, indent=2, allow_nan=False), encoding="utf-8"
+                )
     except OSError as exc:
         out["cancelled"] = out.get("cancelled", False) or control.cancelled
         return _summary(out, None, error=f"Cannot save the run outputs: {exc}")

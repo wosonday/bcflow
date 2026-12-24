@@ -4,6 +4,20 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ## [Unreleased]
 
+### Fixed
+
+- A config with a value that JSON cannot hold (`.nan`, `.inf`, or a date used as a key)
+  is refused before computing, with the place of the value. `config.json` is written only
+  after computing, so a date used as a key lost every result, while `.nan` and `.inf`
+  were saved as tokens that strict JSON readers reject.
+- A precipitation `adapt_freq_thresh` that evaluation cannot convert to the unit of the
+  data is reported as `evaluation:precip:<period>:wet_days_skipped`. Only the metrics that
+  need it are left out: `wet_day_freq_diff`, `rx1day_bias`, `r95p_bias`, `cdd_bias` and
+  `cwd_bias`. They used to disappear without a warning, and some typos, such as
+  `1 mm/(day`, skipped the whole evaluation, even of another variable in the same target.
+  A method that trains on the threshold, as the default one does, still fails with
+  `pipeline:precip:exception`.
+
 ## [0.4.0] - 2026-12-23
 
 ### Fixed

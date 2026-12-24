@@ -55,7 +55,7 @@ import xarray as xr
 from xarray.coding.times import encode_cf_datetime
 
 from ._version import bcflow_version
-from .config_schema import OutputConfig
+from .config_schema import OutputConfig, dump_config_json
 from .progress import RunControl, sanitize_json
 from .qa import QACheck
 from .regrid import TargetGrid
@@ -390,7 +390,7 @@ def write_manifest(
         "variables": variables,
     }
     path = run_dir / "manifest.json"
-    path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    path.write_text(json.dumps(manifest, indent=2, allow_nan=False), encoding="utf-8")
     return path
 
 
@@ -432,9 +432,7 @@ def write_run(
     config_path = None
     if config is not None:
         config_path = run_dir / "config.json"
-        config_path.write_text(
-            json.dumps(config, indent=2, default=str), encoding="utf-8"
-        )
+        config_path.write_text(dump_config_json(config), encoding="utf-8")
 
     per_variable: dict[str, dict | None] = {}
     for name, res in out["results"].items():
@@ -444,7 +442,7 @@ def write_run(
         if control is not None:
             # Cancellation stops computation, not preservation of completed results.
             control.emit({"event": "progress", "variable": name, "stage": "writing"})
-        try:
+        try:  # boundary: orchestration
             per_variable[name] = write_result(
                 res["scen"],
                 res["adj"],

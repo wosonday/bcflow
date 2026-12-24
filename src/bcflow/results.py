@@ -26,7 +26,7 @@ def read_bounded_bytes(path: str | Path, max_bytes: int, *, label: str) -> bytes
     """Read up to ``max_bytes`` from a regular file, rejecting larger or special files."""
     target = Path(path)
     limit_mib = max_bytes // (1024 * 1024)
-    try:
+    try:  # boundary: io
         info = target.stat()
         if not stat.S_ISREG(info.st_mode):
             raise ValueError(f"{label} is not a regular file: {target}")
@@ -56,7 +56,7 @@ def resolve_local_path(
 
 def _read_json(path: Path):
     raw = read_bounded_bytes(path, MAX_JSON_BYTES, label="JSON artifact")
-    try:
+    try:  # boundary: parse
         return json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError(f"Cannot read JSON artifact {path}: {exc}") from exc
@@ -98,11 +98,11 @@ def list_manifests(root: str | Path, limit: int = 30) -> list[dict]:
 
     def candidates():
         yield base / "manifest.json"
-        try:
+        try:  # boundary: io
             with os.scandir(base) as entries:
                 for entry in entries:
                     if entry.name.startswith("run_"):
-                        try:
+                        try:  # boundary: io
                             if entry.is_dir(follow_symlinks=False):
                                 yield Path(entry.path) / "manifest.json"
                         except OSError:
@@ -112,7 +112,7 @@ def list_manifests(root: str | Path, limit: int = 30) -> list[dict]:
 
     def summaries():
         for path in candidates():
-            try:
+            try:  # boundary: io
                 if path.is_symlink():
                     continue
                 manifest = load_manifest(path)
@@ -156,7 +156,7 @@ def artifact_path(manifest_path: str | Path, relative_path: str) -> Path:
         raise ValueError(
             f"Artifact path must be relative without '..': {relative_path!r}"
         )
-    try:
+    try:  # boundary: io
         base = Path(manifest_path).absolute().parent.resolve()
         resolved = (base / relative).resolve()
         if not resolved.is_relative_to(base):
@@ -210,7 +210,7 @@ def _read_artifact_csv(
     path = artifact_path(manifest_path, relative)
     if path.suffix.lower() != ".csv":
         raise ValueError(f"{title} artifact must be a CSV file: {relative!r}")
-    try:
+    try:  # boundary: io
         data = pd.read_csv(
             path,
             nrows=max_rows + 1,
@@ -232,7 +232,7 @@ def _read_artifact_csv(
     data = data.iloc[:max_rows].copy()
     for column in numeric:
         if column in data:
-            try:
+            try:  # boundary: parse
                 data[column] = pd.to_numeric(
                     data[column].replace(
                         {"": float("nan"), "NaN": float("nan"), "nan": float("nan")}

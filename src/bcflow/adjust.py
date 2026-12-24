@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from tokenize import TokenError
 from typing import Any, NoReturn, cast
 
 import numpy as np
@@ -1095,7 +1096,7 @@ def _check_post_steps(
                 {ctx_key: label, "method": step.method, "family": post_spec.family},
                 exc_msg=msg,
             )
-        try:
+        try:  # boundary: orchestration
             check_available(post_spec)
         except ValueError as exc:
             qa.append(
@@ -1208,7 +1209,7 @@ def _validate_primary_method(
             exc_msg=msg,
         )
 
-    try:
+    try:  # boundary: orchestration
         check_available(method)
     except ValueError as exc:
         qa.append(
@@ -1431,7 +1432,7 @@ def _evaluate_block(
                     )
                 )
             continue
-        try:
+        try:  # boundary: orchestration
             obs_slice, raw_slice = _slice_evaluation_inputs(
                 variables, ref_by_var, hist_by_var, period
             )
@@ -1472,7 +1473,7 @@ def _evaluate_block(
                     obs_v,
                     raw_v,
                     corrected_v,
-                    wet_thresh=_wet_threshold(specs[v], units[v]),
+                    wet_thresh=_wet_threshold(specs[v], units[v], label, qa),
                     period=label,
                     obs_paired=obs_paired,
                 )
@@ -1538,15 +1539,31 @@ def _calibration_slice(
     return out
 
 
-def _wet_threshold(spec: VariableSpec, units: str) -> float | None:
-    """Wet-day threshold for precipitation, in the data's units; None otherwise."""
+def _wet_threshold(
+    spec: VariableSpec, units: str, label: str, qa: list[QACheck]
+) -> float | None:
+    """Wet-day threshold for precipitation, in the data's units; None otherwise.
+
+    An unusable threshold costs only the wet-day metrics, and is reported.
+    """
     if spec.name != "precip" or not units:
         return None
-    try:
-        return float(
-            convert_units_to(spec.adapt_freq_thresh or _DEFAULT_WET_DAY, units)
+    thresh = spec.adapt_freq_thresh or _DEFAULT_WET_DAY
+    try:  # boundary: orchestration
+        return float(convert_units_to(thresh, units))
+    # pint lets Python's own errors through for a typo such as "1 mm/(day" or "1 mm**d".
+    except (pint.PintError, TokenError, TypeError, ValueError) as exc:
+        qa.append(
+            QACheck(
+                name=f"evaluation:{spec.name}:{label}:wet_days_skipped",
+                status="warn",
+                message=(
+                    f"Wet-day metrics of the {label} period skipped for '{spec.name}': "
+                    f"adapt_freq_thresh '{thresh}' cannot be converted to '{units}' ({exc})."
+                ),
+                context={"variable": spec.name, "period_label": label},
+            )
         )
-    except pint.PintError:
         return None
 
 

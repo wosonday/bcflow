@@ -30,7 +30,7 @@ def dump_json_strict(
     default: Callable[[Any], Any] | None = None,
 ) -> str:
     """Serialize to strict JSON (rejecting NaN/Infinity and invalid types)."""
-    try:
+    try:  # boundary: parse
         return json.dumps(
             value,
             indent=indent,

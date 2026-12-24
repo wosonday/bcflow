@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from datetime import date
 from typing import get_args
 
 import numpy as np
@@ -354,3 +355,15 @@ def test_write_qa_sanitizes_non_finite_values_to_null(tmp_path):
         "corrected": None,
     }
     assert loaded[0]["context"]["array_metric"] == [1.0, None]
+
+
+def test_saved_config_reloads_to_the_same_config(toy_config, tmp_path):
+    """config.json is there to reproduce the run, unquoted YAML dates included."""
+    toy_config["periods"] = {"calibration": [date(2000, 1, 1), 2005]}
+    manifest_path = write_run(
+        {"results": {}, "qa": []},
+        OutputConfig(path=str(tmp_path / "out")),
+        config=toy_config,
+    )
+    saved = _read_json(manifest_path.parent / "config.json")
+    assert load_config(saved) == load_config(toy_config)

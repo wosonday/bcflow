@@ -88,7 +88,7 @@ def _render_monitor_body(manager, history: list[dict]) -> None:
             key=f"cancel_{selected}",
             disabled=job["status"] == "cancelling",
         ):
-            try:
+            try:  # boundary: ui
                 manager.request_cancel(selected)
                 st.rerun()
             except (OSError, KeyError) as exc:

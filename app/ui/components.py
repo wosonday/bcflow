@@ -126,7 +126,7 @@ def render_json_download(
     width: Literal["stretch", "content"] | int = "stretch",
 ) -> None:
     """Offer a size-capped strict JSON download button."""
-    try:
+    try:  # boundary: ui
         payload = dump_json_strict(
             value,
             indent=indent,
