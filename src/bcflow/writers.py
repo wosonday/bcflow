@@ -55,7 +55,7 @@ import xarray as xr
 from xarray.coding.times import encode_cf_datetime
 
 from ._version import bcflow_version
-from .config_schema import OutputConfig
+from .config_schema import OutputConfig, dump_config_json
 from .progress import RunControl, sanitize_json
 from .qa import QACheck
 from .regrid import TargetGrid
@@ -390,9 +390,7 @@ def write_manifest(
         "variables": variables,
     }
     path = run_dir / "manifest.json"
-    path.write_text(
-        json.dumps(manifest, indent=2, allow_nan=False), encoding="utf-8"
-    )
+    path.write_text(json.dumps(manifest, indent=2, allow_nan=False), encoding="utf-8")
     return path
 
 
@@ -418,8 +416,7 @@ def write_run(
 ) -> Path:
     """Write a whole run (the dict returned by pipeline.run_pipeline()) to disk.
 
-    `config`, if given, is saved as config.json so the run can be reproduced;
-    a NaN/Inf value in it is saved as null, since strict JSON has no such value.
+    `config`, if given, is saved as config.json so the run can be reproduced.
 
     A failure while writing one variable is isolated the same way
     run_pipeline() isolates computation failures: a 'fail' QACheck is
@@ -435,12 +432,7 @@ def write_run(
     config_path = None
     if config is not None:
         config_path = run_dir / "config.json"
-        config_path.write_text(
-            json.dumps(
-                sanitize_json(config), indent=2, default=str, allow_nan=False
-            ),
-            encoding="utf-8",
-        )
+        config_path.write_text(dump_config_json(config), encoding="utf-8")
 
     per_variable: dict[str, dict | None] = {}
     for name, res in out["results"].items():

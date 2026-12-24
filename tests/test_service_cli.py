@@ -235,6 +235,30 @@ def test_run_json_reports_an_unreadable_config_as_error(tmp_path, capsys):
     assert "not found" in final["error"]
 
 
+@pytest.mark.parametrize("key", [".nan", "2000-01-01"])
+def test_config_that_cannot_be_saved_is_refused_before_computing(
+    toy_config, tmp_path, capsys, monkeypatch, key
+):
+    """Such a key used to lose every computed result when config.json was written."""
+    params = yaml.safe_load(f"lookup: {{{key}: 1}}")
+    toy_config["correction"]["tmax"]["regrid_params"] = params
+    toy_config["output"] = {"path": str(tmp_path / "out")}
+    path = str(_write_config(tmp_path, toy_config))
+    monkeypatch.setattr(
+        "bcflow.service.run_pipeline", lambda *_, **__: pytest.fail("computed")
+    )
+
+    assert main(["validate", path, "--json"]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert "correction.tmax.regrid_params.lookup" in result["errors"][0]["message"]
+
+    assert main(["run", path, "--json"]) == 2
+    final = _json_lines(capsys.readouterr().out)[-1]
+    assert final["event"] == "run_finished" and final["status"] == "error"
+    assert "correction.tmax.regrid_params.lookup" in final["error"]
+    assert not (tmp_path / "out").exists()
+
+
 def test_inspect_netcdf_station_folder_and_station_file(toy_paths, capsys):
     assert main(["inspect", str(toy_paths["hist_pr"]), "--json"]) == 0
     info = json.loads(capsys.readouterr().out)

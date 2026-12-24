@@ -6,8 +6,13 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ### Fixed
 
-- `config.json` of a run is now strict JSON: a `.nan`/`.inf` value in the YAML config is
-  saved as `null` instead of a `NaN`/`Infinity` token that strict readers reject.
+- A config with a value that JSON cannot hold (`.nan`, `.inf`, or a date used as a key)
+  is refused before computing, with the place of the value. `config.json` is written only
+  after computing, so a date used as a key lost every result, while `.nan` and `.inf`
+  were saved as tokens that strict JSON readers reject.
+- A precipitation `adapt_freq_thresh` that cannot be converted to the unit of the data
+  is reported as `evaluation:precip:<period>:wet_days_skipped`. The wet-day metrics used
+  to be left out without a warning.
 
 ## [0.4.0] - 2026-12-23
 

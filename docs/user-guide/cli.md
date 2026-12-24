@@ -134,7 +134,7 @@ uv run bcflow validate configs/cnrm_obs_vietnam.yaml
 Các tầng kiểm tra theo thứ tự:
 
 1. **Đọc tệp cấu hình** (`load_config_file`): kiểm tra tệp tồn tại, phần mở rộng `.yaml`/`.yml`/`.json`, cú pháp hợp lệ, cấu trúc gốc là mapping và phân giải các đường dẫn tương đối.
-2. **Kiểm tra lược đồ Pydantic** (`load_config`): kiểm tra kiểu dữ liệu, khóa thừa (`extra="forbid"`), `stations` XOR `grid`, `periods`, `custom_variables`, `targets`, `mbcn` với `group: none`, v.v.
+2. **Kiểm tra lược đồ Pydantic** (`load_config`): kiểm tra kiểu dữ liệu, khóa thừa (`extra="forbid"`), `stations` XOR `grid`, `periods`, `custom_variables`, `targets`, `mbcn` với `group: none`, v.v.; từ chối giá trị mà `config.json` không lưu được (`.nan`, `.inf`, ngày dùng làm khóa) và nêu rõ vị trí.
 3. **Kiểm tra ngữ nghĩa** (`_semantic_errors`):
    - Phương pháp đã đăng ký, đúng họ (`post` chỉ dùng trong `post:`, `adjust_only` không nhận `train_params`), đủ số biến `min_vars`, hỗ trợ `projection` khi dùng `targets:`, và gói tùy chọn (`POT`) đã cài đặt.
    - Tồn tại tệp `stations.metadata`/`stations.data_dir` (và có ít nhất 1 tệp khớp `file_pattern`), hoặc tệp `grid.path` (mở được từng biến đã chọn trong `variables` trên lưới tham chiếu và đơn vị hợp lệ với Pint; các mục dư trong `grid.var_map` không nằm trong `variables` vẫn được phép).

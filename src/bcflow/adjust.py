@@ -1472,7 +1472,7 @@ def _evaluate_block(
                     obs_v,
                     raw_v,
                     corrected_v,
-                    wet_thresh=_wet_threshold(specs[v], units[v]),
+                    wet_thresh=_wet_threshold(specs[v], units[v], label, qa),
                     period=label,
                     obs_paired=obs_paired,
                 )
@@ -1538,15 +1538,30 @@ def _calibration_slice(
     return out
 
 
-def _wet_threshold(spec: VariableSpec, units: str) -> float | None:
-    """Wet-day threshold for precipitation, in the data's units; None otherwise."""
+def _wet_threshold(
+    spec: VariableSpec, units: str, label: str, qa: list[QACheck]
+) -> float | None:
+    """Wet-day threshold for precipitation, in the data's units; None otherwise.
+
+    An unusable threshold costs only the wet-day metrics, and is reported.
+    """
     if spec.name != "precip" or not units:
         return None
-    try:  # boundary: parse
-        return float(
-            convert_units_to(spec.adapt_freq_thresh or _DEFAULT_WET_DAY, units)
+    thresh = spec.adapt_freq_thresh or _DEFAULT_WET_DAY
+    try:  # boundary: orchestration
+        return float(convert_units_to(thresh, units))
+    except (pint.PintError, ValueError) as exc:
+        qa.append(
+            QACheck(
+                name=f"evaluation:{spec.name}:{label}:wet_days_skipped",
+                status="warn",
+                message=(
+                    f"Wet-day metrics of the {label} period skipped for '{spec.name}': "
+                    f"adapt_freq_thresh '{thresh}' cannot be converted to '{units}' ({exc})."
+                ),
+                context={"variable": spec.name, "period_label": label},
+            )
         )
-    except pint.PintError:
         return None
 
 

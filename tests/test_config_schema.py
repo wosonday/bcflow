@@ -6,6 +6,7 @@ import copy
 from typing import get_args
 
 import pytest
+import yaml
 from pydantic import ValidationError
 
 from bcflow.config_schema import TargetConfig, VariableName, load_config
@@ -23,6 +24,25 @@ def test_valid_config_loads(toy_config):
     cfg = load_config(toy_config)
     assert cfg.variables == ["tmax", "precip"]
     assert cfg.spec("precip").adapt_freq_thresh == "0.5 mm d-1"
+
+
+@pytest.mark.parametrize(
+    ("text", "where"),
+    [
+        ("[1, .nan]", r"lookup\.1: "),
+        ("-.inf", r"lookup: "),
+        ("{.nan: 1}", r"lookup: "),
+        ("{2000-01-01: 1}", r"lookup: "),
+        ("&a [*a]", r"lookup\.0: "),
+    ],
+)
+def test_value_json_cannot_hold_is_refused_with_its_place(toy_config, text, where):
+    """The run saves config.json after computing, too late to refuse a value."""
+    toy_config["correction"]["tmax"]["regrid_params"] = {"lookup": yaml.safe_load(text)}
+    with pytest.raises(
+        ValidationError, match=r"correction\.tmax\.regrid_params\." + where
+    ):
+        load_config(toy_config)
 
 
 def test_variable_names_match_the_defaults():

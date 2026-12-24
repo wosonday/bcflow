@@ -306,6 +306,7 @@ Quy tắc cấu hình `targets:` và `post:`:
 | `evaluation:<var>:calibration` / `validation` | `pass` / `warn` | Kết quả đánh giá trước/sau (`warn` nếu có trạm/ô không giảm `\|mean_bias\|`) |
 | `evaluation:<var>:in_sample` | `warn` | Không đặt `periods.validation`, điểm số chỉ phản ánh trong mẫu |
 | `evaluation:<var>:<label>:skipped` | `warn` | Bỏ qua đánh giá kỳ tương ứng (thiếu dữ liệu hoặc phương pháp không hỗ trợ) |
+| `evaluation:precip:<label>:wet_days_skipped` | `warn` | Bỏ qua riêng các chỉ số ngày mưa vì `adapt_freq_thresh` không đổi được sang đơn vị dữ liệu (ví dụ gõ `1,0 mm d-1` thay vì `1.0 mm d-1`) |
 | `pipeline:<label>:exception` / `writers:<var>:exception` | `fail` | Ngoại lệ khi chạy biến/target hoặc khi ghi tệp (được cô lập theo từng biến) |
 
 ### 8.2. Tạo bộ dữ liệu thử và tham chiếu cấu hình mẫu

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from datetime import date
 from typing import get_args
 
 import numpy as np
@@ -356,18 +357,13 @@ def test_write_qa_sanitizes_non_finite_values_to_null(tmp_path):
     assert loaded[0]["context"]["array_metric"] == [1.0, None]
 
 
-def test_saved_config_is_strict_json_when_a_parameter_is_not_finite(tmp_path):
-    """YAML accepts .nan/.inf, but strict JSON readers reject those tokens."""
-
-    def reject_constant(token):
-        raise ValueError(f"non-finite JSON token {token}")
-
-    config = {"adjust_params": {"a": float("nan"), "b": [float("inf"), 1.5]}}
-    manifest = write_run(
+def test_saved_config_reloads_to_the_same_config(toy_config, tmp_path):
+    """config.json is there to reproduce the run, unquoted YAML dates included."""
+    toy_config["periods"] = {"calibration": [date(2000, 1, 1), 2005]}
+    manifest_path = write_run(
         {"results": {}, "qa": []},
         OutputConfig(path=str(tmp_path / "out")),
-        config=config,
+        config=toy_config,
     )
-    text = (manifest.parent / "config.json").read_text(encoding="utf-8")
-    saved = json.loads(text, parse_constant=reject_constant)
-    assert saved == {"adjust_params": {"a": None, "b": [None, 1.5]}}
+    saved = _read_json(manifest_path.parent / "config.json")
+    assert load_config(saved) == load_config(toy_config)

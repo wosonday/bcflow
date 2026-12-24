@@ -23,6 +23,7 @@ xsdba), so this module stays light enough to validate a frontend form.
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
@@ -314,6 +315,11 @@ class OutputConfig(BaseModel):
     )
 
 
+def dump_config_json(raw: Any) -> str:
+    """Text of a run's config.json; raises for a value strict JSON cannot hold."""
+    return json.dumps(raw, indent=2, default=str, allow_nan=False)
+
+
 class PipelineConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -326,6 +332,27 @@ class PipelineConfig(BaseModel):
     correction: dict[str, CorrectionConfig] = Field(default_factory=dict)
     targets: list[TargetConfig] | None = None
     output: OutputConfig = Field(default_factory=OutputConfig)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _validate_json_values(cls, raw: Any) -> Any:
+        """Refuse .nan, .inf and dates used as keys, which config.json cannot hold.
+
+        A run writes config.json only after computing: failing there would lose
+        every result.
+        """
+        try:  # boundary: parse
+            dump_config_json(raw)
+        except (TypeError, ValueError) as exc:
+            # json notes the way to the value, innermost first, as in
+            # "when serializing dict item 'tmax'" or "when serializing list item 0".
+            notes = reversed(getattr(exc, "__notes__", []))
+            where = ".".join(note.rpartition(" item ")[2].strip("'") for note in notes)
+            raise ValueError(
+                f"{where or 'config'}: not valid in JSON ({exc}); use a finite number, "
+                "or quote a date used as a key."
+            ) from exc
+        return raw
 
     @model_validator(mode="after")
     def _validate_pipeline(self) -> PipelineConfig:
