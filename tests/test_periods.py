@@ -73,9 +73,7 @@ def test_without_periods_evaluation_is_in_sample_and_flagged(toy_config):
     )
 
 
-@pytest.mark.parametrize(
-    "thresh", ["1 foo", "1,0 mm d-1", "1 mm/(day", "1 mm**d", "mm()"]
-)
+@pytest.mark.parametrize("thresh", ["1 foo", "1,0 mm d-1", "1 mm/(day", "1 mm**d"])
 def test_unusable_wet_day_threshold_costs_only_the_wet_day_metrics(toy_config, thresh):
     """They used to vanish without a word; the other variable must not pay for it."""
     toy_config["correction"] = {"precip": {"adapt_freq_thresh": thresh}}

@@ -26,10 +26,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from tokenize import TokenError
 from typing import Any, NoReturn, cast
 
 import numpy as np
 import pandas as pd
+import pint
 import xarray as xr
 from dask.base import compute
 from dask.delayed import delayed
@@ -1549,7 +1551,8 @@ def _wet_threshold(
     thresh = spec.adapt_freq_thresh or _DEFAULT_WET_DAY
     try:  # boundary: orchestration
         return float(convert_units_to(thresh, units))
-    except Exception as exc:  # noqa: BLE001 -- pint raises several error types for bad strings
+    # pint lets Python's own errors through for a typo such as "1 mm/(day" or "1 mm**d".
+    except (pint.PintError, TokenError, TypeError, ValueError) as exc:
         qa.append(
             QACheck(
                 name=f"evaluation:{spec.name}:{label}:wet_days_skipped",
