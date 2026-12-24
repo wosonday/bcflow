@@ -249,8 +249,9 @@ def test_config_that_cannot_be_saved_is_refused_before_computing(
     )
 
     assert main(["validate", path, "--json"]) == 1
-    result = json.loads(capsys.readouterr().out)
-    assert "correction.tmax.regrid_params.lookup" in result["errors"][0]["message"]
+    [error] = json.loads(capsys.readouterr().out)["errors"]
+    assert error["variable"] == "tmax"
+    assert error["loc"] == ["correction", "tmax", "regrid_params", "lookup"]
 
     assert main(["run", path, "--json"]) == 2
     final = _json_lines(capsys.readouterr().out)[-1]

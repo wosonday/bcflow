@@ -27,22 +27,58 @@ def test_valid_config_loads(toy_config):
 
 
 @pytest.mark.parametrize(
-    ("text", "where"),
-    [
-        ("[1, .nan]", r"lookup\.1: "),
-        ("-.inf", r"lookup: "),
-        ("{.nan: 1}", r"lookup: "),
-        ("{2000-01-01: 1}", r"lookup: "),
-        ("&a [*a]", r"lookup\.0: "),
-    ],
+    "text", ["[1, .nan]", "-.inf", "{.nan: 1}", "{2000-01-01: 1}", "&a [*a]"]
 )
-def test_value_json_cannot_hold_is_refused_with_its_place(toy_config, text, where):
+def test_parameter_json_cannot_hold_is_refused_with_its_place(toy_config, text):
     """The run saves config.json after computing, too late to refuse a value."""
     toy_config["correction"]["tmax"]["regrid_params"] = {"lookup": yaml.safe_load(text)}
-    with pytest.raises(
-        ValidationError, match=r"correction\.tmax\.regrid_params\." + where
-    ):
+    with pytest.raises(ValidationError, match="not valid in JSON") as info:
         load_config(toy_config)
+    assert [e["loc"] for e in info.value.errors()] == [
+        ("correction", "tmax", "regrid_params", "lookup")
+    ]
+
+
+def test_every_non_finite_value_is_reported_at_once(toy_config):
+    """A form highlights each place, so none may hide the others or an unknown key."""
+    nan, inf = float("nan"), float("inf")
+    bad = {"train_params": {"a": nan, "fine": 1}, "adjust_params": {"a": inf}}
+    toy_config["correction"]["tmax"] = {
+        **bad,
+        "regrid_params": {"a": nan},
+        "post": [{"method": "x", **bad}],
+    }
+    toy_config["targets"] = [{"name": "t", "variables": ["tmax"], **bad}]
+    toy_config["custom_variables"] = {
+        "evap": {
+            "units": "mm d-1",
+            "kind": "*",
+            "bounds": [0, inf],
+            "regrid_params": {"a": nan},
+        }
+    }
+    region = {"lat": [-inf, "inf"], "lon": ["nan", 110]}  # YAML text counts as well
+    toy_config["grid"] = {"path": "obs.nc", "var_map": {}, "region": region}
+    toy_config["typo"] = 1
+
+    with pytest.raises(ValidationError) as info:
+        load_config(toy_config)
+
+    assert {".".join(map(str, e["loc"])) for e in info.value.errors()} == {
+        "correction.tmax.train_params.a",
+        "correction.tmax.adjust_params.a",
+        "correction.tmax.regrid_params.a",
+        "correction.tmax.post.0.train_params.a",
+        "correction.tmax.post.0.adjust_params.a",
+        "targets.0.train_params.a",
+        "targets.0.adjust_params.a",
+        "custom_variables.evap.bounds.1",
+        "custom_variables.evap.regrid_params.a",
+        "grid.region.lat.0",
+        "grid.region.lat.1",
+        "grid.region.lon.0",
+        "typo",
+    }
 
 
 def test_variable_names_match_the_defaults():

@@ -416,7 +416,8 @@ def write_run(
 ) -> Path:
     """Write a whole run (the dict returned by pipeline.run_pipeline()) to disk.
 
-    `config`, if given, is saved as config.json so the run can be reproduced.
+    `config`, if given, is saved as config.json so the run can be reproduced. If
+    JSON cannot hold it, a 'warn' QACheck says so and the results are still saved.
 
     A failure while writing one variable is isolated the same way
     run_pipeline() isolates computation failures: a 'fail' QACheck is
@@ -431,8 +432,19 @@ def write_run(
 
     config_path = None
     if config is not None:
-        config_path = run_dir / "config.json"
-        config_path.write_text(dump_config_json(config), encoding="utf-8")
+        try:  # boundary: orchestration
+            text = dump_config_json(config)
+        except (TypeError, ValueError) as exc:
+            out["qa"].append(
+                QACheck(
+                    name="writers:config:skipped",
+                    status="warn",
+                    message=f"config.json not saved: JSON cannot hold the config ({exc}).",
+                )
+            )
+        else:
+            config_path = run_dir / "config.json"
+            config_path.write_text(text, encoding="utf-8")
 
     per_variable: dict[str, dict | None] = {}
     for name, res in out["results"].items():

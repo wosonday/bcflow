@@ -9,6 +9,7 @@ from typing import get_args
 
 import numpy as np
 import pandas as pd
+import pytest
 import xarray as xr
 import yaml
 
@@ -367,3 +368,25 @@ def test_saved_config_reloads_to_the_same_config(toy_config, tmp_path):
     )
     saved = _read_json(manifest_path.parent / "config.json")
     assert load_config(saved) == load_config(toy_config)
+
+
+@pytest.mark.parametrize("config", [{"share": float("nan")}, {date(2000, 1, 1): 1}])
+def test_config_json_cannot_hold_does_not_cost_the_results(tmp_path, config):
+    """load_config refuses such a config, but a Python caller may pass any dict."""
+    scen = xr.DataArray(
+        [[20.0]],
+        dims=("time", "station"),
+        coords={"time": pd.date_range("2000-01-01", periods=1), "station": ["S1"]},
+        attrs={"units": "degC"},
+    )
+    out = {"results": {"tmax": {"scen": scen, "adj": None}}, "qa": []}
+
+    manifest_path = write_run(out, OutputConfig(path=str(tmp_path)), config=config)
+
+    run_dir, manifest = manifest_path.parent, _read_json(manifest_path)
+    assert manifest["status"] == "ok" and manifest["config"] is None
+    assert (run_dir / "tmax" / "scen.nc").is_file()
+    assert not (run_dir / "config.json").exists()
+    assert [(c["name"], c["status"]) for c in _read_json(run_dir / "qa.json")] == [
+        ("writers:config:skipped", "warn")
+    ]
