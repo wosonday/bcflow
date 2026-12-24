@@ -9,7 +9,9 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 - A config with a value that JSON cannot hold (`.nan`, `.inf`, or a date used as a key)
   is refused before computing, with the place of the value. `config.json` is written only
   after computing, so a date used as a key lost every result, while `.nan` and `.inf`
-  were saved as tokens that strict JSON readers reject.
+  were saved as tokens that strict JSON readers reject. `write_run()` called from Python
+  with such a config still saves every result, and reports the missing `config.json` as
+  `writers:config:skipped`.
 - A precipitation `adapt_freq_thresh` that evaluation cannot convert to the unit of the
   data is reported as `evaluation:precip:<period>:wet_days_skipped`. Only the metrics that
   need it are left out: `wet_day_freq_diff`, `rx1day_bias`, `r95p_bias`, `cdd_bias` and

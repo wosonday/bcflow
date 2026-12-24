@@ -152,7 +152,7 @@ Các sự kiện truyền tới `on_event(event: dict)` (luôn kèm `elapsed_sec
 
 Ghi toàn bộ `out` (do `run_pipeline` trả về) vào thư mục mới `<output_cfg.path>/run_YYYYmmdd_HHMMSS/` (tự thêm hậu tố `_2`, `_3` nếu trùng giây) và trả về `Path` tới tệp `manifest.json`.
 
-- Nếu truyền `config: dict`, tệp `config.json` được lưu kèm để tái lập lượt chạy.
+- Nếu truyền `config: dict`, tệp `config.json` được lưu kèm để tái lập lượt chạy. Nếu JSON không lưu được cấu hình đó (ví dụ chứa `NaN`), kết quả vẫn được ghi đủ, không có `config.json`, và `out["qa"]` có thêm `writers:config:skipped` (`warn`).
 - Lỗi khi ghi một biến được cô lập giống `run_pipeline`: ghi thêm một `QACheck(status="fail")` vào `out["qa"]` và đánh dấu biến đó là `"failed"` trong `manifest.json`.
 - Khi `control.cancelled` là `True`, các biến đã hoàn tất vẫn được lưu đầy đủ; biến bị hủy hoặc bỏ qua chỉ ghi trạng thái trong `manifest.json`.
 

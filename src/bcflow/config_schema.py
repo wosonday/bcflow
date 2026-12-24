@@ -30,10 +30,12 @@ from typing import Annotated, Any, Literal
 
 import pandas as pd
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
     Field,
+    FiniteFloat,
     field_validator,
     model_validator,
 )
@@ -53,6 +55,29 @@ def _as_date_text(value: Any) -> Any:
 
 # An ISO date or a prefix of one: "2000", "2000-06", "2000-06-15".
 DateText = Annotated[str, BeforeValidator(_as_date_text)]
+
+
+def dump_config_json(raw: Any) -> str:
+    """Text of a run's config.json; raises for a value strict JSON cannot hold."""
+    return json.dumps(raw, indent=2, default=str, allow_nan=False)
+
+
+def _validate_json_value(value: Any) -> Any:
+    """Refuse .nan, .inf and dates used as keys, which config.json cannot hold.
+
+    A run writes config.json only after computing, too late to report them.
+    """
+    try:  # boundary: parse
+        dump_config_json(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"not valid in JSON ({exc}); use a finite number, or quote a date used as a key."
+        ) from exc
+    return value
+
+
+# Settings handed to a method as they are; each value is checked on its own.
+Params = dict[str, Annotated[Any, AfterValidator(_validate_json_value)]]
 
 # Must list the same names as variables.VARIABLES (guarded by a test).
 VariableName = Literal["precip", "tmax", "tmin", "wind", "solar", "humidity"]
@@ -86,8 +111,8 @@ class RegionConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    lat: tuple[float, float]
-    lon: tuple[float, float]
+    lat: tuple[FiniteFloat, FiniteFloat]
+    lon: tuple[FiniteFloat, FiniteFloat]
 
     @model_validator(mode="after")
     def _validate_ranges(self) -> RegionConfig:
@@ -147,8 +172,8 @@ class PostConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     method: str
-    train_params: dict[str, Any] = Field(default_factory=dict)
-    adjust_params: dict[str, Any] = Field(default_factory=dict)
+    train_params: Params = Field(default_factory=dict)
+    adjust_params: Params = Field(default_factory=dict)
 
 
 class TargetConfig(BaseModel):
@@ -162,8 +187,8 @@ class TargetConfig(BaseModel):
     group: Literal["dayofyear", "month", "season", "none"] = "month"
     window: int = Field(default=1, ge=1)
     pool_dims: list[str] = Field(default_factory=list)
-    train_params: dict[str, Any] = Field(default_factory=dict)
-    adjust_params: dict[str, Any] = Field(default_factory=dict)
+    train_params: Params = Field(default_factory=dict)
+    adjust_params: Params = Field(default_factory=dict)
     post: list[PostConfig] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -193,12 +218,12 @@ class CustomVariableConfig(BaseModel):
 
     units: str
     kind: Literal["+", "*"]
-    bounds: tuple[float | None, float | None] = (None, None)
+    bounds: tuple[FiniteFloat | None, FiniteFloat | None] = (None, None)
     adapt_freq: bool = False
     adapt_freq_thresh: str | None = None
     jitter_under_thresh: str | None = None
     regrid: RegridMethod = "bilinear"
-    regrid_params: dict[str, Any] = Field(default_factory=dict)
+    regrid_params: Params = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _validate_bounds(self) -> CustomVariableConfig:
@@ -223,11 +248,11 @@ class CorrectionConfig(BaseModel):
     pool_dims: list[str] = Field(default_factory=list)
     adapt_freq: bool | None = None
     adapt_freq_thresh: str | None = None
-    train_params: dict[str, Any] | None = None
-    adjust_params: dict[str, Any] | None = None
+    train_params: Params | None = None
+    adjust_params: Params | None = None
     post: list[PostConfig] = Field(default_factory=list)
     regrid: RegridMethod | None = None  # only used with a gridded reference
-    regrid_params: dict[str, Any] | None = None  # e.g. idw: {neighbours: 4, power: 2}
+    regrid_params: Params | None = None  # e.g. idw: {neighbours: 4, power: 2}
 
     @model_validator(mode="after")
     def _validate_window(self) -> CorrectionConfig:
@@ -315,11 +340,6 @@ class OutputConfig(BaseModel):
     )
 
 
-def dump_config_json(raw: Any) -> str:
-    """Text of a run's config.json; raises for a value strict JSON cannot hold."""
-    return json.dumps(raw, indent=2, default=str, allow_nan=False)
-
-
 class PipelineConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -332,27 +352,6 @@ class PipelineConfig(BaseModel):
     correction: dict[str, CorrectionConfig] = Field(default_factory=dict)
     targets: list[TargetConfig] | None = None
     output: OutputConfig = Field(default_factory=OutputConfig)
-
-    @model_validator(mode="before")
-    @classmethod
-    def _validate_json_values(cls, raw: Any) -> Any:
-        """Refuse .nan, .inf and dates used as keys, which config.json cannot hold.
-
-        A run writes config.json only after computing: failing there would lose
-        every result.
-        """
-        try:  # boundary: parse
-            dump_config_json(raw)
-        except (TypeError, ValueError) as exc:
-            # json notes the way to the value, innermost first, as in
-            # "when serializing dict item 'tmax'" or "when serializing list item 0".
-            notes = reversed(getattr(exc, "__notes__", []))
-            where = ".".join(note.rpartition(" item ")[2].strip("'") for note in notes)
-            raise ValueError(
-                f"{where or 'config'}: not valid in JSON ({exc}); use a finite number, "
-                "or quote a date used as a key."
-            ) from exc
-        return raw
 
     @model_validator(mode="after")
     def _validate_pipeline(self) -> PipelineConfig:
