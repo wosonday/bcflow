@@ -40,9 +40,9 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </style></head><body>
 <p class="pages">Bộ báo cáo bcflow: <a href="../su-dung/report.html">Sử dụng</a> · <a href="../cli/report.html">Dòng lệnh</a> · <a href="../python-api/report.html">Python API</a> · <strong>Hàm phát triển</strong></p>
 <h1>bcflow: mã nguồn, từng hàm và cách mở rộng</h1>
-<p class="meta">Viết ngày 25/12/2026, theo bcflow 0.4.0, nhánh <code class=k>fix/audit-findings</code> (trên commit <code class=k>342cadf</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật.</p>
+<p class="meta">Viết ngày 25/12/2026, theo bcflow 0.4.0 cộng các thay đổi chưa phát hành tính đến ngày đó (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật.</p>
 <div class="answer">
-<p><strong>Kết luận.</strong> Mã nguồn chia thành 28 module với 342 hàm và lớp. Mọi phép sửa đều đi qua một cửa, <code class=k>cell.run_cell</code>, gồm bảy bước cố định. Hiểu hàm này và <code class=k>adjust._run_grid</code> là hiểu phần khó nhất.</p>
+<p><strong>Kết luận.</strong> Mã nguồn chia thành 28 module với 349 hàm và lớp. Mọi phép sửa đều đi qua một cửa, <code class=k>cell.run_cell</code>, gồm bảy bước cố định. Hiểu hàm này và <code class=k>adjust._run_grid</code> là hiểu phần khó nhất.</p>
 <p><strong>Thuận lợi.</strong> Các module chỉ gọi xuống, không vòng. Thêm phương pháp, chỉ số, mục kiểm tra hay lệnh đều chỉ cần sửa một hoặc hai tệp; năm cách <a href="#recipes">mở rộng</a> đã được làm thử trên bản sao.</p>
 <p><strong>Chưa chắc.</strong> Số giây và tỷ lệ thời gian đo trên một máy, có gắn bộ đếm lời gọi nên chậm hơn bình thường. Chỉ dùng để so các phần với nhau.</p>
 </div>
@@ -74,23 +74,23 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <path class="grid" d="M62.0,24.0L744.0,24.0"/><text x="56" y="28" text-anchor="end">2000</text>
 <text x="4" y="12" text-anchor="start">dòng</text>
 <text x="96" y="258" text-anchor="middle">adjust</text>
-<rect class="f1" x="75.1" y="58.2" width="42.0" height="181.8"/>
-<text x="96" y="54" text-anchor="middle">1683</text>
+<rect class="f1" x="75.1" y="59.1" width="42.0" height="180.9"/>
+<text x="96" y="55" text-anchor="middle">1675</text>
 <text x="164" y="258" text-anchor="middle">service</text>
-<rect class="f1" x="143.3" y="151.7" width="42.0" height="88.3"/>
-<text x="164" y="148" text-anchor="middle">818</text>
+<rect class="f1" x="143.3" y="146.4" width="42.0" height="93.6"/>
+<text x="164" y="142" text-anchor="middle">867</text>
 <text x="232" y="258" text-anchor="middle">cell</text>
-<rect class="f1" x="211.5" y="162.3" width="42.0" height="77.7"/>
-<text x="232" y="158" text-anchor="middle">719</text>
+<rect class="f1" x="211.5" y="158.2" width="42.0" height="81.8"/>
+<text x="232" y="154" text-anchor="middle">757</text>
 <text x="301" y="258" text-anchor="middle">loaders</text>
-<rect class="f1" x="279.7" y="173.5" width="42.0" height="66.5"/>
-<text x="301" y="169" text-anchor="middle">616</text>
+<rect class="f1" x="279.7" y="170.8" width="42.0" height="69.2"/>
+<text x="301" y="167" text-anchor="middle">641</text>
 <text x="369" y="258" text-anchor="middle">config_schema</text>
-<rect class="f1" x="347.9" y="182.3" width="42.0" height="57.7"/>
-<text x="369" y="178" text-anchor="middle">534</text>
+<rect class="f1" x="347.9" y="180.7" width="42.0" height="59.3"/>
+<text x="369" y="177" text-anchor="middle">549</text>
 <text x="437" y="258" text-anchor="middle">regrid</text>
-<rect class="f1" x="416.1" y="186.6" width="42.0" height="53.4"/>
-<text x="437" y="183" text-anchor="middle">494</text>
+<rect class="f1" x="416.1" y="184.9" width="42.0" height="55.1"/>
+<text x="437" y="181" text-anchor="middle">510</text>
 <text x="505" y="258" text-anchor="middle">writers</text>
 <rect class="f1" x="484.3" y="187.1" width="42.0" height="52.9"/>
 <text x="505" y="183" text-anchor="middle">490</text>
@@ -107,44 +107,44 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </svg>
 <!-- /chart -->
 <figcaption>Mười module dài nhất, tính cả chú thích. <code class=k>adjust</code> chứa cả nhánh trạm, nhánh lưới và phần gom kết quả.</figcaption></figure>
-<p>Cả gói có 9159 dòng. Cột <strong>sâu</strong> là chuỗi nạp dài nhất nằm dưới module đó: số 0 nghĩa là không cần module nào khác của bcflow. Đọc mã theo thứ tự số tăng dần là dễ nhất.</p>
+<p>Cả gói có 9371 dòng. Cột <strong>sâu</strong> là chuỗi nạp dài nhất nằm dưới module đó: số 0 nghĩa là không cần module nào khác của bcflow. Đọc mã theo thứ tự số tăng dần là dễ nhất.</p>
 <h3>Cửa vào</h3>
 <div class="wide"><table class="t"><tr><th>Module</th><th>Việc</th><th>Dòng</th><th>Sâu</th><th>Thư viện ngoài</th></tr>
-<tr><td><a href="#m-service"><code class=k>service</code></a></td><td>Kiểm tra, chạy, xem tệp cho chương trình khác; chỉ trả kiểu JSON</td><td>818</td><td>8</td><td><code class=k>numpy</code>, <code class=k>pandas</code>, <code class=k>pydantic</code>, <code class=k>xarray</code></td></tr>
+<tr><td><a href="#m-service"><code class=k>service</code></a></td><td>Kiểm tra, chạy, xem tệp cho chương trình khác; chỉ trả kiểu JSON</td><td>867</td><td>8</td><td><code class=k>numpy</code>, <code class=k>pandas</code>, <code class=k>pydantic</code>, <code class=k>xarray</code></td></tr>
 <tr><td><a href="#m-__main__"><code class=k>__main__</code></a></td><td>Cho phép gọi <code>python -m bcflow</code></td><td>6</td><td>2</td><td></td></tr>
 <tr><td><a href="#m-cli"><code class=k>cli</code></a></td><td>Lệnh <code class=k>bcflow</code>: đọc tham số, in kết quả, mã thoát, Ctrl+C</td><td>405</td><td>1</td><td></td></tr>
 <tr><td><a href="#m-__init__"><code class=k>__init__</code></a></td><td>Mười bốn tên công khai, chỉ nạp khi dùng tới</td><td>60</td><td>0</td><td></td></tr>
 </table></div>
 <h3>Cấu hình</h3>
 <div class="wide"><table class="t"><tr><th>Module</th><th>Việc</th><th>Dòng</th><th>Sâu</th><th>Thư viện ngoài</th></tr>
-<tr><td><a href="#m-config_schema"><code class=k>config_schema</code></a></td><td>Lược đồ pydantic của tệp cấu hình</td><td>534</td><td>2</td><td><code class=k>pandas</code>, <code class=k>pydantic</code></td></tr>
+<tr><td><a href="#m-config_schema"><code class=k>config_schema</code></a></td><td>Lược đồ pydantic của tệp cấu hình</td><td>549</td><td>2</td><td><code class=k>pandas</code>, <code class=k>pydantic</code></td></tr>
 <tr><td><a href="#m-variables"><code class=k>variables</code></a></td><td>Mặc định của sáu biến có sẵn</td><td>118</td><td>1</td><td></td></tr>
 <tr><td><a href="#m-config_loader"><code class=k>config_loader</code></a></td><td>Đọc YAML hoặc JSON, đổi đường dẫn tương đối</td><td>76</td><td>0</td><td><code class=k>yaml</code></td></tr>
 </table></div>
 <h3>Điều phối</h3>
 <div class="wide"><table class="t"><tr><th>Module</th><th>Việc</th><th>Dòng</th><th>Sâu</th><th>Thư viện ngoài</th></tr>
 <tr><td><a href="#m-pipeline"><code class=k>pipeline</code></a></td><td>Thứ tự chạy các biến, cô lập lỗi, phát sự kiện</td><td>165</td><td>7</td><td></td></tr>
-<tr><td><a href="#m-adjust"><code class=k>adjust</code></a></td><td>Một biến hoặc nhóm biến, từ đọc số liệu tới kết quả, trên trạm hoặc lưới</td><td>1683</td><td>6</td><td><code class=k>dask</code>, <code class=k>numpy</code>, <code class=k>pandas</code>, <code class=k>xarray</code></td></tr>
+<tr><td><a href="#m-adjust"><code class=k>adjust</code></a></td><td>Một biến hoặc nhóm biến, từ đọc số liệu tới kết quả, trên trạm hoặc lưới</td><td>1675</td><td>6</td><td><code class=k>dask</code>, <code class=k>numpy</code>, <code class=k>pandas</code>, <code class=k>xarray</code></td></tr>
 <tr><td><a href="#m-progress"><code class=k>progress</code></a></td><td>Sự kiện, dừng giữa chừng, JSON chặt</td><td>78</td><td>0</td><td></td></tr>
 <tr><td><a href="#m-resources"><code class=k>resources</code></a></td><td>Ước lượng RAM, chọn số tiến trình, giữ nhóm tiến trình</td><td>269</td><td>0</td><td><code class=k>dask</code>, <code class=k>psutil</code></td></tr>
 </table></div>
 <h3>Đọc và chuẩn bị số liệu</h3>
 <div class="wide"><table class="t"><tr><th>Module</th><th>Việc</th><th>Dòng</th><th>Sâu</th><th>Thư viện ngoài</th></tr>
-<tr><td><a href="#m-loaders"><code class=k>loaders</code></a></td><td>Đọc CSV trạm, NetCDF, Zarr và lưới quan trắc</td><td>616</td><td>5</td><td><code class=k>numpy</code>, <code class=k>pandas</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
-<tr><td><a href="#m-regrid"><code class=k>regrid</code></a></td><td>Sáu cách nội suy mô hình lên lưới quan trắc</td><td>494</td><td>4</td><td><code class=k>numpy</code>, <code class=k>scipy</code>, <code class=k>xarray</code></td></tr>
+<tr><td><a href="#m-loaders"><code class=k>loaders</code></a></td><td>Đọc CSV trạm, NetCDF, Zarr và lưới quan trắc</td><td>641</td><td>5</td><td><code class=k>numpy</code>, <code class=k>pandas</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
+<tr><td><a href="#m-regrid"><code class=k>regrid</code></a></td><td>Sáu cách nội suy mô hình lên lưới quan trắc</td><td>510</td><td>4</td><td><code class=k>numpy</code>, <code class=k>scipy</code>, <code class=k>xarray</code></td></tr>
 <tr><td><a href="#m-coverage"><code class=k>coverage</code></a></td><td>Quan trắc có đủ ngày trong kỳ hiệu chỉnh không</td><td>203</td><td>3</td><td><code class=k>numpy</code>, <code class=k>pandas</code>, <code class=k>xarray</code></td></tr>
-<tr><td><a href="#m-extract"><code class=k>extract</code></a></td><td>Lấy ô mô hình gần trạm nhất</td><td>245</td><td>3</td><td><code class=k>numpy</code>, <code class=k>scipy</code>, <code class=k>xarray</code></td></tr>
+<tr><td><a href="#m-extract"><code class=k>extract</code></a></td><td>Lấy ô mô hình gần trạm nhất</td><td>260</td><td>3</td><td><code class=k>numpy</code>, <code class=k>scipy</code>, <code class=k>xarray</code></td></tr>
 <tr><td><a href="#m-timeaxis"><code class=k>timeaxis</code></a></td><td>Trục ngày chung, kể cả khi lịch khác nhau</td><td>131</td><td>1</td><td><code class=k>xarray</code></td></tr>
 <tr><td><a href="#m-units"><code class=k>units</code></a></td><td>Đưa ba chuỗi về cùng đơn vị</td><td>174</td><td>1</td><td><code class=k>pint</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
 </table></div>
 <h3>Thuật toán</h3>
 <div class="wide"><table class="t"><tr><th>Module</th><th>Việc</th><th>Dòng</th><th>Sâu</th><th>Thư viện ngoài</th></tr>
-<tr><td><a href="#m-cell"><code class=k>cell</code></a></td><td>Hợp đồng bảy bước cho một khối số liệu</td><td>719</td><td>3</td><td><code class=k>numpy</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
-<tr><td><a href="#m-grouping"><code class=k>grouping</code></a></td><td>Chia nhóm tháng, mùa, ngày trong năm; tìm trục vĩ độ, kinh độ</td><td>238</td><td>2</td><td><code class=k>numpy</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
+<tr><td><a href="#m-cell"><code class=k>cell</code></a></td><td>Hợp đồng bảy bước cho một khối số liệu</td><td>757</td><td>3</td><td><code class=k>numpy</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
+<tr><td><a href="#m-grouping"><code class=k>grouping</code></a></td><td>Chia nhóm tháng, mùa, ngày trong năm; tìm trục vĩ độ, kinh độ</td><td>261</td><td>2</td><td><code class=k>numpy</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
 <tr><td><a href="#m-preprocess"><code class=k>preprocess</code></a></td><td>Ngày không mưa, tần suất ngày mưa, giới hạn vật lý</td><td>168</td><td>2</td><td><code class=k>numpy</code>, <code class=k>xarray</code></td></tr>
-<tr><td><a href="#m-methods"><code class=k>methods</code></a></td><td>Nối tên phương pháp với lớp thực thi</td><td>96</td><td>1</td><td></td></tr>
+<tr><td><a href="#m-methods"><code class=k>methods</code></a></td><td>Nối tên phương pháp với lớp thực thi</td><td>105</td><td>1</td><td></td></tr>
 <tr><td><a href="#m-discovery"><code class=k>discovery</code></a></td><td>Danh mục 14 phương pháp, chỉ dùng thư viện chuẩn</td><td>270</td><td>0</td><td></td></tr>
-<tr><td><a href="#m-native"><code class=k>native</code></a></td><td>Các phương pháp bcflow tự viết</td><td>221</td><td>0</td><td><code class=k>numpy</code>, <code class=k>scipy</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
+<tr><td><a href="#m-native"><code class=k>native</code></a></td><td>Các phương pháp bcflow tự viết</td><td>251</td><td>0</td><td><code class=k>numpy</code>, <code class=k>scipy</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
 </table></div>
 <h3>Chấm điểm, ghi, đọc lại</h3>
 <div class="wide"><table class="t"><tr><th>Module</th><th>Việc</th><th>Dòng</th><th>Sâu</th><th>Thư viện ngoài</th></tr>
@@ -306,11 +306,12 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><strong>Làm</strong></td><td>Đặt hạt giống, rồi gọi phương pháp theo họ. Hai trường hợp riêng: <code class=k>mbcn</code> đi qua <code class=k>_adjust_mbcn</code>; nội suy khác <code class=k>nearest</code> đi qua <code class=k>_adjust_by_position</code>.</td></tr>
 <tr><td><strong>Ra</strong></td><td><code>(scen, sim đã dùng)</code>. <code class=k>sim</code> trả về có thể đã được thêm nhiễu cho ngày không mưa.</td></tr>
 <tr><td><strong>Dễ sai</strong></td><td>xsdba 0.7 chọn ngày của <code class=k>mbcn</code> theo vị trí trong <code class=k>ref</code>; <code class=k>_adjust_mbcn</code> nối thêm ngày trống để tránh các năm toàn số 0. xarray không nội suy được dọc theo chữ, nên mã trạm được thay tạm bằng số thứ tự.</td></tr>
+<tr><td><strong>Dễ sai</strong></td><td>Một biến không đổi ở một trạm làm hỏng phương pháp nhiều biến: <code class=k>mbcn</code> xếp kịch bản theo độ lớn, <code class=k>principal_components</code> dừng cả lượt, POT làm tắt Python. <code class=k>_find_usable_days</code>, <code class=k>_blank_constant_groups</code> và <code class=k>DynamicalOTC</code> để trống đúng chỗ đó. Phương pháp nhiều biến mới cũng phải thử với một trạm như vậy.</td></tr>
 </table></div>
 <h4><code class=k>loaders.load_station_variable</code></h4>
 <div class="wide"><table class="t"><tr><th></th><th></th></tr>
 <tr><td><strong>Vào</strong></td><td>Khối <code class=k>stations</code>, tên biến, đơn vị.</td></tr>
-<tr><td><strong>Làm</strong></td><td>Đọc danh sách trạm, ghép tên tệp, đọc cột của biến, bỏ trạm thiếu tệp hoặc thiếu cột, đổi chữ lạ thành trống.</td></tr>
+<tr><td><strong>Làm</strong></td><td>Đọc danh sách trạm, ghép tên tệp, đọc cột của biến, bỏ trạm thiếu tệp hoặc thiếu cột, bỏ dòng thiếu ngày, đổi chữ lạ thành trống.</td></tr>
 <tr><td><strong>Ra</strong></td><td><code class=k>DataArray</code> chiều <code>time, station</code>, có <code class=k>lat</code>, <code class=k>lon</code>.</td></tr>
 <tr><td><strong>Dễ sai</strong></td><td>Giá trị -99 bị từ chối thay vì âm thầm coi là số liệu. Một trạm hỏng chỉ là cảnh báo; mọi trạm hỏng mới là lỗi.</td></tr>
 </table></div>
@@ -326,7 +327,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><strong>Vào</strong></td><td>Trường mô hình, <code class=k>TargetGrid</code>, tên cách nội suy.</td></tr>
 <tr><td><strong>Làm</strong></td><td>Tính ma trận trọng số thưa, đọc đúng các hàng và cột cần, rồi nhân. Ô nguồn trống thì chia lại trọng số cho các ô còn lại.</td></tr>
 <tr><td><strong>Ra</strong></td><td><code class=k>DataArray</code> chiều <code>time, station</code>.</td></tr>
-<tr><td><strong>Dễ sai</strong></td><td>Một ô đích trống nếu các ô nguồn có số chiếm dưới một nửa trọng số. Chỉ <code class=k>conservative</code> để trống phần nằm ngoài mô hình; các cách khác lặp lại giá trị ở mép.</td></tr>
+<tr><td><strong>Dễ sai</strong></td><td>Một ô đích trống nếu các ô nguồn có số chiếm dưới một nửa trọng số. Ở phần nằm ngoài mô hình, <code class=k>conservative</code> để trống, <code class=k>patch</code> ngoại suy (có thể sai rất xa), các cách khác lặp lại giá trị ở mép. Thêm cách nội suy mới thì thử cả với mô hình chỉ có một, hai hàng ô: trường 300 K phải ra đúng 300 K.</td></tr>
 </table></div>
 <h4><code class=k>resources.select_workers</code></h4>
 <div class="wide"><table class="t"><tr><th></th><th></th></tr>
@@ -354,14 +355,14 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><strong>Vào</strong></td><td>Đường dẫn cấu hình.</td></tr>
 <tr><td><strong>Làm</strong></td><td>Đọc tệp, kiểm lược đồ, rồi kiểm nghĩa: phương pháp, tham số, đơn vị, đường dẫn. Đạt hết mới đọc số liệu trạm để xét độ phủ.</td></tr>
 <tr><td><strong>Ra</strong></td><td><code class=k>dict</code>: <code>valid, variables, errors, warnings</code>.</td></tr>
-<tr><td><strong>Dễ sai</strong></td><td>Gom mọi lỗi trong một lần, không dừng ở lỗi đầu tiên. Thêm phép kiểm mới thì trả về danh sách lỗi, đừng ném ngoại lệ.</td></tr>
+<tr><td><strong>Dễ sai</strong></td><td>Gom mọi lỗi trong một lần, không dừng ở lỗi đầu tiên. Thêm phép kiểm mới thì trả về danh sách lỗi, đừng ném ngoại lệ. Tham số được kiểm sau khi gộp <code class=k>correction</code> với target, và lỗi chỉ vào nơi viết giá trị đó.</td></tr>
 </table></div>
 </section>
 <section id="reference"><h2>7. Mọi hàm, theo module</h2>
 <p>Bấm vào tên module để mở. Trong mỗi module, hàm công khai đứng trước, hàm nội bộ (bắt đầu bằng <code class=k>_</code>) đứng sau. Hàm nội bộ có thể đổi bất cứ lúc nào, đừng gọi từ ngoài gói.</p>
 <ul><li>Dòng chữ nhạt đầu tiên là tham số và kiểu trả về, lấy thẳng từ mã nguồn.</li><li>Dòng <code>dùng ở</code> cho biết sửa hàm này thì ảnh hưởng tới đâu. Nó cũng đọc từ mã nguồn, nên thiếu những lời gọi qua đối tượng (<code class=k>obj.method()</code>), những lời gọi do pydantic hoặc xsdba thực hiện, và những lời gọi từ ngoài gói.</li><li>Hàm <code class=k>preprocess.maybe_jitter</code> hiện chỉ còn phép thử gọi; pipeline dùng <code class=k>cell._preprocess</code>.</li></ul>
 <h3>Cửa vào</h3>
-<details><summary><code>service.py</code> · 24 hàm và lớp, 818 dòng</summary>
+<details><summary><code>service.py</code> · 25 hàm và lớp, 867 dòng</summary>
 <div id="m-service">
 <p>Kiểm tra, chạy, xem tệp cho chương trình khác; chỉ trả kiểu JSON.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
@@ -371,16 +372,17 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><code>run_config_file</code><span class="sig">(path: str | Path, on_event: EventHandler | None = None, *, control: RunControl | None = None) -&gt; dict</span><span class="sig">dùng ở: cli._cmd_run</span></td><td>Đọc cấu hình, chạy, ghi kết quả, trả về tóm tắt. Lệnh <code>bcflow run</code> gọi hàm này.</td><td>Dict: status, exit_code, error, run_dir, manifest, variables, counts, qa.</td></tr>
 <tr><td><code>_variable_of</code><span class="sig">(loc: list, known_variables: Collection[str] = VARIABLES) -&gt; str | None</span><span class="sig">dùng ở: _pydantic_errors</span></td><td>Tìm biến mà một lỗi thuộc về, dựa vào vị trí của lỗi.</td><td>Tên biến hoặc None.</td></tr>
 <tr><td><code>_pydantic_errors</code><span class="sig">(exc: ValidationError, known_variables: Collection[str] = VARIABLES) -&gt; list[dict]</span><span class="sig">dùng ở: validate_config_file</span></td><td>Đổi lỗi của pydantic sang dạng variable, loc, message.</td><td>Danh sách dict.</td></tr>
-<tr><td><code>_find_error</code><span class="sig">(variable: str | None, loc: list[Any], check: Callable[..., Any], *args: Any) -&gt; list[dict]</span><span class="sig">dùng ở: _semantic_errors, _unit_errors, _validate_method_entry, _validate_params, _validate_post_steps</span></td><td>Chạy một phép kiểm tra và đổi ValueError của nó thành một dòng lỗi.</td><td>Danh sách rỗng nếu đạt.</td></tr>
+<tr><td><code>_find_error</code><span class="sig">(variable: str | None, loc: list[Any], check: Callable[..., Any], *args: Any) -&gt; list[dict]</span><span class="sig">dùng ở: _find_unit_errors, _semantic_errors, _validate_method_entry, _validate_params, _validate_post_steps</span></td><td>Chạy một phép kiểm tra và đổi ValueError của nó thành một dòng lỗi.</td><td>Danh sách rỗng nếu đạt.</td></tr>
 <tr><td><code>_station_errors</code><span class="sig">(st: StationsConfig) -&gt; list[dict]</span><span class="sig">dùng ở: _semantic_errors</span></td><td>Kiểm tra tệp danh sách trạm, thư mục số liệu và có ít nhất một tệp trạm.</td><td>Danh sách lỗi.</td></tr>
-<tr><td><code>_check_units</code><span class="sig">(label: str, units: str, target: str) -&gt; None</span><span class="sig">dùng ở: _unit_errors</span></td><td>Thử đổi từ một đơn vị sang đơn vị của biến, đúng cách mà lượt chạy sẽ làm.</td><td>ValueError nếu không đổi được.</td></tr>
+<tr><td><code>_check_units</code><span class="sig">(label: str, units: str, target: str) -&gt; None</span><span class="sig">dùng ở: _find_unit_errors</span></td><td>Thử đổi từ một đơn vị sang đơn vị của biến, đúng cách mà lượt chạy sẽ làm.</td><td>ValueError nếu không đổi được.</td></tr>
 <tr><td><code>_grid_errors</code><span class="sig">(cfg: PipelineConfig) -&gt; list[dict]</span><span class="sig">dùng ở: _semantic_errors</span></td><td>Mở lưới quan trắc của từng biến và kiểm tra tên biến, trục, đơn vị, vùng cắt.</td><td>Danh sách lỗi có vị trí trường.</td></tr>
-<tr><td><code>_unit_errors</code><span class="sig">(cfg: PipelineConfig) -&gt; list[dict]</span><span class="sig">dùng ở: _semantic_errors</span></td><td>Kiểm tra mọi đơn vị và ngưỡng viết trong cấu hình.</td><td>Danh sách lỗi.</td></tr>
-<tr><td><code>_check_param</code><span class="sig">(method: str, step: Literal['train', 'adjust'], name: str, value: Any, units: str | None) -&gt; None</span><span class="sig">dùng ở: _validate_params</span></td><td>Kiểm tra một tham số của phương pháp: tên có được nhận không, giá trị và đơn vị có dùng được không.</td><td>ValueError nếu không.</td></tr>
-<tr><td><code>_validate_params</code><span class="sig">(method: str, entry: CorrectionConfig | TargetConfig | PostConfig, *, prefix: list[Any], variable: str | None, units: str | None) -&gt; list[dict]</span><span class="sig">dùng ở: _semantic_errors, _validate_method_entry, _validate_post_steps</span></td><td>Kiểm tra mọi <code class=k>train_params</code> và <code class=k>adjust_params</code> của một khối cấu hình.</td><td>Danh sách lỗi.</td></tr>
-<tr><td><code>_validate_method_entry</code><span class="sig">(method: str, *, prefix: list[Any], variable: str | None, n_vars: int, entry: CorrectionConfig | TargetConfig, units: str | None, check_projection: bool, min_vars_hint: str | None = None) -&gt; list[dict]</span><span class="sig">dùng ở: _semantic_errors</span></td><td>Kiểm tra phương pháp chính của một biến hoặc target.</td><td>Danh sách lỗi.</td></tr>
-<tr><td><code>_validate_post_steps</code><span class="sig">(post_steps: list[PostConfig], *, prefix: list[Any], variable: str | None, units: str | None) -&gt; list[dict]</span><span class="sig">dùng ở: _semantic_errors</span></td><td>Kiểm tra từng bước trong <code class=k>post:</code>.</td><td>Danh sách lỗi.</td></tr>
-<tr><td><code>_check_output_path</code><span class="sig">(cfg: PipelineConfig) -&gt; None</span><span class="sig">dùng ở: _semantic_errors, run_config_file</span></td><td>Kiểm tra trước đường dẫn kết quả có ghi được NetCDF không, để không tính xong mới hỏng.</td><td>ValueError nếu đường dẫn có dấu mà thư viện không hỗ trợ.</td></tr>
+<tr><td><code>_find_unit_errors</code><span class="sig">(cfg: PipelineConfig) -&gt; list[dict]</span><span class="sig">dùng ở: _semantic_errors</span></td><td>Kiểm tra mọi đơn vị và ngưỡng viết trong cấu hình.</td><td>Danh sách lỗi.</td></tr>
+<tr><td><code>_check_param</code><span class="sig">(method: str, step: Literal['train', 'adjust'], name: str, params: dict[str, Any], specs: dict[str, VariableSpec]) -&gt; None</span><span class="sig">dùng ở: _validate_params</span></td><td>Kiểm tra một tham số của phương pháp: tên có được nhận không, giá trị và đơn vị có dùng được không.</td><td>ValueError nếu không.</td></tr>
+<tr><td><code>_check_variable_param</code><span class="sig">(name: str, variable: str, value: Any, specs: dict[str, VariableSpec]) -&gt; None</span><span class="sig">dùng ở: _check_param</span></td><td>Kiểm tra phần của một biến trong tham số viết theo từng biến, như <code class=k>kind</code> hay <code class=k>base_kws_vars</code>: biến có trong target không, ngưỡng có đổi được sang đơn vị của biến đó không.</td><td>ValueError nếu không.</td></tr>
+<tr><td><code>_validate_params</code><span class="sig">(method: str, sources: list[tuple[list[Any], CorrectionConfig | TargetConfig | PostConfig]], *, variable: str | None, specs: dict[str, VariableSpec]) -&gt; list[dict]</span><span class="sig">dùng ở: _validate_method_entry, _validate_post_steps</span></td><td>Kiểm tra bộ <code class=k>train_params</code> và <code class=k>adjust_params</code> sau khi gộp từ <code class=k>correction</code> và target, kể cả ngưỡng bắt buộc còn thiếu.</td><td>Danh sách lỗi, mỗi lỗi chỉ vào nơi viết giá trị đó.</td></tr>
+<tr><td><code>_validate_method_entry</code><span class="sig">(method: str, *, prefix: list[Any], variable: str | None, specs: dict[str, VariableSpec], entry: CorrectionConfig | TargetConfig, check_projection: bool, min_vars_hint: str | None = None, override: CorrectionConfig | None = None) -&gt; list[dict]</span><span class="sig">dùng ở: _semantic_errors</span></td><td>Kiểm tra phương pháp chính của một biến hoặc target: họ, số biến, tham số.</td><td>Danh sách lỗi.</td></tr>
+<tr><td><code>_validate_post_steps</code><span class="sig">(post_steps: list[PostConfig], *, prefix: list[Any], variable: str | None, specs: dict[str, VariableSpec]) -&gt; list[dict]</span><span class="sig">dùng ở: _semantic_errors</span></td><td>Kiểm tra từng bước trong <code class=k>post:</code>.</td><td>Danh sách lỗi.</td></tr>
+<tr><td><code>_check_output_path</code><span class="sig">(cfg: PipelineConfig) -&gt; None</span><span class="sig">dùng ở: _semantic_errors, run_config_file</span></td><td>Nếu lượt chạy sẽ ghi NetCDF thì kiểm tra trước đường dẫn kết quả, để không tính xong mới hỏng.</td><td>ValueError nếu đường dẫn có dấu mà thư viện không hỗ trợ.</td></tr>
 <tr><td><code>_semantic_errors</code><span class="sig">(cfg: PipelineConfig) -&gt; list[dict]</span><span class="sig">dùng ở: validate_config_file</span></td><td>Gom mọi kiểm tra mà lược đồ không làm được: phương pháp, tham số, đơn vị, tệp đầu vào.</td><td>Danh sách lỗi.</td></tr>
 <tr><td><code>_data_checks</code><span class="sig">(cfg: PipelineConfig) -&gt; tuple[list[dict], list[dict]]</span><span class="sig">dùng ở: validate_config_file</span></td><td>Đọc số liệu trạm và chạy kiểm tra độ phủ, không mở tệp mô hình.</td><td>(lỗi, cảnh báo).</td></tr>
 <tr><td><code>_is_raster</code><span class="sig">(p: Path) -&gt; bool</span><span class="sig">dùng ở: inspect_path</span></td><td>Hỏi đường dẫn có phải NetCDF hoặc Zarr không.</td><td>True hoặc False.</td></tr>
@@ -430,7 +432,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <p>Không có hàm, chỉ có một lời gọi <code class=k>main()</code>.</p>
 </div></details>
 <h3>Cấu hình</h3>
-<details><summary><code>config_schema.py</code> · 27 hàm và lớp, 534 dòng</summary>
+<details><summary><code>config_schema.py</code> · 27 hàm và lớp, 549 dòng</summary>
 <div id="m-config_schema">
 <p>Lược đồ pydantic của tệp cấu hình.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
@@ -467,7 +469,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <div id="m-variables">
 <p>Mặc định của sáu biến có sẵn.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
-<tr><td><code>VariableSpec</code><span class="sig">class: name: str; units: str; kind: str; method: str = 'quantile_delta_mapping'; group: str = 'month'; window: int = 1; adapt_freq: bool = False; adapt_freq_thresh: str | None = None; train_params: dict[str, Any] = field(default_factory=dict); adjust_params: dict[str, Any] = field(default_factory=dict); bounds: tuple[float | None, float | None] = (None, None); jitter_under_thresh: str | None = None; regrid: str = 'bilinear'; regrid_params: dict[str, Any] = field(default_factory=dict)</span><span class="sig">dùng ở: resolve, resolve_method_params, variables (mức module), adjust._build_target_plan, adjust._clip, adjust._correct_block và 26 nơi khác</span></td><td>Mọi thứ cần biết để hiệu chỉnh một biến: đơn vị, kiểu cộng hay nhân, phương pháp, nhóm, ngưỡng, giới hạn vật lý. Không sửa được sau khi tạo.</td><td></td></tr>
+<tr><td><code>VariableSpec</code><span class="sig">class: name: str; units: str; kind: str; method: str = 'quantile_delta_mapping'; group: str = 'month'; window: int = 1; adapt_freq: bool = False; adapt_freq_thresh: str | None = None; train_params: dict[str, Any] = field(default_factory=dict); adjust_params: dict[str, Any] = field(default_factory=dict); bounds: tuple[float | None, float | None] = (None, None); jitter_under_thresh: str | None = None; regrid: str = 'bilinear'; regrid_params: dict[str, Any] = field(default_factory=dict)</span><span class="sig">dùng ở: resolve, resolve_method_params, variables (mức module), adjust._build_target_plan, adjust._clip, adjust._correct_block và 31 nơi khác</span></td><td>Mọi thứ cần biết để hiệu chỉnh một biến: đơn vị, kiểu cộng hay nhân, phương pháp, nhóm, ngưỡng, giới hạn vật lý. Không sửa được sau khi tạo.</td><td></td></tr>
 <tr><td><code>VariableSpec.__post_init__</code><span class="sig">(self) -&gt; None</span></td><td>Kiểm tra <code class=k>kind</code> là "+" hoặc "*", và kiểu nhân phải có cận dưới không âm.</td><td>ValueError nêu tên biến.</td></tr>
 <tr><td><code>resolve</code><span class="sig">(name: str, overrides: dict[str, Any] | None = None) -&gt; VariableSpec</span><span class="sig">dùng ở: config_schema.PipelineConfig.spec</span></td><td>Lấy cấu hình mặc định của một biến chuẩn, thay các trường được đưa vào.</td><td>VariableSpec mới.</td></tr>
 <tr><td><code>resolve_method_params</code><span class="sig">(spec: VariableSpec, meta: MethodMeta, *, explicit_train: dict[str, Any] | None = None, explicit_adjust: dict[str, Any] | None = None) -&gt; tuple[dict[str, Any], dict[str, Any]]</span><span class="sig">dùng ở: adjust._build_target_plan, cell._fill_registry_defaults</span></td><td>Gộp tham số theo thứ tự: mặc định của phương pháp, mặc định của biến, rồi giá trị người dùng đặt.</td><td>Cặp dict (train, adjust).</td></tr>
@@ -482,7 +484,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </table></div>
 </div></details>
 <h3>Điều phối</h3>
-<details><summary><code>adjust.py</code> · 42 hàm và lớp, 1683 dòng</summary>
+<details><summary><code>adjust.py</code> · 42 hàm và lớp, 1675 dòng</summary>
 <div id="m-adjust">
 <p>Một biến hoặc nhóm biến, từ đọc số liệu tới kết quả, trên trạm hoặc lưới.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
@@ -573,13 +575,13 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </table></div>
 </div></details>
 <h3>Đọc và chuẩn bị số liệu</h3>
-<details><summary><code>loaders.py</code> · 21 hàm và lớp, 616 dòng</summary>
+<details><summary><code>loaders.py</code> · 22 hàm và lớp, 641 dòng</summary>
 <div id="m-loaders">
 <p>Đọc CSV trạm, NetCDF, Zarr và lưới quan trắc.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
 <tr><td><code>load_station_metadata</code><span class="sig">(stations: StationsConfig) -&gt; pd.DataFrame</span><span class="sig">dùng ở: load_station_variable, service._station_errors</span></td><td>Đọc <code class=k>weather_stations.csv</code> và kiểm tra mã trạm, vĩ độ, kinh độ.</td><td>Bảng theo mã trạm; ValueError nêu tệp và dòng sai.</td></tr>
 <tr><td><code>station_file</code><span class="sig">(stations: StationsConfig, station_id: str, name: str) -&gt; Path</span><span class="sig">dùng ở: load_station_variable, service._station_errors</span></td><td>Ghép đường dẫn tệp của một trạm từ <code class=k>file_pattern</code>.</td><td>Path.</td></tr>
-<tr><td><code>load_station_variable</code><span class="sig">(stations: StationsConfig, variable: str, units: str, qa: list[QACheck]) -&gt; xr.DataArray</span><span class="sig">dùng ở: adjust._load_station_series, service._data_checks</span></td><td>Đọc một biến từ mọi tệp trạm thành một mảng.</td><td>Mảng (time, station); warn cho trạm thiếu tệp, thiếu cột, có chữ; fail <code class=k>none_loaded</code> hoặc <code class=k>minus_99</code>.</td></tr>
+<tr><td><code>load_station_variable</code><span class="sig">(stations: StationsConfig, variable: str, units: str, qa: list[QACheck]) -&gt; xr.DataArray</span><span class="sig">dùng ở: adjust._load_station_series, service._data_checks</span></td><td>Đọc một biến từ mọi tệp trạm thành một mảng.</td><td>Mảng (time, station); warn cho trạm thiếu tệp, thiếu cột, có dòng thiếu ngày hoặc ô có chữ; fail <code class=k>none_loaded</code> hoặc <code class=k>minus_99</code>.</td></tr>
 <tr><td><code>check_netcdf_path</code><span class="sig">(path: Path) -&gt; None</span><span class="sig">dùng ở: _open, service._check_output_path, service._inspect_raster, service._semantic_errors</span></td><td>Chặn sớm đường dẫn có dấu trên máy không hỗ trợ.</td><td>ValueError nêu cách sửa.</td></tr>
 <tr><td><code>load_model_variable</code><span class="sig">(model: ModelConfig, which: str, variable: str, qa: list[QACheck]) -&gt; xr.DataArray</span><span class="sig">dùng ở: adjust._load_station_series, adjust._run_grid</span></td><td>Mở trường hist hoặc sim, dùng đơn vị ghi trong cấu hình nếu có.</td><td>DataArray.</td></tr>
 <tr><td><code>open_grid_reference</code><span class="sig">(grid: GridReferenceConfig, variable: str, qa: list[QACheck]) -&gt; tuple[xr.DataArray, Hashable, Hashable]</span><span class="sig">dùng ở: adjust._run_grid, service._grid_errors</span></td><td>Mở lưới quan trắc, kiểm tra đơn vị và trục, cắt theo <code class=k>region</code>.</td><td>(DataArray, vĩ độ, kinh độ); fail <code class=k>bad_units</code>, <code class=k>not_regular</code>, <code class=k>empty_region</code>.</td></tr>
@@ -591,16 +593,17 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><code>intersect_grid_masks</code><span class="sig">(masks: Sequence[np.ndarray]) -&gt; np.ndarray</span><span class="sig">dùng ở: adjust._run_grid</span></td><td>Giữ các ô có số liệu ở mọi biến.</td><td>Mảng True/False.</td></tr>
 <tr><td><code>_column</code><span class="sig">(name: str) -&gt; str</span><span class="sig">dùng ở: load_station_metadata</span></td><td>Chuẩn hóa tên cột: chữ thường, bỏ khoảng trắng, đổi LONG thành lon.</td><td>Chuỗi.</td></tr>
 <tr><td><code>_read_station_table</code><span class="sig">(path: Path) -&gt; pd.DataFrame</span><span class="sig">dùng ở: load_station_variable</span></td><td>Đọc CSV của một trạm.</td><td>Bảng; ValueError nếu dòng có nhiều giá trị hơn tiêu đề (thường do dấu phẩy thập phân).</td></tr>
-<tr><td><code>_read_dates</code><span class="sig">(column: pd.Series) -&gt; pd.DatetimeIndex</span><span class="sig">dùng ở: load_station_variable</span></td><td>Đọc cột ngày.</td><td>Trục thời gian; ValueError nêu giá trị đầu tiên không đọc được.</td></tr>
+<tr><td><code>_read_dates</code><span class="sig">(column: pd.Series) -&gt; pd.DatetimeIndex</span><span class="sig">dùng ở: load_station_variable</span></td><td>Đọc cột ngày, dạng 2001-01-31 hoặc 20010131.</td><td>Trục thời gian; ValueError nêu giá trị đầu tiên không đọc được.</td></tr>
 <tr><td><code>_warn_skipped</code><span class="sig">(qa: list[QACheck], variable: str, kind: str, ids: list[str], why: str) -&gt; None</span><span class="sig">dùng ở: load_station_variable</span></td><td>Ghi cảnh báo về các trạm bị bỏ qua.</td><td>Không trả về gì.</td></tr>
-<tr><td><code>_can_open_unicode_paths</code><span class="sig">() -&gt; bool</span><span class="sig">dùng ở: check_netcdf_path</span></td><td>Thử một lần xem thư viện NetCDF có mở được đường dẫn có dấu không.</td><td>True hoặc False, nhớ kết quả.</td></tr>
+<tr><td><code>_can_write_netcdf</code><span class="sig">(path: Path) -&gt; bool</span><span class="sig">dùng ở: _can_open_unicode_paths</span></td><td>Thử ghi một tệp NetCDF rỗng.</td><td>True hoặc False.</td></tr>
+<tr><td><code>_can_open_unicode_paths</code><span class="sig">() -&gt; bool</span><span class="sig">dùng ở: check_netcdf_path</span></td><td>Thử một lần xem thư viện NetCDF có mở được đường dẫn có dấu không, sau khi chắc rằng chính Python ghi được ở đó.</td><td>True hoặc False, nhớ kết quả; True nếu không thử được.</td></tr>
 <tr><td><code>_open</code><span class="sig">(path: Path) -&gt; xr.Dataset</span><span class="sig">dùng ở: _open_raster_variable</span></td><td>Mở NetCDF hoặc Zarr mà chưa đọc số liệu.</td><td>Dataset.</td></tr>
 <tr><td><code>_time_dim</code><span class="sig">(da: xr.DataArray, time_name: str) -&gt; str | None</span><span class="sig">dùng ở: _open_raster_variable</span></td><td>Tìm tên trục thời gian.</td><td>Tên hoặc None.</td></tr>
 <tr><td><code>_open_raster_variable</code><span class="sig">(source: ModelConfig | GridReferenceConfig, variable: str, qa: list[QACheck], *, which: str | None = None) -&gt; xr.DataArray</span><span class="sig">dùng ở: load_model_variable, open_grid_reference</span></td><td>Mở một biến của mô hình hoặc của lưới quan trắc và đổi tên trục thời gian thành <code class=k>time</code>.</td><td>DataArray; fail <code class=k>missing_file</code>, <code class=k>missing_variable</code>, <code class=k>time_not_found</code>.</td></tr>
 <tr><td><code>_fail</code><span class="sig">(qa: list[QACheck], name: str, message: str, variable: str, *, context: dict | None = None, error: str | None = None) -&gt; NoReturn</span><span class="sig">dùng ở: _open_raster_variable, open_grid_reference</span></td><td>Ghi mục fail rồi báo lỗi.</td><td>Luôn gây ValueError.</td></tr>
 </table></div>
 </div></details>
-<details><summary><code>regrid.py</code> · 31 hàm và lớp, 494 dòng</summary>
+<details><summary><code>regrid.py</code> · 31 hàm và lớp, 510 dòng</summary>
 <div id="m-regrid">
 <p>Sáu cách nội suy mô hình lên lưới quan trắc.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
@@ -617,10 +620,10 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><code>regrid_to_points</code><span class="sig">(da: xr.DataArray, target: TargetGrid, qa: list[QACheck], *, method: str, params: dict[str, Any] | None = None, lat_name: str = 'auto', lon_name: str = 'auto', source_label: str) -&gt; xr.DataArray</span><span class="sig">dùng ở: adjust._run_grid</span></td><td>Nội suy mô hình về các ô của một khối.</td><td>Mảng (time, station); ghi <code>regrid:&lt;nguồn&gt;:&lt;phương pháp&gt;</code>; ValueError nếu lưới mô hình cong.</td></tr>
 <tr><td><code>_edges</code><span class="sig">(axis: np.ndarray, *, clip: float | None) -&gt; np.ndarray</span><span class="sig">dùng ở: _conservative, TargetGrid.bounds</span></td><td>Tính cạnh ô từ tâm ô.</td><td>Mảng dài hơn một phần tử.</td></tr>
 <tr><td><code>_Source</code><span class="sig">class</span><span class="sig">dùng ở: _bicubic, _bilinear, _conservative, _distance, _idw, _nearest và 4 nơi khác</span></td><td>Lưới mô hình đã sắp xếp, kinh độ được nối qua mốc 0/360.</td><td></td></tr>
-<tr><td><code>_Source.__init__</code><span class="sig">(self, lat: np.ndarray, lon: np.ndarray)</span></td><td>Sắp trục và nối thêm ba cột ở mỗi bên nếu lưới phủ toàn cầu.</td><td></td></tr>
+<tr><td><code>_Source.__init__</code><span class="sig">(self, lat: np.ndarray, lon: np.ndarray, halo: int = _HALO)</span></td><td>Sắp trục và nối thêm cột ở hai bên nếu lưới phủ toàn cầu: ba cột, riêng <code class=k>conservative</code> thì cả một vòng.</td><td></td></tr>
 <tr><td><code>_Source.target_lon</code><span class="sig">(self, lon: np.ndarray) -&gt; np.ndarray</span></td><td>Đổi kinh độ đích theo quy ước của mô hình.</td><td>Mảng.</td></tr>
 <tr><td><code>_Source.flat</code><span class="sig">(self, i_sorted: np.ndarray, j_ext: np.ndarray) -&gt; np.ndarray</span></td><td>Đổi chỉ số trên lưới đã sắp thành chỉ số trong tệp gốc.</td><td>Mảng chỉ số.</td></tr>
-<tr><td><code>_bracket</code><span class="sig">(axis: np.ndarray, x: np.ndarray) -&gt; tuple[np.ndarray, np.ndarray]</span><span class="sig">dùng ở: _bilinear, _nearest, _stencil</span></td><td>Tìm ô ngay dưới một tọa độ và phần lẻ từ 0 đến 1.</td><td>(chỉ số, phần lẻ).</td></tr>
+<tr><td><code>_bracket</code><span class="sig">(axis: np.ndarray, x: np.ndarray) -&gt; tuple[np.ndarray, np.ndarray]</span><span class="sig">dùng ở: _bilinear, _nearest, _stencil</span></td><td>Tìm ô ngay dưới một tọa độ và phần lẻ từ 0 đến 1.</td><td>(chỉ số, phần lẻ); phần lẻ là 0 nếu trục chỉ có một ô.</td></tr>
 <tr><td><code>_stencil</code><span class="sig">(src: _Source, lat: np.ndarray, lon: np.ndarray)</span><span class="sig">dùng ở: _bicubic, _idw, _patch</span></td><td>Lấy khối 4x4 ô quanh mỗi điểm đích.</td><td>(hàng, cột, hai phần lẻ).</td></tr>
 <tr><td><code>_outer</code><span class="sig">(i: np.ndarray, j: np.ndarray, wy: np.ndarray, wx: np.ndarray)</span><span class="sig">dùng ở: _bicubic, _bilinear, _idw, _patch</span></td><td>Kết hợp trọng số theo hai trục.</td><td>(hàng, cột, trọng số).</td></tr>
 <tr><td><code>_nearest</code><span class="sig">(src: _Source, lat, lon, params)</span><span class="sig">dùng ở: regrid (mức module)</span></td><td>Trọng số của <code class=k>nearest</code>.</td><td>(hàng, cột, trọng số).</td></tr>
@@ -629,21 +632,21 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><code>_bicubic</code><span class="sig">(src: _Source, lat, lon, params)</span><span class="sig">dùng ở: regrid (mức module)</span></td><td>Trọng số của <code class=k>bicubic</code>: 16 ô quanh điểm đích.</td><td>(hàng, cột, trọng số).</td></tr>
 <tr><td><code>_distance</code><span class="sig">(src: _Source, ii, jj, lat, lon) -&gt; np.ndarray</span><span class="sig">dùng ở: _idw</span></td><td>Khoảng cách trên mặt cầu từ điểm đích tới các ô ứng viên.</td><td>Mảng.</td></tr>
 <tr><td><code>_idw</code><span class="sig">(src: _Source, lat, lon, params)</span><span class="sig">dùng ở: regrid (mức module)</span></td><td>Trọng số của <code class=k>idw</code> theo nghịch đảo khoảng cách.</td><td>(hàng, cột, trọng số).</td></tr>
-<tr><td><code>_patch</code><span class="sig">(src: _Source, lat, lon, params)</span><span class="sig">dùng ở: regrid (mức module)</span></td><td>Trọng số của <code class=k>patch</code>: khớp đa thức bậc hai trên 16 ô.</td><td>(hàng, cột, trọng số).</td></tr>
-<tr><td><code>_overlaps</code><span class="sig">(t_edges: np.ndarray, s_edges: np.ndarray, *, sine: bool) -&gt; list[list[tuple[int, float]]]</span><span class="sig">dùng ở: _conservative</span></td><td>Tính phần chồng nhau giữa các khoảng của hai trục.</td><td>Danh sách (ô nguồn, tỷ lệ).</td></tr>
+<tr><td><code>_patch</code><span class="sig">(src: _Source, lat, lon, params)</span><span class="sig">dùng ở: regrid (mức module)</span></td><td>Trọng số của <code class=k>patch</code>: khớp đa thức bậc hai trên 16 ô. Mô hình ít hơn ba hàng hoặc ba cột thì bỏ các số hạng không xác định được.</td><td>(hàng, cột, trọng số).</td></tr>
+<tr><td><code>_overlaps</code><span class="sig">(t_edges: np.ndarray, s_edges: np.ndarray, *, sine: bool) -&gt; list[list[tuple[int, float]]]</span><span class="sig">dùng ở: _conservative</span></td><td>Tính phần chồng nhau giữa các khoảng của hai trục.</td><td>Danh sách (ô nguồn, tỷ lệ), rỗng nếu không ô nào chồng lên.</td></tr>
 <tr><td><code>_conservative</code><span class="sig">(src: _Source, lat, lon, params, target: TargetGrid | None = None)</span><span class="sig">dùng ở: regrid (mức module), regrid_weights</span></td><td>Trọng số của <code class=k>conservative</code>: tỷ lệ diện tích chồng nhau trên mặt cầu.</td><td>(hàng, cột, trọng số).</td></tr>
 <tr><td><code>_apply</code><span class="sig">(data: np.ndarray, weights: sparse.csr_matrix) -&gt; np.ndarray</span><span class="sig">dùng ở: regrid_to_points</span></td><td>Nhân số liệu với trọng số, bù phần thiếu; ô đích không có đủ một nửa trọng số thì để trống.</td><td>Mảng (time, cell).</td></tr>
 <tr><td><code>_source_indices</code><span class="sig">(weights: sparse.csr_matrix, nlon: int) -&gt; tuple[np.ndarray, np.ndarray]</span><span class="sig">dùng ở: model_box, regrid_to_points</span></td><td>Tìm các hàng và cột của mô hình thực sự được dùng.</td><td>(hàng, cột).</td></tr>
-<tr><td><code>_is_beyond</code><span class="sig">(axis: np.ndarray, x: np.ndarray) -&gt; np.ndarray</span><span class="sig">dùng ở: check_model_extent</span></td><td>Hỏi điểm có nằm ngoài trục quá một bước lưới không.</td><td>Mảng True/False.</td></tr>
+<tr><td><code>_is_beyond</code><span class="sig">(axis: np.ndarray, step: float, x: np.ndarray) -&gt; np.ndarray</span><span class="sig">dùng ở: check_model_extent</span></td><td>Hỏi điểm có nằm ngoài trục quá một bước lưới không.</td><td>Mảng True/False.</td></tr>
 </table></div>
 </div></details>
-<details><summary><code>extract.py</code> · 16 hàm và lớp, 245 dòng</summary>
+<details><summary><code>extract.py</code> · 17 hàm và lớp, 260 dòng</summary>
 <div id="m-extract">
 <p>Lấy ô mô hình gần trạm nhất.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
 <tr><td><code>extract_nearest</code><span class="sig">(da: xr.DataArray, ref: xr.DataArray, qa: list[QACheck], *, lat_name: str = 'auto', lon_name: str = 'auto', search_radius: int = 1, source_label: str) -&gt; xr.DataArray</span><span class="sig">dùng ở: adjust._load_station_series</span></td><td>Lấy chuỗi của ô mô hình gần mỗi trạm nhất; nếu ô trống thì tìm ô lân cận trong <code class=k>search_radius</code>.</td><td>Mảng (time, station); ghi <code class=k>extract:&lt;nguồn&gt;:nearest</code>, <code class=k>outside_grid</code>, <code class=k>neighbor_cell</code>, <code class=k>no_data</code>.</td></tr>
 <tr><td><code>_match_lon</code><span class="sig">(lons: np.ndarray, grid_lon: np.ndarray) -&gt; np.ndarray</span><span class="sig">dùng ở: regrid._Source.target_lon</span></td><td>Đổi kinh độ theo quy ước của lưới (0 đến 360 hoặc -180 đến 180).</td><td>Mảng kinh độ.</td></tr>
-<tr><td><code>_lon_distance</code><span class="sig">(a: np.ndarray, b: np.ndarray | float) -&gt; np.ndarray</span><span class="sig">dùng ở: _Regular.candidates, _Regular.nearest</span></td><td>Tính khoảng cách kinh độ theo chiều ngắn nhất quanh Trái Đất.</td><td>Độ, từ 0 đến 180.</td></tr>
+<tr><td><code>_calculate_longitude_distance</code><span class="sig">(a: np.ndarray, b: np.ndarray | float) -&gt; np.ndarray</span><span class="sig">dùng ở: _Regular.candidates, _Regular.nearest</span></td><td>Tính khoảng cách kinh độ theo chiều ngắn nhất quanh Trái Đất.</td><td>Độ, từ 0 đến 180.</td></tr>
 <tr><td><code>_unit_sphere</code><span class="sig">(lat_deg: np.ndarray, lon_deg: np.ndarray) -&gt; np.ndarray</span><span class="sig">dùng ở: _Curvilinear.__init__, _Curvilinear.candidates, _Curvilinear.nearest, regrid._distance</span></td><td>Đổi vĩ độ, kinh độ thành tọa độ trên mặt cầu bán kính 1.</td><td>Mảng có thêm chiều 3.</td></tr>
 <tr><td><code>_Regular</code><span class="sig">class</span><span class="sig">dùng ở: extract_nearest</span></td><td>Lưới có vĩ độ và kinh độ một chiều.</td><td></td></tr>
 <tr><td><code>_Regular.__init__</code><span class="sig">(self, da: xr.DataArray, lat: Hashable, lon: Hashable)</span></td><td>Đọc trục và xem lưới có phủ hết vòng kinh độ không.</td><td></td></tr>
@@ -652,10 +655,11 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><code>_Regular.coords</code><span class="sig">(self, i: int, j: int) -&gt; tuple[float, float]</span></td><td>Tọa độ của một ô.</td><td>(vĩ độ, kinh độ).</td></tr>
 <tr><td><code>_Curvilinear</code><span class="sig">class</span><span class="sig">dùng ở: extract_nearest</span></td><td>Lưới có vĩ độ và kinh độ hai chiều.</td><td></td></tr>
 <tr><td><code>_Curvilinear.__init__</code><span class="sig">(self, da: xr.DataArray, lat: Hashable, lon: Hashable)</span></td><td>Dựng cây tìm kiếm KDTree trên mặt cầu.</td><td></td></tr>
-<tr><td><code>_Curvilinear.nearest</code><span class="sig">(self, slat: np.ndarray, slon: np.ndarray)</span></td><td>Tìm ô gần nhất cho mọi trạm.</td><td>Như <code class=k>_Regular.nearest</code>; "ngoài lưới" nghĩa là xa hơn ô láng giềng thứ tư.</td></tr>
+<tr><td><code>_Curvilinear.nearest</code><span class="sig">(self, slat: np.ndarray, slon: np.ndarray)</span></td><td>Tìm ô gần nhất cho mọi trạm.</td><td>Như <code class=k>_Regular.nearest</code>; một bước lưới là khoảng cách tới ô kề xa hơn theo hàng hoặc cột.</td></tr>
 <tr><td><code>_Curvilinear.candidates</code><span class="sig">(self, slat: float, slon: float, i: int, j: int, radius: int)</span></td><td>Như bản của lưới một chiều, khoảng cách tính trên mặt cầu.</td><td>Danh sách (hàng, cột).</td></tr>
 <tr><td><code>_Curvilinear.coords</code><span class="sig">(self, i: int, j: int) -&gt; tuple[float, float]</span></td><td>Tọa độ của một ô.</td><td>(vĩ độ, kinh độ).</td></tr>
-<tr><td><code>_step</code><span class="sig">(grid: np.ndarray) -&gt; float</span><span class="sig">dùng ở: _Regular.__init__, _Regular.nearest, regrid._is_beyond</span></td><td>Bước lưới thường gặp của một trục (trung vị khoảng cách giữa hai điểm liền nhau).</td><td>Số thực; vô cực nếu trục chỉ có một điểm.</td></tr>
+<tr><td><code>_step</code><span class="sig">(grid: np.ndarray) -&gt; float</span><span class="sig">dùng ở: _find_steps, _Regular.__init__</span></td><td>Bước lưới thường gặp của một trục (trung vị khoảng cách giữa hai điểm liền nhau).</td><td>Số thực; vô cực nếu trục chỉ có một điểm.</td></tr>
+<tr><td><code>_find_steps</code><span class="sig">(lat: np.ndarray, lon: np.ndarray) -&gt; tuple[float, float]</span><span class="sig">dùng ở: _Regular.nearest, regrid.check_model_extent</span></td><td>Bước lưới của cả hai trục; trục chỉ có một hàng hoặc một cột thì mượn bước của trục kia.</td><td>(bước vĩ độ, bước kinh độ).</td></tr>
 <tr><td><code>_cell</code><span class="sig">(da: xr.DataArray, dims, i: int, j: int) -&gt; xr.DataArray</span><span class="sig">dùng ở: extract_nearest</span></td><td>Lấy chuỗi thời gian của một ô.</td><td>Mảng (time).</td></tr>
 </table></div>
 </div></details>
@@ -676,7 +680,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <div id="m-units">
 <p>Đưa ba chuỗi về cùng đơn vị.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
-<tr><td><code>convert_threshold</code><span class="sig">(name: str, thresh: str, units: str) -&gt; float</span><span class="sig">dùng ở: adjust._wet_threshold, preprocess.ZeroHandling.__init__, service._check_param, service._unit_errors</span></td><td>Đổi một ngưỡng viết kèm đơn vị, ví dụ "1 mm d-1", sang đơn vị của dữ liệu.</td><td>Số thực; ValueError nếu thiếu đơn vị hoặc không đổi được.</td></tr>
+<tr><td><code>convert_threshold</code><span class="sig">(name: str, thresh: str, units: str) -&gt; float</span><span class="sig">dùng ở: adjust._wet_threshold, preprocess.ZeroHandling.__init__, service._check_param, service._check_variable_param, service._find_unit_errors</span></td><td>Đổi một ngưỡng viết kèm đơn vị, ví dụ "1 mm d-1", sang đơn vị của dữ liệu.</td><td>Số thực; ValueError nếu thiếu đơn vị hoặc không đổi được.</td></tr>
 <tr><td><code>to_units</code><span class="sig">(da: xr.DataArray, target: str, qa: list[QACheck], *, label: str) -&gt; tuple[xr.DataArray, str | None]</span><span class="sig">dùng ở: harmonize, service._check_units, service._grid_errors</span></td><td>Đưa một mảng về đơn vị đích.</td><td>(mảng, đơn vị cũ hoặc None); warn <code class=k>missing</code> nếu tệp không ghi đơn vị, fail <code class=k>incompatible</code> và ValueError nếu không đổi được.</td></tr>
 <tr><td><code>harmonize</code><span class="sig">(ref: xr.DataArray, hist: xr.DataArray, sim: xr.DataArray, declared: str, qa: list[QACheck], *, name: str) -&gt; tuple[xr.DataArray, xr.DataArray, xr.DataArray, str]</span><span class="sig">dùng ở: adjust._harmonize_and_align</span></td><td>Đưa ref, hist và sim về cùng một đơn vị.</td><td>(ref, hist, sim, đơn vị); ghi <code class=k>units:&lt;biến&gt;:summary</code>.</td></tr>
 <tr><td><code>_via_water_density</code><span class="sig">(da: xr.DataArray, src: str, target: str) -&gt; xr.DataArray</span><span class="sig">dùng ở: to_units</span></td><td>Đổi giữa thông lượng khối lượng (kg m-2 s-1) và tốc độ lượng mưa (mm d-1) qua khối lượng riêng của nước.</td><td>Mảng đã đổi; DimensionalityError nếu hai đơn vị không liên quan.</td></tr>
@@ -691,25 +695,27 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </table></div>
 </div></details>
 <h3>Thuật toán</h3>
-<details><summary><code>cell.py</code> · 16 hàm và lớp, 719 dòng</summary>
+<details><summary><code>cell.py</code> · 18 hàm và lớp, 757 dòng</summary>
 <div id="m-cell">
 <p>Hợp đồng bảy bước cho một khối số liệu.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
 <tr><td><code>PostStep</code><span class="sig">class: method: str; train_params: tuple[tuple[str, Any], ...] = (); adjust_params: tuple[tuple[str, Any], ...] = ()</span><span class="sig">dùng ở: CellPlan, adjust._build_post_steps</span></td><td>Một bước hậu xử lý: tên phương pháp và tham số. Không sửa được sau khi tạo.</td><td></td></tr>
 <tr><td><code>CellPlan</code><span class="sig">class: target_name: str; variables: tuple[str, ...]; method: str; group: str = 'month'; window: int = 1; pool_dims: tuple[str, ...] = (); train_params: tuple[tuple[str, Any], ...] = (); adjust_params: tuple[tuple[str, Any], ...] = (); post: tuple[PostStep, ...] = (); has_projection: bool = True</span><span class="sig">dùng ở: _fill_registry_defaults, _finalize, _preprocess, _validate, adjust_trained, run_cell và 8 nơi khác</span></td><td>Kế hoạch cho một khối: biến, phương pháp, nhóm, cửa sổ, chiều gộp, tham số, bước hậu xử lý. Gửi được sang tiến trình khác.</td><td></td></tr>
 <tr><td><code>CellResult</code><span class="sig">class: scen: xr.Dataset; trained_ds: xr.Dataset | None; qa: list[QACheck]; timing: dict[str, float]; clip_counts: dict[str, tuple[int, int]] = field(default_factory=dict); trained_obj: Any | None = None; zeros: ZeroHandling | None = None; post_trained: tuple[tuple[MethodSpec, Any, dict[str, Any]], ...] = ()</span><span class="sig">dùng ở: run_cell</span></td><td>Kết quả một khối: <code class=k>scen</code>, dữ liệu đã huấn luyện, QA, thời gian từng bước, số giá trị bị cắt.</td><td></td></tr>
+<tr><td><code>inject_registry_defaults</code><span class="sig">(method: MethodSpec, variables: tuple[str, ...], specs: dict[str, VariableSpec], train_kws: dict[str, Any], adjust_kws: dict[str, Any]) -&gt; None</span><span class="sig">dùng ở: _fill_registry_defaults, _finalize, service._validate_params</span></td><td>Điền các tham số bắt buộc mà người dùng bỏ trống (<code class=k>kind</code>, <code class=k>thresh</code>, <code class=k>cluster_thresh</code>, <code class=k>crd_dim</code>) từ thông tin của biến, và <code class=k>kind</code> của từng biến trong <code class=k>base_kws_vars</code>. <code class=k>validate</code> cũng gọi hàm này để biết trước có thiếu ngưỡng không.</td><td>Không trả về gì, sửa hai dict tham số; ValueError nếu cần ngưỡng mà biến không có.</td></tr>
 <tr><td><code>run_cell</code><span class="sig">(plan: CellPlan, *, ref: xr.Dataset, hist: xr.Dataset, sim: xr.Dataset, specs: dict[str, VariableSpec], units: dict[str, str], control: RunControl | None = None, seed: int = SEED, qa: list[QACheck] | None = None) -&gt; CellResult</span><span class="sig">dùng ở: adjust._evaluate_block, adjust._run_cell_and_evaluate</span></td><td>Chạy đủ bảy bước cho một khối. Đây là cửa vào của mọi phép hiệu chỉnh.</td><td>CellResult; ValueError hoặc lỗi của xsdba. Truyền <code class=k>qa</code> để giữ các mục kiểm tra khi có lỗi.</td></tr>
 <tr><td><code>adjust_trained</code><span class="sig">(plan: CellPlan, trained_obj: Any, *, sim: xr.Dataset, ref: xr.Dataset, hist: xr.Dataset, specs: dict[str, VariableSpec], units: dict[str, str], zeros: ZeroHandling | None = None, post_trained: tuple[tuple[MethodSpec, Any, dict[str, Any]], ...] | None = None, qa: list[QACheck] | None = None) -&gt; xr.Dataset</span><span class="sig">dùng ở: adjust._evaluate_block</span></td><td>Chạy lại bước 6 và 7 với đối tượng đã huấn luyện, dùng khi đánh giá để không phải huấn luyện lại.</td><td>Dataset scen; ValueError nếu thiếu đối tượng đã huấn luyện.</td></tr>
 <tr><td><code>_validate</code><span class="sig">(plan: CellPlan, specs: dict[str, VariableSpec], qa: list[QACheck]) -&gt; MethodSpec</span><span class="sig">dùng ở: adjust_trained, run_cell</span></td><td>Bước 1. Phương pháp có tồn tại, đúng họ, áp dụng được cho <code class=k>sim</code>, đủ số biến không.</td><td>MethodSpec; ValueError kèm fail <code class=k>method:&lt;target&gt;:invalid_family</code>, <code class=k>no_projection</code> hoặc <code class=k>min_vars</code>.</td></tr>
 <tr><td><code>_to_tensor</code><span class="sig">(ds: xr.Dataset, variables: tuple[str, ...], *, multivariate: bool, units: dict[str, str] | None = None) -&gt; xr.DataArray</span><span class="sig">dùng ở: adjust_trained, run_cell</span></td><td>Bước 2. Lấy một mảng cho phương pháp đơn biến, hoặc xếp nhiều biến dọc theo chiều <code class=k>multivar</code>.</td><td>DataArray.</td></tr>
-<tr><td><code>_inject_registry_defaults</code><span class="sig">(method: MethodSpec, variables: tuple[str, ...], specs: dict[str, VariableSpec], train_kws: dict[str, Any], adjust_kws: dict[str, Any]) -&gt; None</span><span class="sig">dùng ở: _fill_registry_defaults, _finalize</span></td><td>Điền các tham số bắt buộc mà người dùng bỏ trống (<code class=k>kind</code>, <code class=k>thresh</code>, <code class=k>cluster_thresh</code>, <code class=k>crd_dim</code>, <code class=k>base_kws_vars</code>) từ thông tin của biến.</td><td>Không trả về gì, sửa hai dict tham số; ValueError nếu cần ngưỡng mà biến không có.</td></tr>
-<tr><td><code>_fill_registry_defaults</code><span class="sig">(plan: CellPlan, method: MethodSpec, specs: dict[str, VariableSpec], ref_t: xr.DataArray, qa: list[QACheck], *, emit_sample_size_qa: bool = True) -&gt; tuple[dict[str, Any], dict[str, Any], Grouper]</span><span class="sig">dùng ở: adjust_trained, run_cell</span></td><td>Bước 3. Gộp tham số, tạo bộ chia nhóm và xét cỡ mẫu.</td><td>(tham số huấn luyện, tham số hiệu chỉnh, Grouper); ghi <code class=k>grouping:&lt;target&gt;:sample_size</code>.</td></tr>
+<tr><td><code>_fill_registry_defaults</code><span class="sig">(plan: CellPlan, method: MethodSpec, specs: dict[str, VariableSpec], ref_t: xr.DataArray, qa: list[QACheck], *, emit_sample_size_qa: bool = True) -&gt; tuple[dict[str, Any], dict[str, Any], Grouper]</span><span class="sig">dùng ở: adjust_trained, run_cell</span></td><td>Bước 3. Gộp tham số, đổi mọi danh sách <code class=k>nquantiles</code> thành mảng, tạo bộ chia nhóm và xét cỡ mẫu.</td><td>(tham số huấn luyện, tham số hiệu chỉnh, Grouper); ghi <code class=k>grouping:&lt;target&gt;:sample_size</code>; ValueError nếu <code class=k>nquantiles</code> sai.</td></tr>
 <tr><td><code>_preprocess</code><span class="sig">(ref_t: xr.DataArray, hist_t: xr.DataArray, *, plan: CellPlan, method: MethodSpec, spec: VariableSpec, units: dict[str, str], grouper: Grouper, train_kws: dict[str, Any], adjust_kws: dict[str, Any], qa: list[QACheck], seed: int, multivariate: bool) -&gt; tuple[xr.DataArray, xr.DataArray, ZeroHandling | None]</span><span class="sig">dùng ở: run_cell</span></td><td>Bước 4. Thêm nhiễu cho số 0, bật chỉnh tần suất ngày mưa có sẵn, gắn bộ chia nhóm vào đúng chỗ của từng họ phương pháp. Hai việc đầu chỉ làm với phương pháp đơn biến.</td><td>(ref, hist, ZeroHandling hoặc None); ghi <code class=k>preprocess:...</code>, <code class=k>adapt_freq:&lt;biến&gt;:applied</code> hoặc <code class=k>skipped</code>.</td></tr>
-<tr><td><code>_train</code><span class="sig">(method: MethodSpec, ref_t: xr.DataArray, hist_t: xr.DataArray, train_kws: dict[str, Any], *, seed: int = SEED) -&gt; tuple[Any | None, xr.Dataset | None]</span><span class="sig">dùng ở: run_cell</span></td><td>Bước 5. Huấn luyện với hạt giống cố định.</td><td>(đối tượng, Dataset); (None, None) với họ adjust_only.</td></tr>
+<tr><td><code>_blank_constant_groups</code><span class="sig">(da: xr.DataArray, group: str | Grouper) -&gt; xr.DataArray</span><span class="sig">dùng ở: _train</span></td><td>Để trống nhóm ngày (tháng, mùa) mà ở đó một biến không hề đổi, riêng từng trạm.</td><td>Mảng cùng cỡ.</td></tr>
+<tr><td><code>_train</code><span class="sig">(method: MethodSpec, ref_t: xr.DataArray, hist_t: xr.DataArray, train_kws: dict[str, Any], *, seed: int = SEED) -&gt; tuple[Any | None, xr.Dataset | None]</span><span class="sig">dùng ở: run_cell</span></td><td>Bước 5. Huấn luyện với hạt giống cố định. Với <code class=k>principal_components</code> thì bỏ trước các nhóm không đổi, vì một trạm như vậy làm hỏng cả lượt.</td><td>(đối tượng, Dataset); (None, None) với họ adjust_only.</td></tr>
 <tr><td><code>_has_string_non_time_coord</code><span class="sig">(da: xr.DataArray) -&gt; bool</span><span class="sig">dùng ở: _adjust</span></td><td>Hỏi mảng có tọa độ dạng chữ ngoài thời gian không, ví dụ mã trạm.</td><td>True hoặc False.</td></tr>
 <tr><td><code>_adjust_by_position</code><span class="sig">(trained: Any, sim_t: xr.DataArray, adjust_kws: dict[str, Any]) -&gt; xr.DataArray</span><span class="sig">dùng ở: _adjust</span></td><td>Tạm thay mã trạm bằng số thứ tự khi nội suy tuyến tính hoặc bậc ba, vì xarray không nội suy được dọc theo chữ.</td><td>Mảng scen, mã trạm được gắn lại.</td></tr>
-<tr><td><code>_adjust_mbcn</code><span class="sig">(trained: Any, ref_t: xr.DataArray, hist_t: xr.DataArray, sim_t: xr.DataArray, adjust_kws: dict[str, Any]) -&gt; xr.DataArray</span><span class="sig">dùng ở: _adjust</span></td><td>Gọi <code class=k>mbcn</code> cho <code class=k>sim</code> dài hoặc ngắn hơn kỳ hiệu chỉnh: nối thêm ngày trống để ba chuỗi dài bằng nhau rồi cắt lại. xsdba chọn ngày của <code class=k>sim</code> theo vị trí ngày trong <code class=k>ref</code>, nên không nối thì các ngày dư bị ghi số 0.</td><td>Mảng scen đúng các ngày của <code class=k>sim</code>; ngày thiếu một biến thì trống ở mọi biến. ValueError nếu chia nhóm mà độ dài khác nhau.</td></tr>
-<tr><td><code>_adjust</code><span class="sig">(method: MethodSpec, trained: Any | None, ref_t: xr.DataArray, hist_t: xr.DataArray, sim_t: xr.DataArray, adjust_kws: dict[str, Any], zeros: ZeroHandling | None, *, seed: int = SEED) -&gt; tuple[xr.DataArray, xr.DataArray]</span><span class="sig">dùng ở: adjust_trained, run_cell</span></td><td>Bước 6. Thêm nhiễu cho <code class=k>sim</code> nếu cần rồi gọi phương pháp.</td><td>(scen, sim đã dùng).</td></tr>
+<tr><td><code>_find_usable_days</code><span class="sig">(group: Grouper, ref_t: xr.DataArray, hist_t: xr.DataArray, sim_t: xr.DataArray) -&gt; xr.DataArray</span><span class="sig">dùng ở: _adjust_mbcn</span></td><td>Tìm những ngày và trạm mà <code class=k>mbcn</code> xếp hạng được: mọi biến phải có số và có ít nhất hai giá trị khác nhau trong cả ba chuỗi.</td><td>Mảng True/False (time, station).</td></tr>
+<tr><td><code>_adjust_mbcn</code><span class="sig">(trained: Any, ref_t: xr.DataArray, hist_t: xr.DataArray, sim_t: xr.DataArray, adjust_kws: dict[str, Any]) -&gt; xr.DataArray</span><span class="sig">dùng ở: _adjust</span></td><td>Gọi <code class=k>mbcn</code> cho <code class=k>sim</code> dài hoặc ngắn hơn kỳ hiệu chỉnh: nối thêm ngày trống để ba chuỗi dài bằng nhau rồi cắt lại. xsdba chọn ngày của <code class=k>sim</code> theo vị trí ngày trong <code class=k>ref</code>, nên không nối thì các ngày dư bị ghi số 0.</td><td>Mảng scen đúng các ngày của <code class=k>sim</code>; ngày thiếu một biến, hoặc trạm không xếp hạng được, thì trống ở mọi biến. ValueError nếu chia nhóm mà độ dài khác nhau.</td></tr>
+<tr><td><code>_adjust</code><span class="sig">(method: MethodSpec, trained: Any | None, ref_t: xr.DataArray, hist_t: xr.DataArray, sim_t: xr.DataArray, adjust_kws: dict[str, Any], zeros: ZeroHandling | None, *, seed: int = SEED) -&gt; tuple[xr.DataArray, xr.DataArray]</span><span class="sig">dùng ở: adjust_trained, run_cell</span></td><td>Bước 6. Thêm nhiễu cho <code class=k>sim</code> nếu cần rồi gọi phương pháp.</td><td>(scen, sim đã dùng); FloatingPointError nếu <code class=k>otc</code> gặp biến không đổi, thay vì để POT làm tắt Python.</td></tr>
 <tr><td><code>_finalize</code><span class="sig">(scen_t: xr.DataArray, *, plan: CellPlan, ref_t: xr.DataArray, hist_t: xr.DataArray, sim_t: xr.DataArray, specs: dict[str, VariableSpec], units: dict[str, str], zeros: ZeroHandling | None, multivariate: bool, qa: list[QACheck], fitted_post: tuple[tuple[MethodSpec, Any, dict[str, Any]], ...] | None = None) -&gt; tuple[xr.Dataset, dict[str, tuple[int, int]], tuple[tuple[MethodSpec, Any, dict[str, Any]], ...]]</span><span class="sig">dùng ở: adjust_trained, run_cell</span></td><td>Bước 7. Chạy hậu xử lý, tách biến, trả số 0 về chỗ cũ, gắn đơn vị, cắt theo giới hạn, đưa thời gian lên chiều đầu.</td><td>(scen, số giá trị bị cắt, các bước hậu xử lý đã huấn luyện); ghi <code class=k>post:...</code>, <code class=k>bounds:...</code>.</td></tr>
 </table></div>
 </div></details>
@@ -722,28 +728,28 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><code>list_methods</code><span class="sig">() -&gt; list[dict[str, Any]]</span><span class="sig">dùng ở: cli._cmd_methods</span></td><td>Liệt kê 14 phương pháp cho <code>bcflow methods</code> và ứng dụng web.</td><td>Danh sách dict chín khóa.</td></tr>
 </table></div>
 </div></details>
-<details><summary><code>grouping.py</code> · 7 hàm và lớp, 238 dòng</summary>
+<details><summary><code>grouping.py</code> · 8 hàm và lớp, 261 dòng</summary>
 <div id="m-grouping">
 <p>Chia nhóm tháng, mùa, ngày trong năm; tìm trục vĩ độ, kinh độ.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
 <tr><td><code>build_grouper</code><span class="sig">(spec: VariableSpec | str, *, window: int | None = None, pool_dims: tuple[str, ...] = ()) -&gt; Grouper</span><span class="sig">dùng ở: cell._fill_registry_defaults</span></td><td>Tạo bộ chia nhóm của xsdba từ tên nhóm, cửa sổ ngày và các chiều gộp.</td><td>Grouper.</td></tr>
 <tr><td><code>effective_samples</code><span class="sig">(group: str, window: int, n_years: int) -&gt; int</span><span class="sig">dùng ở: sample_size_qa</span></td><td>Ước lượng số mẫu trong một nhóm từ số năm và cửa sổ.</td><td>Số nguyên.</td></tr>
-<tr><td><code>count_quantiles</code><span class="sig">(nquantiles: Any) -&gt; int</span><span class="sig">dùng ở: adjust._quantile_count, cell._fill_registry_defaults, service._check_param</span></td><td>Đọc <code class=k>nquantiles</code>: số nguyên từ 1 trở lên hoặc danh sách mức trong 0 đến 1.</td><td>Số phân vị; ValueError nếu giá trị khác.</td></tr>
+<tr><td><code>count_quantiles</code><span class="sig">(nquantiles: Any) -&gt; int</span><span class="sig">dùng ở: adjust._quantile_count, cell._fill_registry_defaults, service._check_param</span></td><td>Đọc <code class=k>nquantiles</code>: số nguyên từ 1 trở lên hoặc danh sách mức tăng dần trong 0 đến 1.</td><td>Số phân vị; ValueError nếu giá trị khác.</td></tr>
+<tr><td><code>find_quantile_settings</code><span class="sig">(params: dict[str, Any]) -&gt; list[dict[str, Any]]</span><span class="sig">dùng ở: adjust._quantile_count, cell._fill_registry_defaults, service._check_param</span></td><td>Tìm mọi chỗ có thể đặt <code class=k>nquantiles</code> trong tham số: ngay ở ngoài, trong <code class=k>base_kws</code>, trong từng biến của <code class=k>base_kws_vars</code>.</td><td>Danh sách dict.</td></tr>
 <tr><td><code>sample_size_qa</code><span class="sig">(group: str, window: int, n_years: int, nquantiles: int, *, variable: str) -&gt; QACheck</span><span class="sig">dùng ở: cell._fill_registry_defaults</span></td><td>Xét nhóm có đủ mẫu cho số phân vị đã chọn không (cần khoảng 3 mẫu mỗi phân vị).</td><td>QACheck <code class=k>grouping:&lt;biến&gt;:sample_size</code> hoặc <code class=k>window_units</code>.</td></tr>
-<tr><td><code>resolve_latlon_dims</code><span class="sig">(da: xr.DataArray, lat_name: str, lon_name: str, qa: list[QACheck], *, source_label: str) -&gt; tuple[Hashable, Hashable]</span><span class="sig">dùng ở: extract.extract_nearest, loaders.open_grid_reference, regrid.check_model_extent, regrid.model_box, regrid.regrid_to_points</span></td><td>Tìm tên vĩ độ và kinh độ của một trường, ưu tiên tọa độ địa lý trước chỉ số lưới.</td><td>(tên vĩ độ, tên kinh độ); fail <code class=k>grid:&lt;nguồn&gt;:latlon_not_found</code> và ValueError nếu không thấy.</td></tr>
+<tr><td><code>resolve_latlon_dims</code><span class="sig">(da: xr.DataArray, lat_name: str, lon_name: str, qa: list[QACheck], *, source_label: str) -&gt; tuple[Hashable, Hashable]</span><span class="sig">dùng ở: extract.extract_nearest, loaders.open_grid_reference, regrid.check_model_extent, regrid.model_box, regrid.regrid_to_points</span></td><td>Tìm tên vĩ độ và kinh độ của một trường, ưu tiên tọa độ địa lý trước chỉ số lưới.</td><td>(tên vĩ độ, tên kinh độ); fail <code class=k>grid:&lt;nguồn&gt;:latlon_not_found</code> nêu trục nào thiếu, và ValueError.</td></tr>
 <tr><td><code>drop_extra_dims</code><span class="sig">(da: xr.DataArray, dims: Collection[Hashable], *, label: str) -&gt; xr.DataArray</span><span class="sig">dùng ở: extract.extract_nearest, loaders.open_grid_reference, regrid.regrid_to_points</span></td><td>Bỏ chiều phụ chỉ có một mức, ví dụ height.</td><td>Mảng còn đúng các chiều cần; ValueError nêu tên chiều có nhiều mức.</td></tr>
 <tr><td><code>_find</code><span class="sig">(available: dict[str, Hashable], declared: str, candidates: tuple[str, ...]) -&gt; Hashable | None</span><span class="sig">dùng ở: resolve_latlon_dims</span></td><td>Tìm một tên trong tệp, không phân biệt hoa thường.</td><td>Tên thật hoặc None.</td></tr>
 </table></div>
 </div></details>
-<details><summary><code>native.py</code> · 19 hàm và lớp, 221 dòng</summary>
+<details><summary><code>native.py</code> · 20 hàm và lớp, 251 dòng</summary>
 <div id="m-native">
 <p>Các phương pháp bcflow tự viết.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
 <tr><td><code>VarianceScaling</code><span class="sig">class(_NativeGrouped)</span></td><td>Chỉnh trung bình và độ lệch chuẩn theo nhóm (kiểu cộng); kiểu nhân chỉ chỉnh trung bình. Hợp với nhiệt độ.</td><td></td></tr>
 <tr><td><code>ParametricQuantileMapping</code><span class="sig">class(_NativeGrouped)</span></td><td>Ánh xạ qua phân phối chuẩn hoặc gamma, tham số tính theo mô-men.</td><td></td></tr>
 <tr><td><code>PowerTransformation</code><span class="sig">class(_NativeGrouped)</span></td><td>Phép lũy thừa cho mưa của Leander và Buishand (2007): a nhân sim mũ b.</td><td></td></tr>
-<tr><td><code>DynamicalOTC</code><span class="sig">class(dOTC)</span></td><td>Lớp <code class=k>dOTC</code> của xsdba, chỉ khác là cho phép <code class=k>sim</code> dài ngắn tùy ý.</td><td></td></tr>
-<tr><td><code>DynamicalOTC.adjust</code><span class="sig">(cls, ref, hist, sim, **kwargs) -&gt; xr.DataArray</span></td><td>Gọi <code class=k>dOTC.adjust</code> rồi xếp kết quả lại theo đúng các ngày của <code class=k>sim</code>; ngày thiếu số liệu để trống.</td><td>Mảng scen; ImportError nếu chưa cài POT.</td></tr>
+<tr><td><code>DynamicalOTC</code><span class="sig">class(dOTC)</span></td><td>Lớp <code class=k>dOTC</code> của xsdba, thêm hai điểm: ba chuỗi được dài ngắn khác nhau, và nhóm ngày không tính được thì để trống thay vì làm hỏng cả lượt chạy.</td><td></td></tr>
 <tr><td><code>_cv</code><span class="sig">(values: np.ndarray, exponent: float) -&gt; float</span><span class="sig">dùng ở: _parameters</span></td><td>Tính hệ số biến thiên của dữ liệu sau khi lũy thừa.</td><td>Số thực.</td></tr>
 <tr><td><code>_parameters</code><span class="sig">(ref: np.ndarray, hist: np.ndarray, method: str, kind: str, dist: str, thresh: float) -&gt; tuple[float, float, float, float]</span><span class="sig">dùng ở: _grouped_train</span></td><td>Tính bốn tham số của một nhóm tại một ô, tùy phương pháp: trung bình và độ lệch chuẩn, tham số gamma theo mô-men, hoặc hệ số và số mũ.</td><td>Bộ bốn số; toàn NaN nếu không có dữ liệu.</td></tr>
 <tr><td><code>_grouped_train</code><span class="sig">(ds: xr.Dataset, *, dim: str | list[str], method: str, kind: str, dist: str, thresh: float) -&gt; xr.Dataset</span><span class="sig">dùng ở: _NativeGrouped._fit</span></td><td>Chạy <code class=k>_parameters</code> cho mọi nhóm và mọi ô qua <code class=k>map_groups</code> của xsdba.</td><td>Dataset p1 đến p4.</td></tr>
@@ -758,6 +764,8 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><code>VarianceScaling._train</code><span class="sig">(cls, ref: xr.DataArray, hist: xr.DataArray, *, group: str | Grouper = 'time', kind: str = '+')</span></td><td>Huấn luyện variance_scaling.</td><td>Như <code class=k>_fit</code>.</td></tr>
 <tr><td><code>ParametricQuantileMapping._train</code><span class="sig">(cls, ref: xr.DataArray, hist: xr.DataArray, *, group: str | Grouper = 'time', kind: str = '+', dist: str | None = None, thresh: str | float = 0.0)</span></td><td>Chọn phân phối (chuẩn cho kiểu cộng, gamma cho kiểu nhân) và đổi ngưỡng ngày mưa.</td><td>Như <code class=k>_fit</code>; ValueError nếu <code class=k>dist</code> lạ.</td></tr>
 <tr><td><code>PowerTransformation._train</code><span class="sig">(cls, ref: xr.DataArray, hist: xr.DataArray, *, group: str | Grouper = 'time', kind: str = '*')</span></td><td>Huấn luyện power_transformation.</td><td>Như <code class=k>_fit</code>; ValueError nếu <code class=k>kind</code> khác "*".</td></tr>
+<tr><td><code>_select_group</code><span class="sig">(da: xr.DataArray, group: Grouper, label: int) -&gt; xr.DataArray</span><span class="sig">dùng ở: DynamicalOTC._adjust</span></td><td>Lấy các ngày của một nhóm, kèm những ngày mà cửa sổ gộp thêm vào.</td><td>Mảng ngắn hơn theo thời gian.</td></tr>
+<tr><td><code>DynamicalOTC._adjust</code><span class="sig">(cls, ref, hist, sim, *, group, pts_dim='multivar', **kwargs)</span></td><td>Tính riêng từng nhóm ngày. Trạm có biến trống hoặc chỉ mang một giá trị trong nhóm thì bị bỏ ra, vì xsdba báo lỗi cho mọi trạm hoặc POT làm tắt cả Python.</td><td>Mảng scen, chỗ bỏ ra thì trống; FloatingPointError nếu vẫn gặp phép chia cho 0.</td></tr>
 </table></div>
 </div></details>
 <details><summary><code>preprocess.py</code> · 7 hàm và lớp, 168 dòng</summary>
@@ -773,7 +781,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><code>clip_to_bounds</code><span class="sig">(ds: xr.Dataset, specs: Mapping[str, VariableSpec]) -&gt; tuple[xr.Dataset, list[QACheck], dict[str, tuple[int, int]]]</span><span class="sig">dùng ở: cell._finalize</span></td><td>Cắt giá trị về giới hạn vật lý của biến và đếm số giá trị bị cắt.</td><td>(Dataset, danh sách QACheck <code class=k>bounds:&lt;biến&gt;:ok</code> hoặc <code class=k>clipped</code>, số giá trị bị cắt theo biến).</td></tr>
 </table></div>
 </div></details>
-<details><summary><code>methods.py</code> · 14 hàm và lớp, 96 dòng</summary>
+<details><summary><code>methods.py</code> · 14 hàm và lớp, 105 dòng</summary>
 <div id="m-methods">
 <p>Nối tên phương pháp với lớp thực thi.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
@@ -788,9 +796,9 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><code>MethodSpec.registry_defaults</code><span class="sig">(self) -&gt; tuple[str, ...]</span></td><td>Tên các tham số bắt buộc mà bcflow tự điền từ thông tin của biến.</td><td>Tuple tên.</td></tr>
 <tr><td><code>MethodSpec.default_train_params</code><span class="sig">(self) -&gt; tuple[tuple[str, Any], ...]</span></td><td>Tham số huấn luyện mặc định của phương pháp.</td><td>Tuple cặp tên và giá trị.</td></tr>
 <tr><td><code>MethodSpec.default_adjust_params</code><span class="sig">(self) -&gt; tuple[tuple[str, Any], ...]</span></td><td>Tham số hiệu chỉnh mặc định của phương pháp.</td><td>Tuple cặp tên và giá trị.</td></tr>
-<tr><td><code>get_method</code><span class="sig">(name: str) -&gt; MethodSpec</span><span class="sig">dùng ở: adjust._check_post_steps, adjust._evaluate_block, adjust._validate_primary_method, cell._finalize, cell._validate, service._check_param và 2 nơi khác</span></td><td>Tìm một phương pháp theo tên.</td><td>MethodSpec; ValueError liệt kê các tên hợp lệ nếu không có.</td></tr>
+<tr><td><code>get_method</code><span class="sig">(name: str) -&gt; MethodSpec</span><span class="sig">dùng ở: adjust._check_post_steps, adjust._evaluate_block, adjust._validate_primary_method, cell._finalize, cell._validate, service._check_param và 3 nơi khác</span></td><td>Tìm một phương pháp theo tên.</td><td>MethodSpec; ValueError liệt kê các tên hợp lệ nếu không có.</td></tr>
 <tr><td><code>check_available</code><span class="sig">(spec: MethodSpec) -&gt; None</span><span class="sig">dùng ở: adjust._check_post_steps, adjust._validate_primary_method, cell._finalize, cell._validate, service._validate_method_entry, service._validate_post_steps</span></td><td>Kiểm tra gói tùy chọn (POT) đã cài chưa.</td><td>ValueError kèm lệnh cài nếu thiếu.</td></tr>
-<tr><td><code>get_accepted_params</code><span class="sig">(spec: MethodSpec, step: Literal['train', 'adjust']) -&gt; set[str] | None</span><span class="sig">dùng ở: service._check_param</span></td><td>Đọc chữ ký của lớp thực thi để biết <code class=k>train_params</code> hoặc <code class=k>adjust_params</code> được chứa tên nào.</td><td>Tập tên; None nếu phương pháp nhận mọi tên.</td></tr>
+<tr><td><code>get_accepted_params</code><span class="sig">(spec: MethodSpec, step: Literal['train', 'adjust'], params: dict[str, Any] | None = None) -&gt; set[str] | None</span><span class="sig">dùng ở: service._check_param</span></td><td>Đọc chữ ký của lớp thực thi để biết <code class=k>train_params</code> hoặc <code class=k>adjust_params</code> được chứa tên nào. Có <code class=k>group</code> dạng chữ thì <code class=k>window</code> và <code class=k>add_dims</code> cũng hợp lệ.</td><td>Tập tên; None nếu phương pháp nhận mọi tên.</td></tr>
 </table></div>
 </div></details>
 <h3>Chấm điểm, ghi, đọc lại</h3>
@@ -877,7 +885,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </div></details>
 </section>
 <section id="recipes"><h2>8. Mở rộng: năm công thức đã làm thử</h2>
-<p>Mỗi công thức dưới đây được áp lên một bản sao của mã nguồn, qua ruff, rồi chạy kiểm thử. Dấu <code class=k>+</code> là dòng thêm, dấu <code class=k>-</code> là dòng bỏ, dấu <code class=k>…</code> là đoạn không đổi.</p>
+<p>Mỗi công thức dưới đây được áp lên một bản sao của mã nguồn, qua ruff, rồi chạy kiểm thử. Tệp phép thử nào đổi sau lần rà chéo thì đã chạy lại trên mã hiện tại; các tệp khác giữ kết quả ở commit <code class=k>3b42032</code>. Dấu <code class=k>+</code> là dòng thêm, dấu <code class=k>-</code> là dòng bỏ, dấu <code class=k>…</code> là đoạn không đổi.</p>
 <h3>Thêm một phương pháp</h3>
 <p>Ví dụ: căn theo trung vị của từng tháng. Phương pháp đơn giản theo nhóm chỉ cần ba chỗ trong <code class=k>native.py</code> và một mục trong danh mục. <code class=k>summary</code> phải trùng dòng đầu của docstring; có phép thử canh điều này.</p>
 <p class="lead"><code class=k>src/bcflow/native.py</code>:</p>
@@ -946,7 +954,7 @@ def test_median_scaling_moves_the_median_of_every_month():
         return ds["tmax"].groupby("time.month").median()
 
     np.testing.assert_allclose(monthly(result.scen), monthly(ref))</pre>
-<p><strong>Đã thử:</strong> chạy phép thử của phần lõi và ứng dụng web trên bản sao: 760 đạt, 7 bỏ qua, 8 không đạt. Những phép thử cũ dưới đây so với danh sách 14 phương pháp cố định, nên phải cập nhật cùng lúc:</p>
+<p><strong>Đã thử:</strong> chạy phép thử của phần lõi và ứng dụng web trên bản sao: 884 đạt, 10 bỏ qua, 8 không đạt. Những phép thử cũ dưới đây so với danh sách 14 phương pháp cố định, nên phải cập nhật cùng lúc:</p>
 <ul><li><code>tests/test_discovery.py::test_discovery_is_stdlib_only</code></li><li><code>tests/test_discovery.py::test_discovery_metadata_matches_real_registry</code></li><li><code>tests/test_methods_registry.py::test_all_catalog_methods_resolve_to_catalog_classes</code></li><li><code>tests/test_web_app.py::test_configure_methods_expander_renders_badges_with_alt</code></li><li><code>tests/test_web_app.py::test_methods_table_frame_surfaces_family_variables_projection_and_extras</code></li></ul>
 <ul><li>Phương pháp có sẵn trong <code class=k>xsdba.adjustment</code> thì không cần viết lớp: chỉ thêm mục trong danh mục với <code class=k>class_name</code> của nó.</li><li>Phương pháp cần thêm gói thì đặt <code class=k>extra</code>, và thêm nhánh vào <code class=k>methods.check_available</code>.</li><li>Thêm một dòng vào bảng phương pháp trong <code class=k>docs/user-guide/cli.md</code> và một mục trong <code class=k>CHANGELOG.md</code>.</li></ul>
 <h3>Thêm một biến</h3>
@@ -962,7 +970,7 @@ def test_median_scaling_moves_the_median_of_every_month():
 <pre> # Must list the same names as variables.VARIABLES (guarded by a test).
 -VariableName = Literal["precip", "tmax", "tmin", "wind", "solar", "humidity"]
 +VariableName = Literal["precip", "tmax", "tmin", "tmean", "wind", "solar", "humidity"]</pre>
-<p><strong>Đã thử:</strong> chạy phép thử của phần lõi và ứng dụng web trên bản sao: 765 đạt, 7 bỏ qua, 1 không đạt. Phép thử cũ dưới đây dùng đúng tên <code class=k>tmean</code> làm biến tự khai, nên phải đổi sang tên khác:</p>
+<p><strong>Đã thử:</strong> chạy phép thử của phần lõi và ứng dụng web trên bản sao: 889 đạt, 10 bỏ qua, 1 không đạt. Phép thử cũ dưới đây dùng đúng tên <code class=k>tmean</code> làm biến tự khai, nên phải đổi sang tên khác:</p>
 <ul><li><code>tests/test_pipeline_e2e.py::test_custom_variables_runs_end_to_end</code></li></ul>
 <h3>Thêm một chỉ số đánh giá</h3>
 <p>Khai giá trị lý tưởng trong <code class=k>IDEAL</code> và cách tính trong <code class=k>_metrics</code>. Hai chỗ phải cùng tên. Bảng kết quả, tệp CSV và ứng dụng web tự nhận chỉ số mới.</p>
@@ -1008,7 +1016,7 @@ def test_iqr_bias_stays_finite_where_most_days_are_dry():
     dry[::10] = 5.0
     table = evaluate(series(dry), series(dry + 1.0), series(dry)).set_index("metric")
     assert np.isfinite(table.loc["iqr_bias", ["raw", "corrected"]].to_numpy(dtype=float)).all()</pre>
-<p><strong>Đã thử:</strong> chạy phép thử của phần lõi và ứng dụng web trên bản sao: 768 đạt, 7 bỏ qua, 0 không đạt. Không phép thử cũ nào phải sửa.</p>
+<p><strong>Đã thử:</strong> chạy phép thử của phần lõi và ứng dụng web trên bản sao: 892 đạt, 10 bỏ qua, 0 không đạt. Không phép thử cũ nào phải sửa.</p>
 <div class="note"><p>Bản đầu của ví dụ này là một tỷ số, và phép thử có sẵn đã bắt lỗi ngay. Ở nơi ít mưa, khoảng tứ phân vị bằng 0 nên phép chia ra vô cực. Khi mẫu số có thể bằng 0, hãy dùng hiệu số.</p></div>
 <h3>Thêm một mục kiểm tra</h3>
 <p>Tên theo mẫu <code class=k>loại:&lt;biến&gt;:kết_quả</code>. <code class=k>warn</code> khi kết quả vẫn dùng được, <code class=k>fail</code> khi không. Ghi mọi con số vào <code class=k>context</code> để chương trình khác đọc được.</p>
@@ -1067,7 +1075,7 @@ def test_rain_maximum_warns_above_twice_the_observed_one(wettest, status):
 
 def test_rain_maximum_needs_rain():
     assert check_rain_maximum({"tmax": None}) is None</pre>
-<p><strong>Đã thử:</strong> chạy phép thử của phần lõi và ứng dụng web trên bản sao: 769 đạt, 7 bỏ qua, 0 không đạt. Không phép thử cũ nào phải sửa.</p>
+<p><strong>Đã thử:</strong> chạy phép thử của phần lõi và ứng dụng web trên bản sao: 893 đạt, 10 bỏ qua, 0 không đạt. Không phép thử cũ nào phải sửa.</p>
 <div class="note"><p>Đọc các phần không chắc có bằng <code class=k>.get(...)</code>. Bản đầu của ví dụ này viết thẳng <code class=k>rain["hist_eval"]</code> và làm hỏng bảy phép thử, vì kết quả đưa vào có thể thiếu phần đó.</p></div>
 <h3>Thêm một lệnh</h3>
 <p>Viết hàm <code class=k>_cmd_&lt;tên&gt;</code> trả về mã thoát, thêm vào <code class=k>_COMMANDS</code>, khai báo tham số trong <code class=k>_build_parser</code>. Nạp thư viện nặng bên trong hàm, không nạp ở đầu tệp.</p>
@@ -1113,7 +1121,7 @@ def test_runs_lists_a_finished_run(tmp_path, capsys):
 
     assert main(["runs", str(tmp_path), "--json"]) == 0
     assert [r["variables"] for r in json.loads(capsys.readouterr().out)] == [{"tmax": "ok"}]</pre>
-<p><strong>Đã thử:</strong> chạy phép thử của phần lõi và ứng dụng web trên bản sao: 767 đạt, 7 bỏ qua, 0 không đạt. Không phép thử cũ nào phải sửa.</p>
+<p><strong>Đã thử:</strong> chạy phép thử của phần lõi và ứng dụng web trên bản sao: 891 đạt, 10 bỏ qua, 0 không đạt. Không phép thử cũ nào phải sửa.</p>
 <p class="lead"><code>bcflow runs outputs</code> in ra (năm dòng đầu), trên thư mục kết quả thử:</p>
 <pre class="out">2026-12-25T03:29:27+07:00  ok         precip, tmax
 2026-12-25T03:28:28+07:00  ok         precip, tmax
@@ -1201,10 +1209,10 @@ def test_runs_lists_a_finished_run(tmp_path, capsys):
 <tr><td><code>regrid:&lt;biến&gt;:&lt;hist|sim&gt;:outside_grid</code></td><td>warn</td><td><a href="#m-regrid"><code class=k>regrid.check_model_extent</code></a></td></tr>
 <tr><td><code class=k>resources:&lt;nhãn&gt;:memory</code></td><td>warn</td><td><a href="#m-adjust"><code class=k>adjust._run_grid</code></a></td></tr>
 <tr><td><code>stations:&lt;biến&gt;:&lt;missing_file|missing_column&gt;</code></td><td>warn</td><td><a href="#m-loaders"><code class=k>loaders._warn_skipped</code></a></td></tr>
+<tr><td><code>stations:&lt;biến&gt;:&lt;no_date|not_numeric&gt;</code></td><td>warn</td><td><a href="#m-loaders"><code class=k>loaders.load_station_variable</code></a></td></tr>
 <tr><td><code class=k>stations:&lt;biến&gt;:loaded</code></td><td>pass</td><td><a href="#m-loaders"><code class=k>loaders.load_station_variable</code></a></td></tr>
 <tr><td><code class=k>stations:&lt;biến&gt;:minus_99</code></td><td>warn, fail</td><td><a href="#m-loaders"><code class=k>loaders.load_station_variable</code></a></td></tr>
 <tr><td><code class=k>stations:&lt;biến&gt;:none_loaded</code></td><td>fail</td><td><a href="#m-loaders"><code class=k>loaders.load_station_variable</code></a></td></tr>
-<tr><td><code class=k>stations:&lt;biến&gt;:not_numeric</code></td><td>warn</td><td><a href="#m-loaders"><code class=k>loaders.load_station_variable</code></a></td></tr>
 <tr><td><code>target:&lt;target&gt;:station_intersection</code></td><td>warn, fail</td><td><a href="#m-adjust"><code>adjust._intersect_target_station_data</code></a></td></tr>
 <tr><td><code class=k>target:&lt;target&gt;:time_intersection</code></td><td>fail</td><td><a href="#m-adjust"><code>adjust._intersect_target_station_data</code></a></td></tr>
 <tr><td><code class=k>targets:&lt;biến&gt;:correction_ignored</code></td><td>warn</td><td><a href="#m-adjust"><code class=k>adjust.check_replaced_correction</code></a></td></tr>
@@ -1233,17 +1241,17 @@ def test_runs_lists_a_finished_run(tmp_path, capsys):
 <path class="grid" d="M62.0,24.0L744.0,24.0"/><text x="56" y="28" text-anchor="end">300</text>
 <text x="4" y="12" text-anchor="start">phép thử</text>
 <text x="111" y="258" text-anchor="middle">thuật toán</text>
-<rect class="f1" x="89.7" y="137.8" width="42.0" height="102.2"/>
-<text x="111" y="134" text-anchor="middle">142</text>
+<rect class="f1" x="89.7" y="118.3" width="42.0" height="121.7"/>
+<text x="111" y="114" text-anchor="middle">169</text>
 <text x="208" y="258" text-anchor="middle">số liệu</text>
-<rect class="f1" x="187.1" y="173.0" width="42.0" height="67.0"/>
-<text x="208" y="169" text-anchor="middle">93</text>
+<rect class="f1" x="187.1" y="119.8" width="42.0" height="120.2"/>
+<text x="208" y="116" text-anchor="middle">167</text>
 <text x="306" y="258" text-anchor="middle">điều phối</text>
-<rect class="f1" x="284.6" y="80.2" width="42.0" height="159.8"/>
-<text x="306" y="76" text-anchor="middle">222</text>
+<rect class="f1" x="284.6" y="79.4" width="42.0" height="160.6"/>
+<text x="306" y="75" text-anchor="middle">223</text>
 <text x="403" y="258" text-anchor="middle">cấu hình, lệnh</text>
-<rect class="f1" x="382.0" y="161.5" width="42.0" height="78.5"/>
-<text x="403" y="158" text-anchor="middle">109</text>
+<rect class="f1" x="382.0" y="143.5" width="42.0" height="96.5"/>
+<text x="403" y="140" text-anchor="middle">134</text>
 <text x="500" y="258" text-anchor="middle">chấm, ghi, đọc</text>
 <rect class="f1" x="479.4" y="209.0" width="42.0" height="31.0"/>
 <text x="500" y="205" text-anchor="middle">43</text>
@@ -1257,41 +1265,41 @@ def test_runs_lists_a_finished_run(tmp_path, capsys):
 </svg>
 <!-- /chart -->
 <figcaption>Một phép thử chạy với nhiều bộ tham số thì đếm mỗi bộ một lần. Cột cuối canh tài liệu và quy trình làm việc, không kiểm phần tính toán.</figcaption></figure>
-<p>Lần chạy đầy đủ gần nhất trên nhánh này: 954 đạt, 7 bỏ qua, 0 không đạt. Bỏ qua gồm một phép thử chỉ dành cho Linux và sáu phép thử của <code class=k>dotc</code> cần gói <code class=k>POT</code>.</p>
+<p>Lần chạy đầy đủ gần nhất: 1078 đạt, 10 bỏ qua, 0 không đạt. Bỏ qua gồm một phép thử chỉ dành cho Linux và 9 phép thử của <code class=k>dotc</code>, <code class=k>otc</code> cần gói <code class=k>POT</code>.</p>
 <p class="lead">Ba lệnh phải qua trước khi nộp:</p>
 <pre># Windows, trong thư mục dự án
 $env:PYTHONPATH = 'src'
 .venv-windows\Scripts\python.exe -m pytest -q -p no:cacheprovider
 uvx ruff check src app tests scripts
 .venv-windows\Scripts\python.exe -B scripts/lint_harness.py</pre>
-<ul><li>Trong git worktree, thiếu <code class=k>PYTHONPATH=src</code> thì phép thử nạp bản bcflow ở nhánh chính, không phải bản bạn vừa sửa.</li><li>Chạy cả bộ bằng một tiến trình khá lâu. Chia theo tệp và chạy song song thì còn khoảng 4 đến 7 phút.</li><li>Muốn chạy sáu phép thử của <code class=k>dotc</code>: cài thêm <code class=k>POT</code> vào môi trường đó.</li></ul>
+<ul><li>Trong git worktree, thiếu <code class=k>PYTHONPATH=src</code> thì phép thử nạp bản bcflow ở nhánh chính, không phải bản bạn vừa sửa.</li><li>Chạy cả bộ bằng một tiến trình khá lâu. Chia theo tệp và chạy song song thì còn khoảng 4 đến 7 phút.</li><li>Muốn chạy 9 phép thử của <code class=k>dotc</code> và <code class=k>otc</code>: cài thêm <code class=k>POT</code> vào môi trường đó.</li></ul>
 <details><summary>Mở danh sách 35 tệp kiểm thử của phần lõi và ứng dụng web</summary>
 <div class="wide"><table class="t"><tr><th>Tệp <code class=k>tests/test_….py</code></th><th>Số phép thử</th><th>Kiểm điều gì</th></tr>
-<tr><td><code class=k>cell_contract</code></td><td>69</td><td>Bảy bước của <code class=k>run_cell</code>, từng họ phương pháp, <code class=k>sim</code> dài ngắn khác nhau</td></tr>
+<tr><td><code class=k>cell_contract</code></td><td>96</td><td>Bảy bước của <code class=k>run_cell</code>, từng họ phương pháp, <code class=k>sim</code> dài ngắn khác nhau</td></tr>
 <tr><td><code class=k>cli_progress_bar</code></td><td>12</td><td>Thanh tiến độ trong cửa sổ lệnh</td></tr>
-<tr><td><code class=k>config_schema</code></td><td>47</td><td>Cấu hình sai bị từ chối trước khi mở số liệu</td></tr>
+<tr><td><code class=k>config_schema</code></td><td>50</td><td>Cấu hình sai bị từ chối trước khi mở số liệu</td></tr>
 <tr><td><code class=k>coverage</code></td><td>8</td><td>Cảnh báo trạm thiếu ngày, kỳ hiệu chỉnh ngắn</td></tr>
 <tr><td><code class=k>discovery</code></td><td>10</td><td>Danh mục phương pháp khớp với lớp thật; nạp gói không kéo theo thư viện nặng</td></tr>
 <tr><td><code class=k>evaluate</code></td><td>15</td><td>Từng chỉ số, trên chuỗi có đáp án biết trước</td></tr>
-<tr><td><code class=k>extract</code></td><td>16</td><td>Ô gần nhất, kinh độ 0 đến 360, ô trống</td></tr>
+<tr><td><code class=k>extract</code></td><td>19</td><td>Ô gần nhất, kinh độ 0 đến 360, ô trống</td></tr>
 <tr><td><code class=k>grid_reference</code></td><td>15</td><td>Chạy trên lưới quan trắc, từ cấu hình tới tệp</td></tr>
 <tr><td><code class=k>grouping</code></td><td>21</td><td>Chia nhóm và cảnh báo cỡ mẫu</td></tr>
-<tr><td><code class=k>loaders_qa</code></td><td>27</td><td>Đọc tệp trạm và mọi lỗi hay gặp</td></tr>
+<tr><td><code class=k>loaders_qa</code></td><td>29</td><td>Đọc tệp trạm và mọi lỗi hay gặp</td></tr>
 <tr><td><code class=k>methods_registry</code></td><td>4</td><td>Tên phương pháp, tham số, gói cài thêm</td></tr>
 <tr><td><code class=k>multivariate_targets</code></td><td>25</td><td>Sửa nhiều biến cùng lúc, từ cấu hình tới tệp</td></tr>
 <tr><td><code class=k>native_methods</code></td><td>12</td><td>Các phương pháp bcflow tự viết</td></tr>
 <tr><td><code class=k>optimizations</code></td><td>13</td><td>Tệp báo dừng, cắt năm thừa, dùng lại nhóm tiến trình</td></tr>
-<tr><td><code class=k>parallel_grid</code></td><td>28</td><td>Nhiều tiến trình cho kết quả giống một tiến trình</td></tr>
+<tr><td><code class=k>parallel_grid</code></td><td>29</td><td>Nhiều tiến trình cho kết quả giống một tiến trình</td></tr>
 <tr><td><code class=k>periods</code></td><td>12</td><td>Kỳ hiệu chỉnh và kỳ kiểm chứng</td></tr>
 <tr><td><code class=k>pipeline_e2e</code></td><td>25</td><td>Chạy trọn trên dữ liệu thử, xem kết quả có đúng hướng không</td></tr>
 <tr><td><code class=k>precip_frequency</code></td><td>16</td><td>Tổng mưa và tỷ lệ ngày mưa sau khi sửa</td></tr>
 <tr><td><code class=k>preprocess</code></td><td>10</td><td>Ngày không mưa, tần suất ngày mưa, giới hạn</td></tr>
 <tr><td><code class=k>progress</code></td><td>23</td><td>Sự kiện, dừng giữa chừng, Ctrl+C</td></tr>
-<tr><td><code class=k>regrid</code></td><td>20</td><td>Từng cách nội suy, trên trường có đáp án biết trước</td></tr>
+<tr><td><code class=k>regrid</code></td><td>89</td><td>Từng cách nội suy, trên trường có đáp án biết trước</td></tr>
 <tr><td><code class=k>resources</code></td><td>49</td><td>Chọn số tiến trình theo CPU và RAM</td></tr>
 <tr><td><code class=k>resources_estimate</code></td><td>32</td><td>Ước lượng RAM khi có nhiều biến</td></tr>
 <tr><td><code class=k>results</code></td><td>9</td><td>Đọc lại thư mục kết quả</td></tr>
-<tr><td><code class=k>service_cli</code></td><td>50</td><td>Mọi lệnh ở chế độ JSON, mã thoát, kiểm tra cấu hình</td></tr>
+<tr><td><code class=k>service_cli</code></td><td>72</td><td>Mọi lệnh ở chế độ JSON, mã thoát, kiểm tra cấu hình</td></tr>
 <tr><td><code class=k>temperature_order</code></td><td>3</td><td>Kiểm tmax so với tmin</td></tr>
 <tr><td><code class=k>timeaxis</code></td><td>6</td><td>Trục ngày chung, lịch 360 ngày, lịch không năm nhuận</td></tr>
 <tr><td><code class=k>units</code></td><td>16</td><td>Đổi đơn vị và báo lỗi đơn vị</td></tr>
@@ -1548,6 +1556,6 @@ uvx ruff check src app tests scripts
 </div>
 <section id="certainty"><h2>13. Chắc đến đâu</h2>
 <ul><li><strong>Chắc:</strong> danh sách hàm, chữ ký, số dòng, quan hệ nạp module và tên mục kiểm tra. Tất cả đọc từ cây cú pháp của mã nguồn khi tạo trang; thiếu hoặc thừa một hàm thì trang không tạo được.</li><li><strong>Chắc:</strong> năm công thức mở rộng chạy được, vì đã làm thật trên bản sao.</li><li><strong>Khá chắc:</strong> phần mô tả từng hàm. Chúng được viết tay sau khi đọc mã. Soát lại ngẫu nhiên 38 hàm không thấy chỗ sai; phần còn lại chưa có ai soát lần hai.</li><li><strong>Chưa chắc:</strong> tỷ lệ thời gian. Số liệu thật, nhiều ô hơn hoặc phương pháp khác sẽ cho tỷ lệ khác.</li></ul>
-<p>Trang ứng với mã nguồn của nhánh ghi ở đầu trang. Sửa mã thì tên hàm và số dòng ở đây cũ đi; mã nguồn luôn là nơi đúng nhất.</p>
+<p>Trang ứng với bản mã nguồn ghi ở đầu trang. Sửa mã thì tên hàm và số dòng ở đây cũ đi; mã nguồn luôn là nơi đúng nhất.</p>
 </section>
 </body></html>

@@ -1,5 +1,6 @@
 {
   "report_inputs": {
+    "data/cost.csv": "a0095df28f8b8574235e9c38adbe484ef1fc0e9d3c50aed7b5eb4e5ca7cd96b1",
     "data/cycle.csv": "4aea6ca73c9c7926f4d12e277248490847f2c1e5a529273ddb2a546d3dbf2388",
     "data/interp.csv": "3a83edf8151202b8392a07371e7e545fe4ed63e3d4dfabefea91a084000df0f0",
     "data/inverted.csv": "350c6e7f41efe293131816fe51793afcc259cf17172182532f741feebbacab92",
@@ -10,7 +11,7 @@
     "data/month_precip.csv": "46606bbebaa9f3d7aaca867ad22fa8cbb52c4f38c511fbe052336ea60b30aea8",
     "data/month_tmax.csv": "0fd6df0f9668ad419744065b98b10d0f3e974b5fb6514d23c975d3b9ecc7ad1a",
     "data/month_tmin.csv": "e02bbe294ecaa14dc421a1bffe66eacc41bac7a8f139dce3907be055a5ca72e3",
-    "data/multi.csv": "cb769bd52a8ef347ac0fd9115bd455d8e36c03619010aa6aa3688877009c1368",
+    "data/multi.csv": "f5ed8201c62cd841d6d1599c9f45540fab571eb90399a0e93bbee309c5276982",
     "data/post.csv": "a66dedb09be32cf6b4e737ded2fc5d34ac2963e85362f2fde2ebb67fe42df035",
     "data/quantile_precip.csv": "7f3d4c4a37a80bce927dd7928a9cdfb4be133060583d6ddb930f232e7cd4ef1e",
     "data/ram.csv": "531a889e35c1aeb650ea7b443fa71e255eaaff9ecf0cd3daaecf059412ee4948",

@@ -40,7 +40,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </style></head><body>
 <p class="pages">Bộ báo cáo bcflow: <a href="../su-dung/report.html">Sử dụng</a> · <strong>Dòng lệnh</strong> · <a href="../python-api/report.html">Python API</a> · <a href="../ham-phat-trien/report.html">Hàm phát triển</a></p>
 <h1>bcflow: dòng lệnh, kèm kết quả chạy thật</h1>
-<p class="meta">Viết ngày 25/12/2026, theo bcflow 0.4.0, nhánh <code class=k>fix/audit-findings</code> (trên commit <code class=k>342cadf</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật. Thư mục chạy thử được ghi gọn là <code class=k>D:\thu-bcflow</code>.</p>
+<p class="meta">Viết ngày 25/12/2026, theo bcflow 0.4.0 cộng các thay đổi chưa phát hành tính đến ngày đó (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật. Thư mục chạy thử được ghi gọn là <code class=k>D:\thu-bcflow</code>.</p>
 <div class="answer">
 <p><strong>Kết luận.</strong> bcflow có năm lệnh: <code class=k>inspect</code>, <code class=k>validate</code>, <code class=k>run</code>, <code class=k>methods</code> và <code class=k>schema</code>. Chương trình khác chỉ cần đọc hai thứ: mã thoát, và dòng JSON cuối cùng của <code>run --json</code>.</p>
 <p>Trong lượt chạy thật 287 ô, ba biến, <span data-src="data/share.csv" data-row="1" data-col="percent">58</span>% thời gian là học và sửa. <code class=k>validate</code> mất khoảng <span data-src="data/commands.csv" data-row="6" data-col="seconds">4,0</span> giây, phần lớn để nạp thư viện, nên cứ chạy trước mỗi lần <code class=k>run</code>.</p>
