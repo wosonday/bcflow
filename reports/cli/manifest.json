@@ -1,0 +1,8 @@
+{
+  "report_inputs": {
+    "data/commands.csv": "85401b81956756e0e419df3b9d317749bffdd109b9046f0e8dbd039044de95bf",
+    "data/share.csv": "989e14f004fb4ce51fab730690ee537e93d86a2ae9e4db9470dbbb929941589d",
+    "data/stage_chart.csv": "fe0675fe25eee98bfcc21c41f6080fbd099fd1a915ddb9742cfdce3673ddaf98",
+    "data/stages.csv": "d516028c60a0ca56b241d80ef2201eac7764ddd5705e386788b02e69e40204d2"
+  }
+}

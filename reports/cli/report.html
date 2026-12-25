@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bcflow: dòng lệnh, kèm kết quả chạy thật</title>
+<style>
+:root{--surface:#fff;--ink:#191919;--muted:#666;--rule:#e7e7e7;--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--warn:#fbb315;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--surface:#191919;--ink:#efefef;--muted:#9c9c9c;--rule:#303030;--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05}}
+body{background:var(--surface);color:var(--ink);font:16px/1.6 system-ui,"Segoe UI",sans-serif;max-width:820px;margin:0 auto;padding:24px 16px}
+h1{font-size:1.5rem;line-height:1.3} h2{font-size:1.1rem;margin:2rem 0 .5rem;border-bottom:1px solid var(--rule)} h3{font-size:1rem;margin:1.5rem 0 0}
+.fake,.answer{border:1px solid var(--rule);border-radius:6px;padding:8px 12px} .fake{border-color:var(--warn)} .answer p{margin:.3rem 0}
+figure{margin:.5rem 0 1rem;break-inside:avoid;overflow-x:auto} figcaption{color:var(--muted)}
+svg{display:block;width:100%;min-width:560px;height:auto;font-size:12px;fill:var(--muted)} path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.grid{stroke:var(--rule)} .axis{stroke:var(--muted)} .ref{stroke:var(--ink);stroke-dasharray:4 4}
+.line{stroke-width:2} .dot{stroke-width:6;opacity:.6}
+.s1{stroke:var(--c1)} .s2{stroke:var(--c2)} .s3{stroke:var(--c3)} .s4{stroke:var(--c4)}
+.line.s2{stroke-dasharray:7 4} .line.s3{stroke-dasharray:1 5;stroke-width:3} .line.s4{stroke-dasharray:12 4 1 4}
+.f1{fill:var(--c1)} .f2{fill:var(--c2)} .f3{fill:var(--c3)} .f4{fill:var(--c4)}
+.key{display:flex;flex-wrap:wrap;gap:2px 18px;margin:.3rem 0} .key i{display:inline-block;width:28px;margin:0 6px 4px 0;border-top:3px solid} .key .bar,.key .scatter{width:12px;border-top-width:12px;margin-bottom:-1px}
+.key .k1{border-color:var(--c1)} .key .k2{border-color:var(--c2)} .key .k3{border-color:var(--c3)} .key .k4{border-color:var(--c4)} .key .line.k2,.key .line.k4{border-top-style:dashed} .key .line.k3{border-top-style:dotted}
+table{border-collapse:collapse;width:100%} td,th{border-bottom:1px solid var(--rule);padding:4px 8px;text-align:right} td:first-child,th:first-child{text-align:left}
+:root{--code:#f6f6f4;--note:#b7791f}
+@media (prefers-color-scheme:dark){:root{--code:#222;--note:#fbb315}}
+body{max-width:940px}
+h2{margin-top:2.6rem;font-size:1.25rem} h3{font-size:1.05rem;margin-top:1.8rem} h4{font-size:1rem;margin:1.3rem 0 .2rem}
+.pages,.meta{color:var(--muted);margin:.2rem 0} .pages strong{color:var(--ink)}
+a{color:var(--c1)} 
+.toc{border:1px solid var(--rule);border-radius:6px;padding:6px 12px;margin:1rem 0} .toc ol{margin:.2rem 0;columns:2;column-gap:32px} .toc li{break-inside:avoid}
+code,pre{font-family:Consolas,"Cascadia Mono",Menlo,monospace}
+code{background:var(--code);border-radius:3px;padding:0 .25em;font-size:.92em;overflow-wrap:anywhere} code.k{white-space:nowrap}
+pre{background:var(--code);border:1px solid var(--rule);border-radius:6px;padding:8px 12px;overflow-x:auto;font-size:13px;line-height:1.5;margin:.5rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
+pre.out{border-left:3px solid var(--c3)} pre.err{border-left:3px solid var(--c2)}
+.lead{color:var(--muted);font-size:.9rem;margin:.6rem 0 -.3rem}
+.wide{overflow-x:auto;margin:.6rem 0 1rem}
+table.t{font-size:.93rem} table.t td,table.t th{text-align:left;vertical-align:top} table.t th{white-space:nowrap}
+table.t td:first-child{min-width:7.5em}
+table.f td:first-child{width:36%} table.f .sig{display:block;color:var(--muted);font-size:.86em;margin-top:2px;overflow-wrap:anywhere}
+.note{border-left:3px solid var(--note);padding:.1rem 0 .1rem 12px;margin:.8rem 0} .note p{margin:.3rem 0}
+.tag{display:inline-block;border:1px solid var(--rule);border-radius:999px;padding:0 8px;font-size:.82em;color:var(--muted)}
+img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
+@media (max-width:640px){.toc ol{columns:1}}
+</style></head><body>
+<p class="pages">Bộ báo cáo bcflow: <a href="../su-dung/report.html">Sử dụng</a> · <strong>Dòng lệnh</strong> · <a href="../python-api/report.html">Python API</a> · <a href="../ham-phat-trien/report.html">Hàm phát triển</a></p>
+<h1>bcflow: dòng lệnh, kèm kết quả chạy thật</h1>
+<p class="meta">Viết ngày 25/12/2026, theo bcflow 0.4.0, nhánh <code class=k>fix/audit-findings</code> (trên commit <code class=k>342cadf</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật. Thư mục chạy thử được ghi gọn là <code class=k>D:\thu-bcflow</code>.</p>
+<div class="answer">
+<p><strong>Kết luận.</strong> bcflow có năm lệnh: <code class=k>inspect</code>, <code class=k>validate</code>, <code class=k>run</code>, <code class=k>methods</code> và <code class=k>schema</code>. Chương trình khác chỉ cần đọc hai thứ: mã thoát, và dòng JSON cuối cùng của <code>run --json</code>.</p>
+<p>Trong lượt chạy thật 287 ô, ba biến, <span data-src="data/share.csv" data-row="1" data-col="percent">58</span>% thời gian là học và sửa. <code class=k>validate</code> mất khoảng <span data-src="data/commands.csv" data-row="6" data-col="seconds">4,0</span> giây, phần lớn để nạp thư viện, nên cứ chạy trước mỗi lần <code class=k>run</code>.</p>
+<p><strong>Chưa chắc.</strong> Số giây chỉ đo trên một máy Windows. Hãy dùng tỷ lệ giữa các bước, đừng dùng số tuyệt đối.</p>
+</div>
+<nav class="toc"><ol><li><a href="#question">Trang này trả lời gì</a></li><li><a href="#commands">Năm lệnh và kết quả thật</a></li><li><a href="#codes">Mã thoát: biết xong hay hỏng mà không cần đọc chữ</a></li><li><a href="#events"><code>run --json</code>: mỗi dòng một sự kiện</a></li><li><a href="#time">Thời gian nằm ở đâu</a></li><li><a href="#cancel">Dừng giữa chừng mà không mất phần đã xong</a></li><li><a href="#output">Thư mục kết quả</a></li><li><a href="#recipes">Công thức dùng ngay</a></li><li><a href="#certainty">Chắc đến đâu</a></li></ol></nav>
+<section id="question"><h2>1. Trang này trả lời gì</h2>
+<p>Gọi bcflow từ cửa sổ lệnh, script, lịch chạy tự động hoặc một chương trình khác thì gõ gì, nhận lại gì, và biết xong hay hỏng bằng cách nào.</p>
+<div class="wide"><table class="t"><tr><th>Lệnh</th><th>Làm gì</th><th>In JSON khi</th><th>Mã thoát</th></tr>
+<tr><td><code>bcflow inspect TỆP</code></td><td>Xem biến, đơn vị và khoảng ngày của một tệp hoặc thư mục trạm</td><td>luôn luôn</td><td>0, 2</td></tr>
+<tr><td><code>bcflow validate CẤU_HÌNH</code></td><td>Kiểm tra cấu hình và số liệu trạm, không tính</td><td>có <code class=k>--json</code></td><td>0, 1</td></tr>
+<tr><td><code>bcflow run CẤU_HÌNH</code></td><td>Tính và ghi kết quả</td><td>có <code class=k>--json</code>, mỗi sự kiện một dòng</td><td>0, 1, 2, 130</td></tr>
+<tr><td><code>bcflow methods</code></td><td>Liệt kê 14 phương pháp</td><td>có <code class=k>--json</code></td><td>0</td></tr>
+<tr><td><code>bcflow schema</code></td><td>In JSON Schema của tệp cấu hình</td><td>luôn luôn</td><td>0</td></tr>
+</table></div>
+<p>Hai cách gọi cho cùng kết quả. Cách thứ hai không cần <code class=k>uv</code>, hợp với lịch chạy tự động:</p>
+<pre>uv run bcflow run configs/example_toy.yaml
+.venv-windows\Scripts\python.exe -m bcflow run configs/example_toy.yaml</pre>
+<p>Đường dẫn gõ trên dòng lệnh tính từ thư mục hiện tại. Đường dẫn viết trong tệp cấu hình tính từ thư mục chứa tệp đó.</p>
+</section>
+<div id="reading">
+<section id="commands"><h2>2. Năm lệnh và kết quả thật</h2>
+<p>Các ví dụ chạy trên bộ số liệu thử do <code class=k>scripts/make_toy_data.py</code> tạo ra.</p>
+<h3><code class=k>inspect</code>: xem một tệp trước khi viết cấu hình</h3>
+<p>Nhận tệp NetCDF hoặc Zarr (<code class=k>raster</code>), tệp CSV (<code class=k>table</code>) và thư mục trạm (<code class=k>station_folder</code>). Ví dụ với tệp lưới có ở trang <a href="../su-dung/report.html#data">Sử dụng</a>.</p>
+<pre>bcflow inspect data/toy/weather/ST01.csv</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">{
+  "kind": "table",
+  "path": "data\\toy\\weather\\ST01.csv",
+  "columns": [
+    "date",
+    "precip",
+    "tmax"
+  ],
+  "n_rows": 7665,
+  "time": {
+    "start": "2000-01-01",
+    "end": "2020-12-25",
+    "n": 7665,
+    "calendar": "standard"
+  }
+}</pre>
+<pre>bcflow inspect data/toy/khong_co.nc --json</pre>
+<p class="lead">Tệp không có thì mã thoát là 2:</p>
+<pre class="out">{"error": "Path not found: data\\toy\\khong_co.nc"}</pre>
+<p>Khác biệt duy nhất của <code class=k>--json</code>: in trên một dòng, chỉ dùng ký tự ASCII, và lỗi cũng là JSON thay vì dòng <code class=k>[FAIL]</code>.</p>
+<h3><code class=k>validate</code>: tìm mọi lỗi trong một lượt</h3>
+<p>Lệnh này đi qua bốn lớp: đọc tệp, kiểm tra tên và kiểu của từng trường, kiểm tra ý nghĩa (phương pháp, tham số, đơn vị, tệp có tồn tại không), rồi đọc thử số liệu trạm. Lớp cuối chỉ chạy khi ba lớp trước không có lỗi. Tệp mô hình không được đọc, nên lỗi nằm trong tệp mô hình chỉ lộ ra khi <code class=k>run</code>.</p>
+<pre>bcflow validate configs/example_toy.yaml</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">[WARN] precip: The calibration period for 'precip' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).
+[WARN] tmax: The calibration period for 'tmax' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).
+[PASS] configs\example_toy.yaml: valid (2 variables, 2 warning(s)).</pre>
+<pre>bcflow validate configs/example_toy.yaml --json</pre>
+<p class="lead">Bản JSON (thụt dòng lại cho dễ đọc; bản thật nằm trên một dòng):</p>
+<pre class="out">{
+  "valid": true,
+  "variables": [
+    "precip",
+    "tmax"
+  ],
+  "errors": [],
+  "warnings": [
+    {
+      "variable": "precip",
+      "loc": [
+        "periods",
+        "calibration"
+      ],
+      "name": "coverage:precip:short_period",
+      "message": "The calibration period for 'precip' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).",
+      "context": {
+        "variable": "precip",
+        "years": 13.0,
+        "recommended": 30
+      }
+    },
+    {
+      "variable": "tmax",
+      "loc": [
+        "periods",
+        "calibration"
+      ],
+      "name": "coverage:tmax:short_period",
+      "message": "The calibration period for 'tmax' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).",
+      "context": {
+        "variable": "tmax",
+        "years": 13.0,
+        "recommended": 30
+      }
+    }
+  ]
+}</pre>
+<p><code class=k>valid</code> là câu trả lời chính. Mỗi phần tử của <code class=k>errors</code> và <code class=k>warnings</code> có <code class=k>variable</code>, <code class=k>loc</code> (đường đi tới trường sai trong cấu hình) và <code class=k>message</code>; cảnh báo có thêm <code class=k>name</code> và <code class=k>context</code>.</p>
+<p class="lead">Một cấu hình có hai lỗi, mã thoát 1:</p>
+<pre class="out">[FAIL] periods: Value error, periods: calibration and validation overlap; validation must use other years.
+[FAIL] corection: Extra inputs are not permitted</pre>
+<h3><code class=k>run</code>: tính và ghi kết quả</h3>
+<div class="wide"><table class="t"><tr><th>Tùy chọn</th><th>Tác dụng</th></tr>
+<tr><td><code class=k>--json</code></td><td>Chỉ in JSON ra <code class=k>stdout</code>, mỗi sự kiện một dòng</td></tr>
+<tr><td><code>--cancel-file ĐƯỜNG_DẪN</code></td><td>Dừng êm ngay khi tệp này xuất hiện. Dành cho chương trình không gửi được <code class=k>Ctrl+C</code></td></tr>
+</table></div>
+<p>Không có <code class=k>--json</code> thì báo cáo ra <code class=k>stdout</code>, tiến độ ra <code class=k>stderr</code>. Trong cửa sổ lệnh, tiến độ là một thanh chạy; khi chuyển ra tệp thì là từng dòng như dưới đây:</p>
+<p class="lead"><code class=k>stderr</code> của <code>bcflow run configs/example_toy.yaml</code>:</p>
+<pre class="out">[0.0s] Starting run. Press Ctrl+C to cancel and save completed variables.
+[0.0s] [1/2] Starting precip
+[0.0s] precip: loading reference
+[0.1s] precip: loading model (hist)
+[0.5s] precip: extracting (hist)
+[0.5s] precip: loading model (sim)
+[0.9s] precip: extracting (sim)
+[0.9s] precip: preparing
+[0.9s] precip: training
+[4.6s] precip: adjustment
+[4.6s] precip: evaluation
+[5.3s] precip: combining
+…</pre>
+<p class="lead">Phần cuối của <code class=k>stdout</code>:</p>
+<pre class="out">…
+======================================================================
+RESULTS PER VARIABLE
+======================================================================
+precip: OK
+tmax: OK
+
+Total: 0 fail, 2 warn, 2/2 variables succeeded.
+Outputs written to: D:\thu-bcflow\outputs\run_20261224_181215</pre>
+<h3><code class=k>methods</code>: 14 phương pháp</h3>
+<p class="lead"><code>bcflow methods</code>:</p>
+<pre class="out">empirical_quantile_mapping     Empirical Quantile Mapping bias-adjustment.
+detrended_quantile_mapping     Detrended Quantile Mapping bias-adjustment.
+quantile_delta_mapping         Quantile Delta Mapping bias-adjustment.
+scaling                        Scaling bias-adjustment.
+loci                           Local Intensity Scaling (LOCI) bias-adjustment.
+extreme_values                 Adjustment correction for extreme values.
+variance_scaling               Variance Scaling bias-adjustment.
+parametric_quantile_mapping    Parametric Quantile Mapping bias-adjustment.
+power_transformation           Power Transformation bias-adjustment.
+principal_components           Principal component adjustment.
+mbcn                           Multivariate bias correction function using the N-dimensional probability density function transform.
+npdf_transform                 N-dimensional probability density function transform.
+otc                            Optimal Transport Correction.
+dotc                           Dynamical Optimal Transport Correction.</pre>
+<p class="lead">Một trong 14 phần tử của <code>bcflow methods --json</code>:</p>
+<pre class="out">{
+  "name": "dotc",
+  "class": "DynamicalOTC",
+  "summary": "Dynamical Optimal Transport Correction.",
+  "family": "adjust_only",
+  "min_vars": 2,
+  "supports_projection": true,
+  "native_adapt_freq": true,
+  "uses_quantiles": false,
+  "extra": "POT"
+}</pre>
+<div class="wide"><table class="t"><tr><th>Trường</th><th>Nghĩa</th></tr>
+<tr><td><code class=k>name</code></td><td>Tên dùng trong cấu hình</td></tr>
+<tr><td><code class=k>class</code></td><td>Lớp Python chạy phương pháp</td></tr>
+<tr><td><code class=k>summary</code></td><td>Mô tả một dòng</td></tr>
+<tr><td><code class=k>family</code></td><td><code class=k>train_adjust</code>, <code class=k>adjust_only</code> hoặc <code class=k>post</code></td></tr>
+<tr><td><code class=k>min_vars</code></td><td>Số biến ít nhất</td></tr>
+<tr><td><code class=k>supports_projection</code></td><td>Sửa được chuỗi <code class=k>sim</code> hay không</td></tr>
+<tr><td><code class=k>native_adapt_freq</code></td><td>Tự chỉnh được số ngày mưa hay không</td></tr>
+<tr><td><code class=k>uses_quantiles</code></td><td>Có dùng phân vị hay không</td></tr>
+<tr><td><code class=k>extra</code></td><td>Gói phải cài thêm, hoặc <code class=k>null</code></td></tr>
+</table></div>
+<h3><code class=k>schema</code>: mô tả cấu hình cho máy đọc</h3>
+<p>In JSON Schema sinh từ chính mã nguồn, dùng để tự dựng biểu mẫu hoặc kiểm tra cấu hình bằng công cụ khác. Lệnh này không kiểm tra được ý nghĩa, ví dụ hai kỳ chồng nhau; việc đó là của <code class=k>validate</code>.</p>
+<pre>bcflow schema &gt; bcflow.schema.json</pre>
+<p class="lead">Mười bốn dòng đầu:</p>
+<pre class="out">{
+  "$defs": {
+    "CorrectionConfig": {
+      "additionalProperties": false,
+      "description": "Overrides of one variable's defaults (see variables.py); all optional.",
+      "properties": {
+        "method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+…</pre>
+</section>
+<section id="codes"><h2>3. Mã thoát: biết xong hay hỏng mà không cần đọc chữ</h2>
+<div class="wide"><table class="t"><tr><th>Mã</th><th><code class=k>run</code></th><th><code class=k>validate</code></th><th>Các lệnh khác</th></tr>
+<tr><td><code class=k>0</code></td><td>Mọi biến tính xong, có thể có cảnh báo</td><td>Cấu hình đúng, có thể có cảnh báo</td><td>Thành công</td></tr>
+<tr><td><code class=k>1</code></td><td>Đã chạy nhưng ít nhất một biến hỏng. Các biến còn lại vẫn được ghi</td><td>Có lỗi</td><td></td></tr>
+<tr><td><code class=k>2</code></td><td>Không bắt đầu được: không đọc được cấu hình, cấu hình sai, không ghi được vào <code class=k>output.path</code></td><td></td><td>Gõ sai lệnh, hoặc <code class=k>inspect</code> không đọc được tệp</td></tr>
+<tr><td><code class=k>130</code></td><td>Bị dừng. Biến đã xong vẫn được ghi</td><td></td><td></td></tr>
+</table></div>
+<h3>Mã 1 không có nghĩa là mất hết</h3>
+<p>Trong ví dụ này, <code class=k>tmin</code> không có số liệu trạm, cũng không có tệp mô hình. <code class=k>tmax</code> vẫn được tính và ghi:</p>
+<p class="lead">Trích <code class=k>stdout</code>, mã thoát 1:</p>
+<pre class="out">[FAIL] stations:tmin:none_loaded: No station has 'tmin' data in D:\thu-bcflow\data\toy\weather (file_pattern '{id}.csv').
+[FAIL] pipeline:tmin:exception: Variable 'tmin' failed: No station data for 'tmin' -- see QACheck 'stations:tmin:none_loaded'.
+tmax: OK
+tmin: FAILED
+Total: 2 fail, 2 warn, 1/2 variables succeeded.
+Outputs written to: D:\thu-bcflow\outputs\run_20261224_182710</pre>
+<p>Chạy <code class=k>validate</code> trước thì biết ngay, không phải đợi tính xong <code class=k>tmax</code>:</p>
+<pre class="out">[FAIL] tmin: model.hist: Path not found: D:\thu-bcflow\data\toy\model_hist_tasmin.nc
+[FAIL] tmin: model.sim: Path not found: D:\thu-bcflow\data\toy\model_sim_tasmin.nc</pre>
+<h3>Mã 2 vẫn có dòng JSON kết thúc</h3>
+<p class="lead"><code>bcflow run configs/khong_co.yaml --json</code>:</p>
+<pre class="out">{"event": "run_finished", "status": "error", "exit_code": 2, "error": "Config file not found: configs\\khong_co.yaml", "run_dir": null, "manifest": null, "variables": {}, "counts": {"pass": 0, "warn": 0, "fail": 0}, "qa": []}</pre>
+<div class="note"><p>Chương trình gọi bcflow nên xét mã thoát trước, rồi đọc <code class=k>error</code> và <code class=k>qa</code> trong dòng cuối để biết lý do.</p></div>
+</section>
+<section id="events"><h2>4. <code>run --json</code>: mỗi dòng một sự kiện</h2>
+<p>Mỗi dòng là một đối tượng JSON đầy đủ, chỉ có ký tự ASCII, in ra ngay khi xảy ra. Giá trị thiếu (<code class=k>NaN</code>) thành <code class=k>null</code>. Cảnh báo của thư viện đi ra <code class=k>stderr</code>, không lẫn vào.</p>
+<h3>Bảy loại sự kiện</h3>
+<div class="wide"><table class="t"><tr><th><code class=k>event</code></th><th>Khi nào</th><th>Trường kèm theo</th></tr>
+<tr><td><code class=k>run_started</code></td><td>Bắt đầu lượt chạy</td><td><code class=k>variables</code></td></tr>
+<tr><td><code class=k>variable_started</code></td><td>Trước mỗi biến</td><td><code class=k>variable</code>, <code class=k>index</code> (từ 1), <code class=k>total</code></td></tr>
+<tr><td><code class=k>progress</code></td><td>Mỗi bước tính</td><td><code class=k>variable</code>, <code class=k>stage</code>, thêm các trường theo bước (bảng sau)</td></tr>
+<tr><td><code class=k>qa</code></td><td>Có mục kiểm tra mới</td><td><code class=k>variable</code>, <code class=k>check</code> gồm <code class=k>name</code>, <code class=k>status</code>, <code class=k>message</code>, <code class=k>context</code></td></tr>
+<tr><td><code class=k>variable_finished</code></td><td>Xong một biến</td><td><code class=k>variable</code>, <code class=k>status</code>: <code class=k>ok</code>, <code class=k>failed</code> hoặc <code class=k>cancelled</code></td></tr>
+<tr><td><code class=k>run_cancelled</code></td><td>Đã nhận yêu cầu dừng</td><td><code class=k>variable</code>, <code class=k>message</code></td></tr>
+<tr><td><code class=k>run_finished</code></td><td>Luôn là dòng cuối</td><td><code class=k>status</code>, <code class=k>exit_code</code>, <code class=k>error</code>, <code class=k>run_dir</code>, <code class=k>manifest</code>, <code class=k>variables</code>, <code class=k>counts</code>, <code class=k>qa</code></td></tr>
+</table></div>
+<p>Trừ <code class=k>run_finished</code>, sự kiện nào cũng có <code class=k>elapsed_seconds</code>: số giây từ lúc bắt đầu.</p>
+<p class="lead">Mỗi loại một dòng, lấy từ lượt chạy thật ở đồng bằng sông Hồng:</p>
+<pre class="out">{"elapsed_seconds": 0.01, "event": "run_started", "variables": ["precip", "tmax", "tmin"]}
+{"elapsed_seconds": 0.01, "event": "variable_started", "variable": "precip", "index": 1, "total": 3}
+{"elapsed_seconds": 9.25, "event": "progress", "variable": "precip", "stage": "worker_selection", "workers": 3, "cpu_limit": 11, "memory_limit": 8, "available_bytes": 13225885696, "budget_bytes": 7935531417, "estimated_task_bytes": 989079168, "over_budget": false}
+{"elapsed_seconds": 9.38, "event": "progress", "variable": "precip", "stage": "training_and_adjusting", "block_index": 3, "total_blocks": 3, "completed_cells": 0, "total_cells": 287, "block_cells": 87, "active_blocks": 3}
+{"elapsed_seconds": 28.87, "event": "qa", "variable": "precip", "check": {"name": "coverage:precip:short_period", "status": "warn", "message": "The calibration period for 'precip' spans 25.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).", "context": {"variable": "precip", "years": 25.0, "recommended": 30}}}
+{"elapsed_seconds": 28.87, "event": "variable_finished", "variable": "precip", "status": "ok"}
+{"event": "run_finished", "status": "ok", "exit_code": 0, "error": null, "run_dir": "D:\\thu-bcflow\\outputs\\run_20261224_181138", "manifest": "D:\\thu-bcflow\\outputs\\run_20261224_181138\\manifest.json", "variables": {"precip": "ok", "tmax": "ok", "tmin": "ok"}, "counts": {"pass": 26, "warn": 8, "fail": 0}, "qa": [ … ]}</pre>
+<h3>Mười sáu bước trong sự kiện <code class=k>progress</code></h3>
+<div class="wide"><table class="t"><tr><th><code class=k>stage</code></th><th>Đang làm gì</th><th>Có ở</th><th>Trường thêm</th></tr>
+<tr><td><code class=k>loading_reference</code></td><td>Mở quan trắc</td><td>cả hai</td><td></td></tr>
+<tr><td><code class=k>scanning_reference</code></td><td>Quét lưới quan trắc để tìm ô có số liệu</td><td>lưới</td><td><code class=k>completed</code>, <code class=k>total</code>, <code class=k>unit</code></td></tr>
+<tr><td><code class=k>reading_reference</code></td><td>Đọc quan trắc của các ô đã chọn</td><td>lưới</td><td><code class=k>completed</code>, <code class=k>total</code>, <code class=k>unit</code></td></tr>
+<tr><td><code class=k>loading_model</code></td><td>Mở tệp mô hình</td><td>cả hai</td><td><code class=k>source</code>: <code class=k>hist</code> hoặc <code class=k>sim</code></td></tr>
+<tr><td><code class=k>extracting</code></td><td>Lấy ô gần trạm nhất, hoặc lấy một khối ô</td><td>cả hai</td><td><code class=k>source</code>, và các trường khối nếu là lưới</td></tr>
+<tr><td><code class=k>worker_selection</code></td><td>Chọn số tiến trình cho lượt khối này</td><td>lưới</td><td><code class=k>workers</code>, <code class=k>cpu_limit</code>, <code class=k>memory_limit</code>, <code class=k>available_bytes</code>, <code class=k>budget_bytes</code>, <code class=k>estimated_task_bytes</code>, <code class=k>over_budget</code></td></tr>
+<tr><td><code class=k>block_started</code></td><td>Bắt đầu một khối ô</td><td>lưới</td><td><code class=k>block_index</code>, <code class=k>total_blocks</code>, <code class=k>completed_cells</code>, <code class=k>total_cells</code>, <code class=k>block_cells</code></td></tr>
+<tr><td><code class=k>regridding</code></td><td>Nội suy mô hình về ô quan trắc</td><td>lưới</td><td><code class=k>source</code> và các trường khối</td></tr>
+<tr><td><code class=k>preparing</code></td><td>Đổi đơn vị, căn ngày</td><td>cả hai (một tiến trình)</td><td>các trường khối nếu là lưới</td></tr>
+<tr><td><code class=k>training</code></td><td>Học cách sửa</td><td>cả hai (một tiến trình)</td><td>như trên</td></tr>
+<tr><td><code class=k>adjustment</code></td><td>Sửa chuỗi <code class=k>sim</code></td><td>cả hai (một tiến trình)</td><td>như trên</td></tr>
+<tr><td><code class=k>evaluation</code></td><td>Chấm điểm trước và sau khi sửa</td><td>cả hai (một tiến trình)</td><td>như trên</td></tr>
+<tr><td><code class=k>training_and_adjusting</code></td><td>Bốn bước trên, làm song song nhiều khối</td><td>lưới, từ hai tiến trình</td><td>các trường khối và <code class=k>active_blocks</code></td></tr>
+<tr><td><code class=k>block_finished</code></td><td>Xong một khối</td><td>lưới</td><td>các trường khối, <code class=k>completed_cells</code> đã tăng</td></tr>
+<tr><td><code class=k>combining</code></td><td>Ghép các khối của một biến</td><td>cả hai</td><td></td></tr>
+<tr><td><code class=k>writing</code></td><td>Ghi tệp của một biến</td><td>cả hai</td><td></td></tr>
+</table></div>
+<p>Các trường khối là <code class=k>block_index</code>, <code class=k>total_blocks</code>, <code class=k>completed_cells</code>, <code class=k>total_cells</code>, <code class=k>block_cells</code>. Muốn vẽ thanh tiến độ cho lưới thì lấy <code>completed_cells / total_cells</code> ở <code class=k>block_finished</code>; khi quét và đọc lưới thì lấy <code>completed / total</code>.</p>
+<p>Đừng dựa vào thứ tự hay số lần xuất hiện của từng bước: chúng đổi theo kiểu số liệu và số tiến trình. Chỉ dựa vào tên và trường.</p>
+</section>
+<section id="time"><h2>5. Thời gian nằm ở đâu</h2>
+<h3>Với lưới, phần lớn thời gian là học và sửa</h3>
+<figure>
+<!-- chart bar src=data/stage_chart.csv x=stage y=precip,tmax,tmin labels="precip,tmax,tmin" unit="giây" -->
+<p class="key"><span><i class="bar k1"></i>precip</span><span><i class="bar k2"></i>tmax</span><span><i class="bar k3"></i>tmin</span></p>
+<svg viewBox="0 0 760 284" role="img" aria-label="precip, tmax, tmin theo stage">
+<path class="grid" d="M62.0,240.0L744.0,240.0"/><text x="56" y="244" text-anchor="end">0</text>
+<path class="grid" d="M62.0,186.0L744.0,186.0"/><text x="56" y="190" text-anchor="end">5</text>
+<path class="grid" d="M62.0,132.0L744.0,132.0"/><text x="56" y="136" text-anchor="end">10</text>
+<path class="grid" d="M62.0,78.0L744.0,78.0"/><text x="56" y="82" text-anchor="end">15</text>
+<path class="grid" d="M62.0,24.0L744.0,24.0"/><text x="56" y="28" text-anchor="end">20</text>
+<text x="4" y="12" text-anchor="start">giây</text>
+<text x="119" y="258" text-anchor="middle">quét lưới</text>
+<rect class="f1" x="74.4" y="191.4" width="28.3" height="48.6"/>
+<text x="89" y="187" text-anchor="middle">4,5</text>
+<rect class="f2" x="104.7" y="195.7" width="28.3" height="44.3"/>
+<text x="119" y="192" text-anchor="middle">4,1</text>
+<rect class="f3" x="135.0" y="187.1" width="28.3" height="52.9"/>
+<text x="149" y="183" text-anchor="middle">4,9</text>
+<text x="232" y="258" text-anchor="middle">đọc lưới</text>
+<rect class="f1" x="188.0" y="218.4" width="28.3" height="21.6"/>
+<text x="202" y="214" text-anchor="middle">2</text>
+<rect class="f2" x="218.3" y="220.6" width="28.3" height="19.4"/>
+<text x="232" y="217" text-anchor="middle">1,8</text>
+<rect class="f3" x="248.7" y="217.3" width="28.3" height="22.7"/>
+<text x="263" y="213" text-anchor="middle">2,1</text>
+<text x="346" y="258" text-anchor="middle">nạp mô hình</text>
+<rect class="f1" x="301.7" y="217.3" width="28.3" height="22.7"/>
+<text x="316" y="213" text-anchor="middle">2,1</text>
+<rect class="f2" x="332.0" y="211.9" width="28.3" height="28.1"/>
+<text x="346" y="208" text-anchor="middle">2,6</text>
+<rect class="f3" x="362.3" y="210.8" width="28.3" height="29.2"/>
+<text x="376" y="207" text-anchor="middle">2,7</text>
+<text x="460" y="258" text-anchor="middle">học và sửa</text>
+<rect class="f1" x="415.4" y="40.2" width="28.3" height="199.8"/>
+<text x="430" y="36" text-anchor="middle">18,5</text>
+<rect class="f2" x="445.7" y="72.6" width="28.3" height="167.4"/>
+<text x="460" y="69" text-anchor="middle">15,5</text>
+<rect class="f3" x="476.0" y="56.4" width="28.3" height="183.6"/>
+<text x="490" y="52" text-anchor="middle">17</text>
+<text x="574" y="258" text-anchor="middle">gom khối</text>
+<rect class="f1" x="529.0" y="231.4" width="28.3" height="8.6"/>
+<text x="543" y="227" text-anchor="middle">0,8</text>
+<rect class="f2" x="559.3" y="231.4" width="28.3" height="8.6"/>
+<text x="574" y="227" text-anchor="middle">0,8</text>
+<rect class="f3" x="589.7" y="232.4" width="28.3" height="7.6"/>
+<text x="604" y="228" text-anchor="middle">0,7</text>
+<text x="687" y="258" text-anchor="middle">ghi tệp</text>
+<rect class="f1" x="642.7" y="213.0" width="28.3" height="27.0"/>
+<text x="657" y="209" text-anchor="middle">2,5</text>
+<rect class="f2" x="673.0" y="211.9" width="28.3" height="28.1"/>
+<text x="687" y="208" text-anchor="middle">2,6</text>
+<path class="axis" d="M62.0,240.0L744.0,240.0"/>
+</svg>
+<!-- /chart -->
+<figcaption>Giây cho từng bước của lượt chạy thật: 287 ô, 25 năm học, 86 năm kịch bản, ba tiến trình. Bỏ các bước dưới một giây, trừ “gom khối”. Cột “ghi tệp” của <code class=k>tmin</code> trống vì sự kiện cuối không có mốc giờ. Chỉ bước “học và sửa” nhanh lên khi thêm tiến trình.</figcaption></figure>
+<p>Nếu “quét lưới” chiếm nhiều hơn, hãy cắt vùng bằng <code class=k>grid.region</code>. Nếu bị cảnh báo thiếu RAM, hãy giảm <code class=k>grid.block_size</code>.</p>
+<h3>Lệnh nào cũng mất vài giây để nạp thư viện, trừ <code class=k>methods</code> và <code class=k>--version</code></h3>
+<figure>
+<!-- chart bar src=data/commands.csv x=command y=seconds labels="thời gian" unit="giây" -->
+<svg viewBox="0 0 760 284" role="img" aria-label="thời gian theo command">
+<path class="grid" d="M62.0,240.0L744.0,240.0"/><text x="56" y="244" text-anchor="end">0</text>
+<path class="grid" d="M62.0,168.0L744.0,168.0"/><text x="56" y="172" text-anchor="end">10</text>
+<path class="grid" d="M62.0,96.0L744.0,96.0"/><text x="56" y="100" text-anchor="end">20</text>
+<path class="grid" d="M62.0,24.0L744.0,24.0"/><text x="56" y="28" text-anchor="end">30</text>
+<text x="4" y="12" text-anchor="start">giây</text>
+<text x="111" y="258" text-anchor="middle">--version</text>
+<rect class="f1" x="89.7" y="238.6" width="42.0" height="1.4"/>
+<text x="111" y="235" text-anchor="middle">0,2</text>
+<text x="208" y="258" text-anchor="middle">methods</text>
+<rect class="f1" x="187.1" y="238.6" width="42.0" height="1.4"/>
+<text x="208" y="235" text-anchor="middle">0,2</text>
+<text x="306" y="258" text-anchor="middle">schema</text>
+<rect class="f1" x="284.6" y="211.2" width="42.0" height="28.8"/>
+<text x="306" y="207" text-anchor="middle">4</text>
+<text x="403" y="258" text-anchor="middle">inspect CSV</text>
+<rect class="f1" x="382.0" y="211.2" width="42.0" height="28.8"/>
+<text x="403" y="207" text-anchor="middle">4</text>
+<text x="500" y="258" text-anchor="middle">inspect NetCDF</text>
+<rect class="f1" x="479.4" y="209.8" width="42.0" height="30.2"/>
+<text x="500" y="206" text-anchor="middle">4,2</text>
+<text x="598" y="258" text-anchor="middle">validate</text>
+<rect class="f1" x="576.9" y="211.2" width="42.0" height="28.8"/>
+<text x="598" y="207" text-anchor="middle">4</text>
+<text x="695" y="258" text-anchor="middle">run</text>
+<rect class="f1" x="674.3" y="69.4" width="42.0" height="170.6"/>
+<text x="695" y="65" text-anchor="middle">23,7</text>
+<path class="axis" d="M62.0,240.0L744.0,240.0"/>
+</svg>
+<!-- /chart -->
+<figcaption>Trung vị của năm lần chạy (<code class=k>run</code>: ba lần) trên số liệu thử. <code class=k>methods</code> và <code class=k>--version</code> không nạp thư viện tính toán nên gần như tức thì. <code class=k>run</code> ở đây chỉ có ba trạm và hai biến.</figcaption></figure>
+</section>
+<section id="cancel"><h2>6. Dừng giữa chừng mà không mất phần đã xong</h2>
+<div class="wide"><table class="t"><tr><th>Cách dừng</th><th>Điều xảy ra</th></tr>
+<tr><td><code class=k>Ctrl+C</code> một lần, hoặc tệp <code class=k>--cancel-file</code> xuất hiện</td><td>Bỏ biến đang tính, ghi các biến đã xong, mã thoát 130</td></tr>
+<tr><td><code class=k>Ctrl+C</code> lần thứ hai</td><td>Dừng ngay, tệp có thể thiếu. Dòng cuối có thêm <code>"forced": true</code></td></tr>
+<tr><td>Tắt tiến trình từ bên ngoài</td><td>Không có gì được ghi thêm. Nên dùng <code class=k>--cancel-file</code> thay cho cách này</td></tr>
+</table></div>
+<p>Chương trình dưới đây yêu cầu dừng ngay khi biến đầu tiên xong. Biến đó vẫn được ghi, biến sau bị bỏ:</p>
+<pre>import json
+import subprocess
+import sys
+from pathlib import Path
+
+stop = Path("dung_lai.txt")
+stop.unlink(missing_ok=True)
+command = [sys.executable, "-m", "bcflow", "run", "configs/example_toy.yaml", "--json", "--cancel-file", str(stop)]
+with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as process:
+    for line in process.stdout:
+        event = json.loads(line)
+        if event["event"] == "variable_finished":
+            print(event["elapsed_seconds"], event["variable"], event["status"])
+            stop.touch()                            # yêu cầu dừng sau biến đầu tiên
+        elif event["event"] == "run_cancelled":
+            print(event["elapsed_seconds"], event["message"])
+        elif event["event"] == "run_finished":
+            print("kết thúc:", event["status"], event["variables"], "| đã lưu:", event["run_dir"] is not None)
+print("mã thoát:", process.returncode)</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">6.9 precip ok
+6.9 tmax cancelled
+6.9 Saving completed variables; unfinished work is discarded.
+kết thúc: cancelled {'precip': 'ok', 'tmax': 'cancelled'} | đã lưu: True
+mã thoát: 130</pre>
+<p>bcflow chỉ dừng ở ranh giới giữa hai bước, nên có thể phải đợi bước đang chạy xong.</p>
+</section>
+<section id="output"><h2>7. Thư mục kết quả</h2>
+<p>Mỗi lần chạy tạo một thư mục mới tên <code class=k>run_NĂMTHÁNGNGÀY_GIỜPHÚTGIÂY</code> trong <code class=k>output.path</code>. Trùng giây thì thêm <code class=k>_2</code>, <code class=k>_3</code>. Không bao giờ ghi đè lần trước.</p>
+<pre>run_20261224_181215/
+├── manifest.json         đọc đầu tiên
+├── qa.json               mọi mục kiểm tra
+├── config.json           cấu hình đã dùng
+└── precip/
+    ├── scen.nc, scen.csv            chuỗi đã sửa
+    ├── evaluation.csv               điểm số trước và sau
+    ├── change_signal.csv            mức thay đổi trước và sau
+    ├── hist_eval.nc, hist_eval.csv  quan trắc, gốc, sau khi sửa
+    └── adj.nc                       kết quả học</pre>
+<p>Tệp <code class=k>.nc</code> và <code class=k>.csv</code> của <code class=k>scen</code> và <code class=k>hist_eval</code> có hay không tùy <code class=k>output.formats</code>. <code class=k>adj.nc</code> chỉ có với phương pháp kiểu <code class=k>train_adjust</code>.</p>
+<p class="lead"><code class=k>manifest.json</code> thật (rút gọn phần <code class=k>tmax</code>). Đường dẫn tính từ thư mục chạy, nên chuyển cả thư mục sang máy khác vẫn dùng được:</p>
+<pre class="out">{
+  "status": "ok",
+  "schema_version": 1,
+  "bcflow_version": "0.4.0",
+  "created": "2026-12-24T18:12:15+07:00",
+  "qa": "qa.json",
+  "config": "config.json",
+  "variables": {
+    "precip": {
+      "status": "ok",
+      "scen": {
+        "netcdf": "precip/scen.nc",
+        "csv": "precip/scen.csv"
+      },
+      "adj": "precip/adj.nc",
+      "evaluation": "precip/evaluation.csv",
+      "change_signal": "precip/change_signal.csv",
+      "hist_eval": {
+        "netcdf": "precip/hist_eval.nc",
+        "csv": "precip/hist_eval.csv"
+      }
+    },
+    "tmax": "…"
+  }
+}</pre>
+<p class="lead"><code class=k>evaluation.csv</code>: mỗi dòng là một chỉ số của một trạm hoặc ô trong một kỳ. <code class=k>improved</code> là <code class=k>True</code> khi <code class=k>corrected</code> gần <code class=k>ideal</code> hơn <code class=k>raw</code>:</p>
+<pre class="out">period,station,metric,ideal,raw,corrected,improved
+calibration,ST01,mean_bias,0.0,-0.7017156911029976,-0.0014055870913072255,True
+calibration,ST02,mean_bias,0.0,-0.7565215126702252,0.003979951821301508,True
+calibration,ST03,mean_bias,0.0,-0.5843237632683196,0.01762263943864939,True</pre>
+<p class="lead"><code class=k>change_signal.csv</code>: <code class=k>raw</code> và <code class=k>corrected</code> là mức thay đổi của <code class=k>sim</code> so với kỳ hiệu chỉnh, tính theo tỷ số (<code class=k>*</code>) hoặc hiệu số (<code class=k>+</code>):</p>
+<pre class="out">station,kind,raw,corrected,difference
+ST01,*,1.0968323027557456,1.1271722922689065,0.03033998951316086
+ST02,*,1.1684139368552136,1.1827743248799518,0.014360388024738269</pre>
+<p class="lead">Một phần tử của <code class=k>qa.json</code>:</p>
+<pre class="out">{
+  "name": "stations:precip:loaded",
+  "status": "pass",
+  "message": "Loaded 'precip' for 3 station(s).",
+  "context": {
+    "variable": "precip",
+    "n_stations": 3
+  }
+}</pre>
+</section>
+<section id="recipes"><h2>8. Công thức dùng ngay</h2>
+<p>Các đoạn dưới đây đều đã chạy thật với <code class=k>bcflow</code> đã cài trong môi trường đang mở.</p>
+<h3>PowerShell: kiểm tra, chạy, rồi liệt kê cảnh báo</h3>
+<pre>bcflow validate configs/example_toy.yaml
+if ($LASTEXITCODE -ne 0) { throw "Cấu hình sai" }
+bcflow run configs/example_toy.yaml --json &gt; run_ps.ndjson
+"mã thoát: $LASTEXITCODE"
+$last = Get-Content run_ps.ndjson -Tail 1 | ConvertFrom-Json
+$last.status
+$last.qa | Where-Object status -ne 'pass' | Format-Table status, name -AutoSize</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">[WARN] precip: The calibration period for 'precip' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).
+[WARN] tmax: The calibration period for 'tmax' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).
+[PASS] configs\example_toy.yaml: valid (2 variables, 2 warning(s)).
+mã thoát: 0
+ok
+
+status name
+------ ----
+warn   coverage:precip:short_period
+warn   coverage:tmax:short_period</pre>
+<h3>Bash (Linux, WSL, Git Bash): cùng việc đó</h3>
+<pre>set -u
+bcflow validate configs/example_toy.yaml || exit 1
+bcflow run configs/example_toy.yaml --json &gt; run.ndjson
+echo "mã thoát: $?"
+tail -n 1 run.ndjson | python -c '
+import json, sys
+last = json.load(sys.stdin)
+print(last["status"], last["variables"])
+for check in last["qa"]:
+    if check["status"] != "pass":
+        print(check["status"], check["name"])
+'</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">[WARN] precip: The calibration period for 'precip' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).
+[WARN] tmax: The calibration period for 'tmax' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).
+[PASS] configs\example_toy.yaml: valid (2 variables, 2 warning(s)).
+mã thoát: 0
+ok {'precip': 'ok', 'tmax': 'ok'}
+warn coverage:precip:short_period
+warn coverage:tmax:short_period</pre>
+<h3>Chạy nhiều kịch bản liên tiếp và lập bảng tổng kết</h3>
+<p>Mỗi kịch bản một tệp cấu hình. Một kịch bản hỏng không làm dừng các kịch bản sau:</p>
+<pre>$bang = foreach ($tep in Get-ChildItem configs/kb_*.yaml) {
+    bcflow run $tep.FullName --json &gt; "$($tep.BaseName).ndjson"
+    $ma = $LASTEXITCODE                               # đọc ngay sau lệnh
+    $cuoi = Get-Content "$($tep.BaseName).ndjson" -Tail 1 | ConvertFrom-Json
+    [pscustomobject]@{
+        cau_hinh = $tep.BaseName; ma_thoat = $ma; trang_thai = $cuoi.status
+        canh_bao = $cuoi.counts.warn; loi = $cuoi.counts.fail
+    }
+}
+$bang | Format-Table -AutoSize</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">cau_hinh  ma_thoat trang_thai canh_bao loi
+--------  -------- ---------- -------- ---
+kb_ssp126        1 failed            2   4
+kb_ssp245        0 ok                2   0
+kb_ssp585        0 ok                2   0</pre>
+<h3>Python: theo dõi từng biến</h3>
+<pre>import json
+import subprocess
+import sys
+
+command = [sys.executable, "-m", "bcflow", "run", "configs/example_toy.yaml", "--json"]
+with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as process:
+    for line in process.stdout:
+        event = json.loads(line)
+        if event["event"] == "variable_finished":
+            print(event["variable"], event["status"])
+        elif event["event"] == "run_finished":
+            print("kết thúc:", event["status"], event["counts"])
+print("mã thoát:", process.returncode)</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">precip ok
+tmax ok
+kết thúc: ok {'pass': 23, 'warn': 2, 'fail': 0}
+mã thoát: 0</pre>
+<h3>Đo tốc độ trước khi chạy lưới lớn</h3>
+<p>Script này chạy cùng một vùng nhỏ hai lần, với <code>workers: auto</code> và với một tiến trình, rồi so kết quả. Nó không ghi tệp nào.</p>
+<pre>uv run python scripts/bench_workers.py red_river.yaml --variable tmax --block-size 100</pre>
+<p class="lead">Kết quả thật trên 287 ô:</p>
+<pre class="out">CPU: 12 logical | RAM available: 14.0 GiB | variable: tmax | region lat [20.0, 21.5] lon [105.0, 107.0] | block_size 100
+warm-up      :    44.3 s  (reads the files into the cache)
+workers=auto :    21.9 s  (chosen per batch: [3])
+workers=1    :    39.0 s
+speed-up x1.78 | cells 287 | identical results: True</pre>
+<div class="note"><p><strong>Windows PowerShell 5.1</strong> ghi tệp bằng mã UTF-16 khi dùng dấu <code class=k>&gt;</code>, nên chương trình khác có thể không đọc được. Hãy dùng PowerShell 7 (<code class=k>pwsh</code>), hoặc để Python hứng <code class=k>stdout</code> như ví dụ trên.</p></div>
+</section>
+</div>
+<section id="certainty"><h2>9. Chắc đến đâu</h2>
+<ul><li><strong>Chắc:</strong> lệnh, tùy chọn, mã thoát, tên sự kiện và tên trường. Mọi khối kết quả là bản in thật. Danh sách 16 bước khớp với các sự kiện thu được từ ba lượt chạy: trạm, lưới một tiến trình, lưới ba tiến trình.</li><li><strong>Khá chắc:</strong> học và sửa chiếm phần lớn thời gian với lưới vài trăm ô trở lên và phương pháp QDM.</li><li><strong>Chưa chắc:</strong> số giây trên máy của bạn, và tỷ lệ giữa các bước khi lưới rất lớn hoặc ổ đĩa chậm.</li><li><strong>Chưa thử tay:</strong> bấm <code class=k>Ctrl+C</code> lần thứ hai, và chạy từ lịch hệ thống (Task Scheduler, cron). Phần <code class=k>Ctrl+C</code> mới được kiểm bằng bộ kiểm thử tự động.</li></ul>
+<p>Mô tả đầy đủ từng trường nằm trong <code class=k>docs/user-guide/cli.md</code>. Khi hai bên khác nhau thì tin tệp đó.</p>
+</section>
+</body></html>

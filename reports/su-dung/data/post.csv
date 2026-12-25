@@ -1,0 +1,4 @@
+case,mean_bias,qq_rmse,q99_bias,rx1day_bias
+chưa sửa,2.01,4.02,22.42,59.7
+QDM,0.42,1.42,7.27,22.57
+QDM và extreme_values,0.42,1.42,7.32,22.77

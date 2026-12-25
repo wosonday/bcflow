@@ -1,0 +1,13 @@
+method,seconds
+quantile_delta_mapping,12.2
+empirical_quantile_mapping,8.9
+detrended_quantile_mapping,9.0
+scaling,6.3
+loci,6.7
+variance_scaling,6.6
+parametric_quantile_mapping,8.4
+power_transformation,7.0
+principal_components,14.2
+mbcn,26.9
+dotc,160.9
+npdf_transform,1265.7

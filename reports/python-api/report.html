@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bcflow: dùng trong Python, kèm ví dụ đã chạy</title>
+<style>
+:root{--surface:#fff;--ink:#191919;--muted:#666;--rule:#e7e7e7;--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--warn:#fbb315;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--surface:#191919;--ink:#efefef;--muted:#9c9c9c;--rule:#303030;--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05}}
+body{background:var(--surface);color:var(--ink);font:16px/1.6 system-ui,"Segoe UI",sans-serif;max-width:820px;margin:0 auto;padding:24px 16px}
+h1{font-size:1.5rem;line-height:1.3} h2{font-size:1.1rem;margin:2rem 0 .5rem;border-bottom:1px solid var(--rule)} h3{font-size:1rem;margin:1.5rem 0 0}
+.fake,.answer{border:1px solid var(--rule);border-radius:6px;padding:8px 12px} .fake{border-color:var(--warn)} .answer p{margin:.3rem 0}
+figure{margin:.5rem 0 1rem;break-inside:avoid;overflow-x:auto} figcaption{color:var(--muted)}
+svg{display:block;width:100%;min-width:560px;height:auto;font-size:12px;fill:var(--muted)} path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.grid{stroke:var(--rule)} .axis{stroke:var(--muted)} .ref{stroke:var(--ink);stroke-dasharray:4 4}
+.line{stroke-width:2} .dot{stroke-width:6;opacity:.6}
+.s1{stroke:var(--c1)} .s2{stroke:var(--c2)} .s3{stroke:var(--c3)} .s4{stroke:var(--c4)}
+.line.s2{stroke-dasharray:7 4} .line.s3{stroke-dasharray:1 5;stroke-width:3} .line.s4{stroke-dasharray:12 4 1 4}
+.f1{fill:var(--c1)} .f2{fill:var(--c2)} .f3{fill:var(--c3)} .f4{fill:var(--c4)}
+.key{display:flex;flex-wrap:wrap;gap:2px 18px;margin:.3rem 0} .key i{display:inline-block;width:28px;margin:0 6px 4px 0;border-top:3px solid} .key .bar,.key .scatter{width:12px;border-top-width:12px;margin-bottom:-1px}
+.key .k1{border-color:var(--c1)} .key .k2{border-color:var(--c2)} .key .k3{border-color:var(--c3)} .key .k4{border-color:var(--c4)} .key .line.k2,.key .line.k4{border-top-style:dashed} .key .line.k3{border-top-style:dotted}
+table{border-collapse:collapse;width:100%} td,th{border-bottom:1px solid var(--rule);padding:4px 8px;text-align:right} td:first-child,th:first-child{text-align:left}
+:root{--code:#f6f6f4;--note:#b7791f}
+@media (prefers-color-scheme:dark){:root{--code:#222;--note:#fbb315}}
+body{max-width:940px}
+h2{margin-top:2.6rem;font-size:1.25rem} h3{font-size:1.05rem;margin-top:1.8rem} h4{font-size:1rem;margin:1.3rem 0 .2rem}
+.pages,.meta{color:var(--muted);margin:.2rem 0} .pages strong{color:var(--ink)}
+a{color:var(--c1)} 
+.toc{border:1px solid var(--rule);border-radius:6px;padding:6px 12px;margin:1rem 0} .toc ol{margin:.2rem 0;columns:2;column-gap:32px} .toc li{break-inside:avoid}
+code,pre{font-family:Consolas,"Cascadia Mono",Menlo,monospace}
+code{background:var(--code);border-radius:3px;padding:0 .25em;font-size:.92em;overflow-wrap:anywhere} code.k{white-space:nowrap}
+pre{background:var(--code);border:1px solid var(--rule);border-radius:6px;padding:8px 12px;overflow-x:auto;font-size:13px;line-height:1.5;margin:.5rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
+pre.out{border-left:3px solid var(--c3)} pre.err{border-left:3px solid var(--c2)}
+.lead{color:var(--muted);font-size:.9rem;margin:.6rem 0 -.3rem}
+.wide{overflow-x:auto;margin:.6rem 0 1rem}
+table.t{font-size:.93rem} table.t td,table.t th{text-align:left;vertical-align:top} table.t th{white-space:nowrap}
+table.t td:first-child{min-width:7.5em}
+table.f td:first-child{width:36%} table.f .sig{display:block;color:var(--muted);font-size:.86em;margin-top:2px;overflow-wrap:anywhere}
+.note{border-left:3px solid var(--note);padding:.1rem 0 .1rem 12px;margin:.8rem 0} .note p{margin:.3rem 0}
+.tag{display:inline-block;border:1px solid var(--rule);border-radius:999px;padding:0 8px;font-size:.82em;color:var(--muted)}
+img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
+@media (max-width:640px){.toc ol{columns:1}}
+</style></head><body>
+<p class="pages">Bộ báo cáo bcflow: <a href="../su-dung/report.html">Sử dụng</a> · <a href="../cli/report.html">Dòng lệnh</a> · <strong>Python API</strong> · <a href="../ham-phat-trien/report.html">Hàm phát triển</a></p>
+<h1>bcflow: dùng trong Python, kèm ví dụ đã chạy</h1>
+<p class="meta">Viết ngày 25/12/2026, theo bcflow 0.4.0, nhánh <code class=k>fix/audit-findings</code> (trên commit <code class=k>342cadf</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật. Thư mục chạy thử được ghi gọn là <code class=k>D:\thu-bcflow</code>.</p>
+<div class="answer">
+<p><strong>Kết luận.</strong> Chọn một trong ba cách. <code class=k>bcflow.service</code> khi đã có tệp cấu hình và muốn kết quả ghi ra đĩa. <code class=k>load_config</code> rồi <code class=k>run_pipeline</code> khi muốn giữ kết quả trong bộ nhớ. <code class=k>run_cell</code> khi đã có sẵn mảng <code class=k>xarray</code> và không muốn viết cấu hình.</p>
+<p><strong>Dễ sai nhất.</strong> Script chạy lưới bằng nhiều tiến trình phải đặt lời gọi trong <code>if __name__ == "__main__":</code>.</p>
+<p><strong>Chưa chắc.</strong> bcflow còn ở bản 0.x. Hai cách đầu có kiểm thử và tài liệu đầy đủ; các hàm mức thấp như <code class=k>run_cell</code> có thể đổi tham số ở bản sau.</p>
+</div>
+<nav class="toc"><ol><li><a href="#question">Trang này trả lời gì</a></li><li><a href="#import">Nạp thư viện</a></li><li><a href="#service">Cách 1: <code class=k>bcflow.service</code>, từ tệp cấu hình tới thư mục kết quả</a></li><li><a href="#memory">Cách 2: <code class=k>run_pipeline</code>, giữ kết quả trong bộ nhớ</a></li><li><a href="#workers">Chạy lưới nhiều tiến trình thì phải có <code class=k>__main__</code></a></li><li><a href="#arrays">Cách 3: <code class=k>run_cell</code>, khi đã có sẵn mảng</a></li><li><a href="#results">Đọc lại kết quả đã ghi</a></li><li><a href="#scores">Chấm điểm bằng <code class=k>bcflow.evaluate</code></a></li><li><a href="#methods">Tra phương pháp và tham số</a></li><li><a href="#errors">Lỗi hiện ra ở đâu</a></li><li><a href="#certainty">Chắc đến đâu</a></li></ol></nav>
+<section id="question"><h2>1. Trang này trả lời gì</h2>
+<p>Gọi bcflow từ sổ tay Jupyter, script hoặc chương trình Python khác: dùng hàm nào, đưa vào gì, nhận lại gì, lỗi hiện ra ở đâu.</p>
+<div class="wide"><table class="t"><tr><th>Bạn có</th><th>Dùng</th><th>Nhận lại</th></tr>
+<tr><td>Tệp cấu hình, muốn kết quả trên đĩa</td><td><code class=k>bcflow.service.run_config_file</code></td><td><code class=k>dict</code> chỉ gồm kiểu JSON</td></tr>
+<tr><td>Cấu hình trong Python, muốn xem kết quả ngay</td><td><code class=k>load_config</code>, <code class=k>run_pipeline</code>, <code class=k>write_run</code></td><td><code class=k>xarray</code> và <code class=k>pandas</code> trong bộ nhớ</td></tr>
+<tr><td>Mảng <code class=k>xarray</code> đã chuẩn bị xong</td><td><code class=k>bcflow.cell.run_cell</code></td><td><code class=k>CellResult</code>: chuỗi đã sửa, kết quả học, QA</td></tr>
+<tr><td>Thư mục kết quả của lượt chạy trước</td><td><code class=k>bcflow.results</code></td><td>Bảng <code class=k>pandas</code>, đường dẫn an toàn</td></tr>
+<tr><td>Ba chuỗi cần chấm điểm</td><td><code class=k>bcflow.evaluate.evaluate</code></td><td>Bảng 11 hoặc 16 chỉ số</td></tr>
+</table></div>
+<p>Mọi ví dụ chạy trong thư mục có <code class=k>configs/</code> và <code class=k>data/toy/</code> do <code class=k>scripts/make_toy_data.py</code> tạo ra.</p>
+</section>
+<div id="reading">
+<section id="import"><h2>2. Nạp thư viện</h2>
+<h3><code>import bcflow</code> gần như tức thì; phần nặng chỉ nạp khi dùng tới</h3>
+<figure>
+<!-- chart bar src=data/imports.csv x=what y=seconds labels="thời gian" unit="giây" -->
+<svg viewBox="0 0 760 284" role="img" aria-label="thời gian theo what">
+<path class="grid" d="M62.0,240.0L744.0,240.0"/><text x="56" y="244" text-anchor="end">0</text>
+<path class="grid" d="M62.0,186.0L744.0,186.0"/><text x="56" y="190" text-anchor="end">1</text>
+<path class="grid" d="M62.0,132.0L744.0,132.0"/><text x="56" y="136" text-anchor="end">2</text>
+<path class="grid" d="M62.0,78.0L744.0,78.0"/><text x="56" y="82" text-anchor="end">3</text>
+<path class="grid" d="M62.0,24.0L744.0,24.0"/><text x="56" y="28" text-anchor="end">4</text>
+<text x="4" y="12" text-anchor="start">giây</text>
+<text x="111" y="258" text-anchor="middle">Python rỗng</text>
+<rect class="f1" x="89.7" y="236.8" width="42.0" height="3.2"/>
+<text x="111" y="233" text-anchor="middle">0,06</text>
+<text x="208" y="258" text-anchor="middle">import bcflow</text>
+<rect class="f1" x="187.1" y="236.2" width="42.0" height="3.8"/>
+<text x="208" y="232" text-anchor="middle">0,07</text>
+<text x="306" y="258" text-anchor="middle">bcflow.discovery</text>
+<rect class="f1" x="284.6" y="234.6" width="42.0" height="5.4"/>
+<text x="306" y="231" text-anchor="middle">0,1</text>
+<text x="403" y="258" text-anchor="middle">bcflow.cli</text>
+<rect class="f1" x="382.0" y="231.9" width="42.0" height="8.1"/>
+<text x="403" y="228" text-anchor="middle">0,15</text>
+<text x="500" y="258" text-anchor="middle">bcflow.service</text>
+<rect class="f1" x="479.4" y="24.5" width="42.0" height="215.5"/>
+<text x="500" y="21" text-anchor="middle">3,99</text>
+<text x="598" y="258" text-anchor="middle">load_config</text>
+<rect class="f1" x="576.9" y="186.0" width="42.0" height="54.0"/>
+<text x="598" y="182" text-anchor="middle">1</text>
+<text x="695" y="258" text-anchor="middle">run_pipeline</text>
+<rect class="f1" x="674.3" y="29.9" width="42.0" height="210.1"/>
+<text x="695" y="26" text-anchor="middle">3,89</text>
+<path class="axis" d="M62.0,240.0L744.0,240.0"/>
+</svg>
+<!-- /chart -->
+<figcaption>Trung vị của bảy lần chạy, tính cả thời gian mở Python. <code class=k>bcflow</code>, <code class=k>bcflow.discovery</code> và <code class=k>bcflow.cli</code> chỉ dùng thư viện chuẩn. <code class=k>bcflow.service</code> và <code class=k>run_pipeline</code> nạp <code class=k>xarray</code> và <code class=k>xsdba</code>.</figcaption></figure>
+<p>Mười bốn tên dưới đây lấy thẳng từ gói gốc, ví dụ <code>from bcflow import run_pipeline</code>:</p>
+<div class="wide"><table class="t"><tr><th>Tên</th><th>Để làm gì</th></tr>
+<tr><td><code class=k>load_config</code></td><td>Kiểm tra một <code class=k>dict</code> cấu hình và trả về <code class=k>PipelineConfig</code></td></tr>
+<tr><td><code class=k>run_pipeline</code></td><td>Chạy mọi biến trong cấu hình, trả kết quả trong bộ nhớ</td></tr>
+<tr><td><code class=k>run_variable</code></td><td>Chạy một biến, tự truyền danh sách QA</td></tr>
+<tr><td><code class=k>write_run</code></td><td>Ghi kết quả của <code class=k>run_pipeline</code> ra một thư mục mới</td></tr>
+<tr><td><code class=k>PipelineConfig</code></td><td>Lược đồ của cả tệp cấu hình</td></tr>
+<tr><td><code class=k>OutputConfig</code></td><td>Lược đồ của khối <code class=k>output</code></td></tr>
+<tr><td><code class=k>VariableSpec</code></td><td>Quy tắc sửa một biến: đơn vị, kiểu sai số, phương pháp, giới hạn</td></tr>
+<tr><td><code class=k>DEFAULTS</code></td><td><code class=k>VariableSpec</code> của sáu biến có sẵn</td></tr>
+<tr><td><code class=k>VARIABLES</code></td><td>Tên sáu biến có sẵn</td></tr>
+<tr><td><code class=k>QACheck</code></td><td>Một mục kiểm tra: <code class=k>name</code>, <code class=k>status</code>, <code class=k>message</code>, <code class=k>context</code></td></tr>
+<tr><td><code class=k>all_pass</code></td><td><code class=k>True</code> nếu không có mục nào <code class=k>fail</code></td></tr>
+<tr><td><code class=k>failures</code></td><td>Lọc các mục <code class=k>fail</code></td></tr>
+<tr><td><code class=k>warnings_only</code></td><td>Lọc các mục <code class=k>warn</code></td></tr>
+<tr><td><code class=k>main</code></td><td>Điểm vào của lệnh <code class=k>bcflow</code></td></tr>
+</table></div>
+<p>Không có <code class=k>bcflow.__version__</code>. Lấy phiên bản bằng <code class=k>bcflow.service.bcflow_version()</code>.</p>
+</section>
+<section id="service"><h2>3. Cách 1: <code class=k>bcflow.service</code>, từ tệp cấu hình tới thư mục kết quả</h2>
+<p>Sáu hàm này là thứ dòng lệnh và ứng dụng web đang dùng. Chúng chỉ trả về kiểu JSON, nên gửi qua mạng hay ghi vào cơ sở dữ liệu đều được.</p>
+<div class="wide"><table class="t"><tr><th>Hàm</th><th>Tham số</th><th>Trả về</th><th>Lỗi</th></tr>
+<tr><td><code class=k>validate_config_file</code></td><td><code class=k>path</code></td><td><code class=k>valid</code>, <code class=k>variables</code>, <code class=k>errors</code>, <code class=k>warnings</code></td><td>Không ném lỗi: tệp hỏng cũng thành một mục trong <code class=k>errors</code></td></tr>
+<tr><td><code class=k>run_config_file</code></td><td><code class=k>path</code>, <code class=k>on_event</code>, <code class=k>control</code></td><td><code class=k>status</code>, <code class=k>exit_code</code>, <code class=k>error</code>, <code class=k>run_dir</code>, <code class=k>manifest</code>, <code class=k>variables</code>, <code class=k>counts</code>, <code class=k>qa</code></td><td>Không ném lỗi cấu hình hay lỗi ghi tệp: xem <code class=k>status</code> và <code class=k>error</code></td></tr>
+<tr><td><code class=k>inspect_path</code></td><td><code class=k>path</code></td><td><code class=k>kind</code> và mô tả tệp</td><td><code class=k>FileNotFoundError</code>, <code class=k>ValueError</code></td></tr>
+<tr><td><code class=k>list_methods</code></td><td>không có</td><td>Danh sách 14 phương pháp</td><td>Không</td></tr>
+<tr><td><code class=k>config_json_schema</code></td><td>không có</td><td>JSON Schema của cấu hình</td><td>Không</td></tr>
+<tr><td><code class=k>bcflow_version</code></td><td>không có</td><td>Chuỗi phiên bản</td><td>Không</td></tr>
+</table></div>
+<h3>Kiểm tra trước</h3>
+<pre>from bcflow.service import validate_config_file
+
+report = validate_config_file("configs/example_toy.yaml")
+print("hợp lệ:", report["valid"], "| biến:", report["variables"])
+for w in report["warnings"]:
+    print(w["variable"], w["loc"], "-&gt;", w["message"])</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">hợp lệ: True | biến: ['precip', 'tmax']
+precip ['periods', 'calibration'] -&gt; The calibration period for 'precip' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).
+tmax ['periods', 'calibration'] -&gt; The calibration period for 'tmax' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).</pre>
+<p>Một cấu hình có ba chỗ sai. Hàm gom cả ba, kèm vị trí và danh sách tên đúng. Tệp <code class=k>sim</code> bị báo hai lần, mỗi biến một lần:</p>
+<pre>import yaml
+from bcflow.service import validate_config_file
+
+config = yaml.safe_load(open("configs/example_toy.yaml", encoding="utf-8"))
+config["model"]["sim"] = "../data/toy/khong_co_{var}.nc"
+config["correction"]["tmax"]["method"] = "qdm"
+config["correction"]["precip"] = {"train_params": {"nquantile": 100}}
+with open("configs/sai.yaml", "w", encoding="utf-8") as f:
+    yaml.safe_dump(config, f)
+
+report = validate_config_file("configs/sai.yaml")
+print("hợp lệ:", report["valid"])
+for e in report["errors"]:
+    print(".".join(map(str, e["loc"])), "-&gt;", e["message"])</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">hợp lệ: False
+correction.precip.train_params.nquantile -&gt; Method 'quantile_delta_mapping' has no train parameter 'nquantile'; it takes ['adapt_freq_thresh', 'group', 'jitter_over_thresh_upper_bnd', 'jitter_over_thresh_value', 'jitter_under_thr…
+correction.tmax.method -&gt; Method 'qdm' is not registered. Valid methods: ['detrended_quantile_mapping', 'dotc', 'empirical_quantile_mapping', 'extreme_values', 'loci', 'mbcn', 'npdf_transform', 'otc', 'parametric_quantile_mapping…
+model.sim -&gt; Path not found: D:\thu-bcflow\data\toy\khong_co_pr.nc
+model.sim -&gt; Path not found: D:\thu-bcflow\data\toy\khong_co_tasmax.nc</pre>
+<h3>Chạy và theo dõi</h3>
+<pre>from bcflow.service import run_config_file
+
+
+def show(event):
+    if event["event"] == "variable_finished":
+        print(f"{event['elapsed_seconds']} giây, {event['variable']}: {event['status']}")
+
+
+result = run_config_file("configs/example_toy.yaml", on_event=show)
+print(result["status"], result["exit_code"], result["counts"])
+print(result["variables"])</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">6.23 giây, precip: ok
+37.94 giây, tmax: ok
+ok 0 {'pass': 23, 'warn': 2, 'fail': 0}
+{'precip': 'ok', 'tmax': 'ok'}</pre>
+<p><code class=k>on_event</code> nhận từng sự kiện dưới dạng <code class=k>dict</code>, giống hệt các dòng của <code>run --json</code>. Danh sách đầy đủ ở trang <a href="../cli/report.html#events">Dòng lệnh</a>.</p>
+<div class="wide"><table class="t"><tr><th>Trường của kết quả</th><th>Nghĩa</th></tr>
+<tr><td><code class=k>status</code>, <code class=k>exit_code</code></td><td><code class=k>ok</code> 0, <code class=k>failed</code> 1, <code class=k>error</code> 2, <code class=k>cancelled</code> 130</td></tr>
+<tr><td><code class=k>error</code></td><td>Lý do khi không chạy được hoặc không ghi được, nếu không thì <code class=k>None</code></td></tr>
+<tr><td><code class=k>run_dir</code>, <code class=k>manifest</code></td><td>Đường dẫn kết quả, <code class=k>None</code> nếu không ghi gì</td></tr>
+<tr><td><code class=k>variables</code></td><td>Trạng thái từng biến: <code class=k>ok</code>, <code class=k>failed</code>, <code class=k>cancelled</code>, <code class=k>skipped</code></td></tr>
+<tr><td><code class=k>counts</code>, <code class=k>qa</code></td><td>Số mục và toàn bộ mục kiểm tra</td></tr>
+</table></div>
+<h3>Dừng giữa chừng</h3>
+<pre>from bcflow.progress import RunControl
+from bcflow.service import run_config_file
+
+control = RunControl()
+
+
+def stop_after_first(event):
+    if event["event"] == "variable_finished":
+        control.request_cancel()
+
+
+control.on_event = stop_after_first
+result = run_config_file("configs/example_toy.yaml", control=control)
+print(result["status"], result["exit_code"], result["variables"])</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">cancelled 130 {'precip': 'ok', 'tmax': 'skipped'}</pre>
+<p><code class=k>request_cancel()</code> gọi được từ luồng khác. bcflow dừng ở ranh giới bước gần nhất, giữ các biến đã xong. Biến chưa bắt đầu là <code class=k>skipped</code>, biến đang dở là <code class=k>cancelled</code>.</p>
+<h3>Xem tệp và lấy lược đồ</h3>
+<pre>from bcflow.service import inspect_path
+
+info = inspect_path("data/toy/obs_grid.nc")
+print(info["kind"], info["format"], info["time"])
+for v in info["variables"]:
+    print(v["name"], dict(zip(v["dims"], v["shape"])), v["units"])</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">raster netcdf {'start': '2000-01-01', 'end': '2020-12-25', 'n': 7665, 'calendar': 'proleptic_gregorian'}
+pr {'time': 7665, 'lat': 27, 'lon': 10} var_unit
+tasmax {'time': 7665, 'lat': 27, 'lon': 10} var_unit</pre>
+<pre>from bcflow.service import config_json_schema
+
+schema = config_json_schema()
+print("bắt buộc:", schema["required"])
+print("các khối:", list(schema["properties"]))
+print("nội suy lưới:", schema["$defs"]["CorrectionConfig"]["properties"]["regrid"]["anyOf"][0]["enum"])</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">bắt buộc: ['variables', 'model']
+các khối: ['stations', 'grid', 'variables', 'custom_variables', 'model', 'periods', 'correction', 'targets', 'output']
+nội suy lưới: ['nearest', 'idw', 'bilinear', 'bicubic', 'conservative', 'patch']</pre>
+</section>
+<section id="memory"><h2>4. Cách 2: <code class=k>run_pipeline</code>, giữ kết quả trong bộ nhớ</h2>
+<pre>from bcflow import load_config, run_pipeline, warnings_only, write_run
+from bcflow.config_loader import load_config_file
+
+raw = load_config_file("configs/example_toy.yaml")  # đường dẫn tính từ thư mục của tệp
+raw["variables"] = ["tmax"]                         # sửa cấu hình ngay trong Python
+cfg = load_config(raw)
+out = run_pipeline(cfg)
+
+tmax = out["results"]["tmax"]
+scen = tmax["scen"]                                 # xarray.DataArray
+print(scen.dims, dict(scen.sizes), scen.attrs["units"])
+print(scen.groupby("time.month").mean().sel(month=[1, 7]).round(1).to_pandas())
+
+table = tmax["evaluation"]                          # pandas.DataFrame
+print(table[(table.period == "validation") &amp; (table.metric == "mean_bias")]
+      [["station", "raw", "corrected", "improved"]].round(2).to_string(index=False))
+print("cảnh báo:", [c.name for c in warnings_only(out["qa"])])
+
+manifest = write_run(out, cfg.output, config=raw)   # chỉ ghi khi bạn muốn
+print(manifest.name, sorted(p.name for p in (manifest.parent / "tmax").iterdir()))</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">('time', 'station') {'time': 7665, 'station': 3} degC
+station  ST01  ST02  ST03
+month                    
+1        17.8  15.7  13.8
+7        37.0  34.8  32.9
+station  raw  corrected  improved
+   ST01 1.76      -0.08      True
+   ST02 3.81       0.03      True
+   ST03 5.75      -0.00      True
+cảnh báo: ['coverage:tmax:short_period']
+manifest.json ['adj.nc', 'change_signal.csv', 'evaluation.csv', 'hist_eval.csv', 'hist_eval.nc', 'scen.csv', 'scen.nc']</pre>
+<p><code class=k>load_config_file</code> đọc tệp và đổi đường dẫn tương đối theo thư mục của tệp. <code class=k>load_config</code> kiểm tra một <code class=k>dict</code>; khi tự viết <code class=k>dict</code> thì đường dẫn tương đối tính từ thư mục hiện tại.</p>
+<h3><code class=k>run_pipeline</code> trả về gì</h3>
+<div class="wide"><table class="t"><tr><th>Khóa</th><th>Kiểu</th><th>Nội dung</th></tr>
+<tr><td><code class=k>results</code></td><td><code class=k>dict</code></td><td>Kết quả từng biến; <code class=k>None</code> nếu biến hỏng</td></tr>
+<tr><td><code class=k>qa</code></td><td>danh sách <code class=k>QACheck</code></td><td>Mọi mục kiểm tra của lượt chạy</td></tr>
+<tr><td><code class=k>variable_statuses</code></td><td><code class=k>dict</code></td><td><code class=k>ok</code>, <code class=k>failed</code>, <code class=k>cancelled</code> hoặc <code class=k>skipped</code></td></tr>
+<tr><td><code class=k>cancelled</code></td><td><code class=k>bool</code></td><td>Có bị dừng hay không</td></tr>
+</table></div>
+<p>Mỗi phần tử của <code class=k>results</code> là một <code class=k>dict</code>:</p>
+<div class="wide"><table class="t"><tr><th>Khóa</th><th>Kiểu</th><th>Nội dung</th></tr>
+<tr><td><code class=k>scen</code></td><td><code class=k>DataArray</code> chiều <code>time, station</code></td><td>Chuỗi đã sửa. Với lưới, mỗi ô là một <code class=k>station</code> tên <code>vĩ độ_kinh độ</code></td></tr>
+<tr><td><code class=k>evaluation</code></td><td><code class=k>DataFrame</code></td><td>Điểm số trước và sau</td></tr>
+<tr><td><code class=k>change_signal</code></td><td><code class=k>DataFrame</code></td><td>Mức thay đổi trước và sau</td></tr>
+<tr><td><code class=k>hist_eval</code></td><td><code class=k>Dataset</code></td><td><code class=k>obs</code>, <code class=k>raw</code>, <code class=k>corrected</code> theo ngày, kèm <code class=k>period</code></td></tr>
+<tr><td><code class=k>adj</code></td><td>đối tượng xsdba</td><td>Kết quả học; <code class=k>None</code> với phương pháp kiểu <code class=k>adjust_only</code></td></tr>
+<tr><td><code class=k>grid</code></td><td><code class=k>TargetGrid</code> hoặc <code class=k>None</code></td><td>Vị trí các ô trên lưới; <code class=k>None</code> khi dùng trạm</td></tr>
+</table></div>
+<h3>Đổi kết quả lưới thành bản đồ</h3>
+<pre>import numpy as np
+import xarray as xr
+from bcflow import load_config, run_pipeline
+from bcflow.config_loader import load_config_file
+
+if __name__ == "__main__":
+    raw = load_config_file("configs/example_grid.yaml")
+    raw["variables"] = ["tmax"]
+    result = run_pipeline(load_config(raw))["results"]["tmax"]
+
+    grid = result["grid"]                           # vị trí của từng ô trên lưới quan trắc
+    mean = result["scen"].sel(time="2020").mean("time")
+    field = np.full((grid.lat.size, grid.lon.size), np.nan)
+    field[grid.iy, grid.ix] = mean                  # ô không có quan trắc vẫn là NaN
+    field = xr.DataArray(field, dims=("lat", "lon"), coords={"lat": grid.lat, "lon": grid.lon})
+    print(dict(field.sizes), "| ô có số liệu:", int(field.notnull().sum()))
+    print("gần Hà Nội:", field.sel(lat=21, lon=105.8, method="nearest").round(1).item(), "°C")</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">{'lat': 27, 'lon': 10} | ô có số liệu: 258
+gần Hà Nội: 25.2 °C</pre>
+<p>Tệp <code class=k>scen.nc</code> do <code class=k>write_run</code> ghi đã có sẵn chiều <code>lat, lon</code>, không cần đổi.</p>
+</section>
+<section id="workers"><h2>5. Chạy lưới nhiều tiến trình thì phải có <code class=k>__main__</code></h2>
+<p>bcflow mở tiến trình con bằng cách chạy lại script của bạn từ đầu, trên mọi hệ điều hành. Vì vậy phần gọi bcflow phải nằm trong <code>if __name__ == "__main__":</code>. Bản đúng:</p>
+<pre>from bcflow import load_config, run_pipeline
+from bcflow.config_loader import load_config_file
+
+
+def main():
+    raw = load_config_file("configs/example_grid.yaml")
+    raw["variables"] = ["tmax"]
+    raw["grid"].update(block_size=100, workers=2)
+    out = run_pipeline(load_config(raw))
+    scen = out["results"]["tmax"]["scen"]
+    print(out["variable_statuses"], dict(scen.sizes))
+    print("ô đầu tiên:", scen.station.values[0])
+    grid = out["results"]["tmax"]["grid"]
+    print("số ô:", grid.size, "| lưới:", grid.lat.size, "x", grid.lon.size)
+
+
+if __name__ == "__main__":  # bắt buộc khi dùng nhiều tiến trình
+    main()</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">{'tmax': 'ok'} {'time': 7665, 'station': 258}
+ô đầu tiên: 9.2500_104.7500
+số ô: 258 | lưới: 27 x 10</pre>
+<p>Bỏ dòng <code class=k>if</code> thì mỗi tiến trình con chạy lại cả script và báo lỗi:</p>
+<p class="lead">In ra bởi mỗi tiến trình con:</p>
+<pre class="err">pipeline:tmax:exception -&gt; Variable 'tmax' failed:
+An attempt has been made to start a new process before the
+current process has finished its bootstrapping phase.
+This probably means that you are not using fork to start your
+child processes and you have forgotten to use the proper idiom
+in the main module:
+if __name__ == '__main__':
+freeze_support()
+...
+The "freeze_support()" line can be omitted if the program
+is not going to be frozen to produce an executable.
+To fix this issue, refer to the "Safe importing of main module"
+section in https://docs.python.org/3/library/multiprocessing.html</pre>
+<ul><li>Script chỉ in vài dòng thì tiến trình chính vẫn có thể xong, nhưng mất thời gian và đầy thông báo lỗi.</li><li>Script dùng ngay kết quả (ví dụ <code class=k>out["results"]["tmax"]["scen"]</code>) thì tiến trình con chết, và biến đó hỏng.</li><li>Không cần dòng này khi <code>grid.workers: 1</code>, khi gõ trong Jupyter, hoặc khi gọi lệnh <code>bcflow run</code>.</li></ul>
+</section>
+<section id="arrays"><h2>6. Cách 3: <code class=k>run_cell</code>, khi đã có sẵn mảng</h2>
+<p><code class=k>CellPlan</code> mô tả việc cần làm, <code class=k>run_cell</code> học và sửa trong một lần gọi. Không có tệp cấu hình, không đọc ghi đĩa, không tự chấm điểm.</p>
+<pre>import numpy as np
+import pandas as pd
+import xarray as xr
+from bcflow import DEFAULTS
+from bcflow.cell import CellPlan, run_cell
+
+rng = np.random.default_rng(1)
+
+
+def series(start, end, mean, spread):
+    """Nhiệt độ ngày giả định cho hai trạm."""
+    time = pd.date_range(start, end, freq="D")
+    season = 5 * np.sin(2 * np.pi * (time.day_of_year.to_numpy() - 100) / 365)
+    values = mean + season[:, None] + rng.normal(0, spread, (time.size, 2))
+    da = xr.DataArray(values, dims=("time", "station"),
+                      coords={"time": time, "station": ["A", "B"]}, attrs={"units": "degC"})
+    return xr.Dataset({"tmax": da})
+
+
+ref = series("1981", "2010-12-31", 28.0, 2.0)       # quan trắc
+hist = series("1981", "2010-12-31", 26.5, 3.0)      # mô hình, cùng các ngày với ref
+sim = series("2041", "2070-12-31", 28.5, 3.0)       # mô hình, kịch bản
+
+plan = CellPlan("tmax", ("tmax",), "quantile_delta_mapping", group="month")
+result = run_cell(plan, ref=ref, hist=hist, sim=sim,
+                  specs={"tmax": DEFAULTS["tmax"]}, units={"tmax": "degC"})
+scen = result.scen["tmax"]
+print("trung bình ref, hist, sim, scen:",
+      [round(float(d.mean()), 2) for d in (ref.tmax, hist.tmax, sim.tmax, scen)])
+print("độ lệch chuẩn ref, hist, scen:",
+      [round(float(d.std()), 2) for d in (ref.tmax, hist.tmax, scen)])
+print([c.name for c in result.qa], sorted(result.timing))</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">trung bình ref, hist, sim, scen: [27.98, 26.48, 28.47, 29.97]
+độ lệch chuẩn ref, hist, scen: [4.06, 4.63, 4.09]
+['grouping:tmax:sample_size'] ['adjust', 'defaults', 'finalize', 'preprocess', 'to_tensor', 'total', 'train', 'validate']</pre>
+<p>Đọc kết quả: <code class=k>hist</code> thấp hơn <code class=k>ref</code> khoảng một độ rưỡi và dao động mạnh hơn. Sau khi sửa, độ dao động về gần <code class=k>ref</code>. Kịch bản vẫn nóng hơn quá khứ 2 độ, đúng như mô hình gốc.</p>
+<ul><li>Mỗi <code class=k>Dataset</code> có biến mang đúng tên trong <code class=k>CellPlan.variables</code>, chiều <code class=k>time</code> và <code class=k>station</code>.</li><li>Mỗi biến có <code class=k>attrs["units"]</code>, cùng đơn vị ở cả ba chuỗi.</li><li><code class=k>ref</code> và <code class=k>hist</code> phải có <strong>đúng cùng các ngày</strong>. <code class=k>sim</code> dài ngắn tùy ý.</li><li><code class=k>result.scen</code> là chuỗi đã sửa, <code class=k>result.trained_obj</code> là kết quả học, <code class=k>result.qa</code> là các mục kiểm tra, <code class=k>result.timing</code> là số giây từng bước.</li></ul>
+<div class="note"><p>Các ví dụ sau nạp lại mảng từ ví dụ này. Muốn chạy thử thì lưu nó thành <code class=k>own_arrays.py</code> trong cùng thư mục. Phần in ra của nó được lược bớt.</p></div>
+<h3>Chuẩn bị mảng từ tệp mô hình thô</h3>
+<p>Hai hàm sau lo đơn vị, giờ trong ngày và lịch khác nhau. Ví dụ giả làm một tệp GCM ghi bằng K, lúc 12:00, không có ngày 29 tháng 2:</p>
+<pre>import numpy as np
+from own_arrays import hist, ref, sim
+from bcflow.timeaxis import align_daily
+from bcflow.units import harmonize
+
+
+def as_model(ds):
+    """Giả làm tệp GCM: đơn vị K, giờ 12:00, lịch không có ngày 29/2."""
+    da = (ds["tmax"] + 273.15).assign_attrs(units="K")
+    da = da.assign_coords(time=da.time + np.timedelta64(12, "h"))
+    return da.convert_calendar("noleap")
+
+
+qa = []
+obs, past, future, unit = harmonize(ref["tmax"], as_model(hist), as_model(sim), "degC", qa, name="tmax")
+obs, past, future = align_daily(obs, past, future, qa, name="tmax")
+print("đơn vị:", unit, "| số ngày:", obs.sizes["time"], past.sizes["time"], "| lịch:", obs.time.dt.calendar)
+print("ngày đầu:", obs.time.values[0], past.time.values[0])
+for check in qa:
+    print(check.status, check.name, "-&gt;", check.message)</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">đơn vị: degC | số ngày: 10950 10950 | lịch: noleap
+ngày đầu: 1981-01-01 00:00:00 1981-01-01 00:00:00
+pass units:tmax:summary -&gt; Units for 'tmax': converted hist from 'K', sim from 'K' to 'degC'.
+pass time:tmax:aligned -&gt; Time axis for 'tmax': 10950 common days (1981-01-01..2010-12-31); stamps of hist, sim moved to 00:00; station data converted from 'proleptic_gregorian' to the model's 'nolea…</pre>
+<h3>Áp cùng kết quả học lên kịch bản khác</h3>
+<pre>import numpy as np
+from own_arrays import hist, plan, ref, result, sim
+from bcflow import DEFAULTS
+from bcflow.cell import adjust_trained
+
+warmer = sim + 1.0                                  # kịch bản thứ hai, nóng thêm 1 độ
+warmer["tmax"].attrs["units"] = "degC"
+scen2 = adjust_trained(plan, result.trained_obj, sim=warmer, ref=ref, hist=hist,
+                       specs={"tmax": DEFAULTS["tmax"]}, units={"tmax": "degC"},
+                       zeros=result.zeros, post_trained=result.post_trained)
+gap = scen2["tmax"] - result.scen["tmax"]
+print("chênh lệch giữa hai kịch bản sau hiệu chỉnh:", round(float(gap.mean()), 3))</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">chênh lệch giữa hai kịch bản sau hiệu chỉnh: 1.0</pre>
+<h3>Kịch bản dài: sửa từng đoạn khoảng 30 năm thì giữ đúng xu thế hơn</h3>
+<figure>
+<!-- chart table src=data/blocks.csv columns=period,raw,whole,parts labels="giai đoạn,mô hình gốc,sửa cả 86 năm một lần,sửa từng đoạn" decimals=2 -->
+<table><tr><th>giai đoạn</th><th>mô hình gốc</th><th>sửa cả 86 năm một lần</th><th>sửa từng đoạn</th></tr>
+<tr><td>2015 đến 2043</td><td><span data-src="data/blocks.csv" data-row="1" data-col="raw">0,92</span></td><td><span data-src="data/blocks.csv" data-row="1" data-col="whole">1,02</span></td><td><span data-src="data/blocks.csv" data-row="1" data-col="parts">0,92</span></td></tr>
+<tr><td>2044 đến 2072</td><td><span data-src="data/blocks.csv" data-row="2" data-col="raw">1,76</span></td><td><span data-src="data/blocks.csv" data-row="2" data-col="whole">1,77</span></td><td><span data-src="data/blocks.csv" data-row="2" data-col="parts">1,76</span></td></tr>
+<tr><td>2073 đến 2100</td><td><span data-src="data/blocks.csv" data-row="3" data-col="raw">2,65</span></td><td><span data-src="data/blocks.csv" data-row="3" data-col="whole">2,53</span></td><td><span data-src="data/blocks.csv" data-row="3" data-col="parts">2,65</span></td></tr></table>
+<!-- /chart -->
+<figcaption>Mức nóng lên của tmax so với 1980 đến 2004, °C, trung bình năm điểm ở đồng bằng sông Hồng, CNRM-ESM2-1 SSP2-4.5, phương pháp QDM. Càng gần cột mô hình gốc càng tốt.</figcaption></figure>
+<p>QDM giữ mức thay đổi của cả chuỗi <code class=k>sim</code>, không giữ riêng cho từng giai đoạn. Sửa cả 86 năm một lần thì cuối thế kỷ hụt <span data-src="data/gap.csv" data-row="1" data-col="late">0,125</span> °C; sửa ba đoạn thì chỉ lệch <span data-src="data/gap.csv" data-row="2" data-col="late">0,004</span> °C. Số này chỉ nói về trung bình, chưa xét cực trị. Với mảng trong bộ nhớ, cắt <code class=k>sim</code> rồi gọi <code class=k>adjust_trained</code> cho từng đoạn:</p>
+<pre>import xarray as xr
+from own_arrays import hist, plan, ref, result, sim
+from bcflow import DEFAULTS
+from bcflow.cell import adjust_trained
+
+parts = [
+    adjust_trained(plan, result.trained_obj, sim=sim.sel(time=slice(start, end)), ref=ref, hist=hist,
+                   specs={"tmax": DEFAULTS["tmax"]}, units={"tmax": "degC"},
+                   zeros=result.zeros, post_trained=result.post_trained)
+    for start, end in (("2041", "2055"), ("2056", "2070"))
+]
+scen = xr.concat(parts, dim="time")
+print(dict(scen.sizes), "| đủ ngày:", scen.time.equals(sim.time))</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">{'time': 10957, 'station': 2} | đủ ngày: True</pre>
+<p>Khi chạy bằng tệp cấu hình, hãy cắt tệp mô hình trước rồi chạy mỗi đoạn một lần:</p>
+<pre>import xarray as xr
+
+for name in ("pr", "tasmax"):
+    with xr.open_dataset(f"data/toy/model_sim_{name}.nc") as ds:
+        for start, end in (("2000", "2009"), ("2010", "2020")):
+            part = ds.sel(time=slice(start, end))
+            part.to_netcdf(f"data/toy/model_sim_{name}_{start}.nc")
+            print(f"model_sim_{name}_{start}.nc:", part.sizes["time"], "ngày")</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">model_sim_pr_2000.nc: 3653 ngày
+model_sim_pr_2010.nc: 4012 ngày
+model_sim_tasmax_2000.nc: 3653 ngày
+model_sim_tasmax_2010.nc: 4012 ngày</pre>
+<h3>Dùng thẳng một phương pháp của bcflow với cú pháp xsdba</h3>
+<p><code class=k>bcflow.native</code> có <code class=k>VarianceScaling</code>, <code class=k>ParametricQuantileMapping</code>, <code class=k>PowerTransformation</code> và <code class=k>DynamicalOTC</code>. Ba lớp đầu dùng y như các lớp trong <code class=k>xsdba.adjustment</code>; lớp thứ tư là <code class=k>dOTC</code> của xsdba, cho phép <code class=k>sim</code> dài ngắn tùy ý.</p>
+<pre>from own_arrays import hist, ref, sim
+from bcflow.native import VarianceScaling
+
+trained = VarianceScaling.train(ref["tmax"], hist["tmax"], group="time.month", kind="+")
+scen = trained.adjust(sim["tmax"], interp="nearest")
+print(type(trained).__mro__[2].__name__, dict(trained.ds.sizes))
+print("độ lệch chuẩn hist, ref:", round(float(hist.tmax.std()), 2), round(float(ref.tmax.std()), 2))
+print("độ lệch chuẩn sim, scen:", round(float(sim.tmax.std()), 2), round(float(scen.std()), 2))</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">TrainAdjust {'station': 2, 'month': 12}
+độ lệch chuẩn hist, ref: 4.63 4.06
+độ lệch chuẩn sim, scen: 4.64 4.07</pre>
+</section>
+<section id="results"><h2>7. Đọc lại kết quả đã ghi</h2>
+<p>Luôn đi từ <code class=k>manifest.json</code>, đừng tự ghép tên tệp: tệp nào có mặt tùy cấu hình và tùy phương pháp.</p>
+<pre>import xarray as xr
+from bcflow.results import (artifact_path, declared_artifacts, list_manifests,
+                            load_manifest, read_change_signal, read_evaluation, read_qa)
+
+runs = [r for r in list_manifests("outputs") if r["variables"] == {"precip": "ok", "tmax": "ok"}]
+latest = runs[0]["path"]                            # mới nhất đứng đầu
+manifest = load_manifest(latest)
+print(manifest["status"], manifest["bcflow_version"], list(manifest["variables"]))
+print("mục QA:", len(read_qa(latest)))
+
+table = read_evaluation(latest, "precip")
+wide = table.pivot_table(index="metric", columns="period", values="corrected")
+print(wide.loc[["mean_bias", "qq_rmse", "wet_day_freq_diff"]].round(3))
+print(read_change_signal(latest, "tmax").round(2).to_string(index=False))
+
+for label, relative in declared_artifacts(manifest):
+    if label == "tmax / scen / netcdf":
+        with xr.open_dataset(artifact_path(latest, relative)) as ds:
+            print(label, dict(ds.sizes))</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">ok 0.4.0 ['precip', 'tmax']
+mục QA: 25
+period             calibration  validation
+metric                                    
+mean_bias                0.007      -0.027
+qq_rmse                  0.080       0.466
+wet_day_freq_diff        0.000       0.002
+station kind  raw  corrected  difference
+   ST01    + 0.28       0.28         0.0
+   ST02    + 0.33       0.33        -0.0
+   ST03    + 0.34       0.34         0.0
+tmax / scen / netcdf {'time': 7665, 'station': 3}</pre>
+<div class="wide"><table class="t"><tr><th>Hàm trong <code class=k>bcflow.results</code></th><th>Làm gì</th><th>Giới hạn và bảo vệ</th></tr>
+<tr><td><code class=k>list_manifests</code></td><td>Tìm các lượt chạy trong một thư mục, mới nhất đứng đầu</td><td>Bỏ qua tệp hỏng và liên kết tượng trưng</td></tr>
+<tr><td><code class=k>load_manifest</code></td><td>Đọc một <code class=k>manifest.json</code></td><td>Tối đa 8 MiB, kiểm tra cấu trúc</td></tr>
+<tr><td><code class=k>read_qa</code></td><td>Đọc <code class=k>qa.json</code></td><td>Trả <code class=k>[]</code> nếu lượt chạy không khai báo</td></tr>
+<tr><td><code class=k>read_evaluation</code></td><td>Đọc <code class=k>evaluation.csv</code> của một biến</td><td>Tối đa 50.000 dòng; bị cắt thì <code class=k>df.attrs["truncated"]</code> là <code class=k>True</code>. Mã trạm giữ nguyên là chữ</td></tr>
+<tr><td><code class=k>read_change_signal</code></td><td>Đọc <code class=k>change_signal.csv</code> của một biến</td><td>Như trên</td></tr>
+<tr><td><code class=k>declared_artifacts</code></td><td>Liệt kê mọi tệp mà manifest khai báo, kèm nhãn</td><td>Không kiểm tra tệp còn đó hay không</td></tr>
+<tr><td><code class=k>artifact_path</code></td><td>Đổi đường dẫn trong manifest thành đường dẫn mở được</td><td>Từ chối <code class=k>..</code>, đường dẫn tuyệt đối và liên kết ra ngoài thư mục chạy</td></tr>
+<tr><td><code class=k>finite_values</code></td><td>Thay vô cực trong bảng bằng <code class=k>NaN</code></td><td>Trả bản sao</td></tr>
+<tr><td><code class=k>resolve_config_paths</code></td><td>Đổi mọi đường dẫn tương đối trong cấu hình thành tuyệt đối</td><td>Giữ nguyên <code class=k>{var}</code></td></tr>
+<tr><td><code class=k>read_bounded_bytes</code></td><td>Đọc một tệp với giới hạn dung lượng</td><td>Từ chối thư mục và tệp thiết bị</td></tr>
+<tr><td><code class=k>resolve_local_path</code></td><td>Mở rộng <code class=k>~</code>, nối đường dẫn tương đối vào một thư mục gốc</td><td></td></tr>
+</table></div>
+<h3>Dùng lại <code class=k>adj.nc</code> cho kịch bản khác</h3>
+<p>Ví dụ nạp <code class=k>adj.nc</code>, sửa lại đúng chuỗi mô hình cũ và so với <code class=k>scen.nc</code>. Kết quả trùng khít:</p>
+<pre>import numpy as np
+import xarray as xr
+from bcflow.results import artifact_path, list_manifests, load_manifest
+from xsdba.adjustment import QuantileDeltaMapping
+
+latest = next(r["path"] for r in list_manifests("outputs") if r["variables"] == {"precip": "ok", "tmax": "ok"})
+record = load_manifest(latest)["variables"]["tmax"]
+scen = xr.open_dataset(artifact_path(latest, record["scen"]["netcdf"]))["tmax"]
+trained = QuantileDeltaMapping.from_dataset(xr.open_dataset(artifact_path(latest, record["adj"])))
+
+# Chuỗi mô hình tại các trạm, lấy ô gần nhất như bcflow.
+field = xr.open_dataset("data/toy/model_sim_tasmax.nc")["tasmax"]
+meta = [(21.03, 105.85), (16.05, 108.21), (10.78, 106.70)]
+sim = xr.concat([field.sel(lat=a, lon=b, method="nearest", drop=True) for a, b in meta],
+                dim=xr.DataArray(scen.station.values, dims="station", name="station")).transpose("time", ...)
+sim = sim.assign_coords(time=sim.indexes["time"].floor("D"))
+again = trained.adjust(sim, interp="linear", extrapolation="constant")
+print("sai khác lớn nhất so với scen.nc:", float(np.abs(again - scen).max()))</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">sai khác lớn nhất so với scen.nc: 0.0</pre>
+<div class="note"><p><code class=k>adj.nc</code> chỉ chứa bước sửa chính. Nó không có bước <code class=k>post</code>, phần xử lý ngày không mưa và giới hạn vật lý. Vì vậy với <code class=k>precip</code>, cách này cho kết quả khác <code class=k>scen.nc</code>. Muốn đủ mọi bước thì giữ <code class=k>CellResult</code> và gọi <code class=k>adjust_trained</code>, hoặc chạy lại với <code class=k>model.sim</code> mới.</p></div>
+</section>
+<section id="scores"><h2>8. Chấm điểm bằng <code class=k>bcflow.evaluate</code></h2>
+<pre>import numpy as np
+import pandas as pd
+import xarray as xr
+from bcflow.evaluate import change_signal, evaluate
+
+rng = np.random.default_rng(3)
+time = pd.date_range("2001-01-01", "2010-12-31", freq="D")
+
+
+def rain(wet_share, mean):
+    wet = rng.random((time.size, 1)) &lt; wet_share
+    values = np.where(wet, rng.gamma(0.8, mean / 0.8, (time.size, 1)), 0.0)
+    return xr.DataArray(values, dims=("time", "station"), coords={"time": time, "station": ["A"]})
+
+
+obs, raw, corrected = rain(0.40, 10.0), rain(0.60, 5.0), rain(0.41, 9.8)
+table = evaluate(obs, raw, corrected, wet_thresh=1.0, period="2001-2010")
+print(table[["metric", "ideal", "raw", "corrected", "improved"]].round(2).to_string(index=False))</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">            metric  ideal     raw  corrected  improved
+         mean_bias    0.0   -0.79      -0.02      True
+          sd_ratio    1.0    0.60       0.99      True
+          q10_bias    0.0    0.00       0.00      True
+          q50_bias    0.0    0.82       0.00      True
+          q90_bias    0.0   -3.70      -0.08      True
+          q99_bias    0.0  -17.90       0.64      True
+           qq_rmse    0.0    3.23       0.32      True
+              rmse    0.0   10.10      12.15     False
+ wet_day_freq_diff    0.0    0.13       0.00      True
+ annual_cycle_rmse    0.0    0.91       0.62      True
+lag1_autocorr_diff    0.0   -0.00      -0.01     False
+           ks_stat    0.0    0.21       0.01      True
+       rx1day_bias    0.0  -25.74       2.93      True
+         r95p_bias    0.0 -273.32      12.59      True
+          cdd_bias    0.0   -4.40      -0.40      True
+          cwd_bias    0.0    2.40       0.20      True</pre>
+<p><code class=k>improved</code> là <code class=k>True</code> khi <code class=k>corrected</code> gần <code class=k>ideal</code> hơn hoặc bằng <code class=k>raw</code>. Ở đây <code class=k>rmse</code> tăng dù mọi chỉ số phân bố đều tốt lên: đó là điều bình thường khi mô hình không mưa đúng ngày.</p>
+<div class="wide"><table class="t"><tr><th>Chỉ số</th><th>Nghĩa</th><th>Cần <code class=k>wet_thresh</code></th><th>Cần năm đủ ngày</th></tr>
+<tr><td><code class=k>mean_bias</code></td><td>Chênh lệch trung bình</td><td></td><td></td></tr>
+<tr><td><code class=k>sd_ratio</code></td><td>Tỷ số độ lệch chuẩn, lý tưởng là 1</td><td></td><td></td></tr>
+<tr><td><code class=k>q10_bias</code></td><td>Chênh lệch phân vị 10%</td><td></td><td></td></tr>
+<tr><td><code class=k>q50_bias</code></td><td>Chênh lệch trung vị</td><td></td><td></td></tr>
+<tr><td><code class=k>q90_bias</code></td><td>Chênh lệch phân vị 90%</td><td></td><td></td></tr>
+<tr><td><code class=k>q99_bias</code></td><td>Chênh lệch phân vị 99%</td><td></td><td></td></tr>
+<tr><td><code class=k>qq_rmse</code></td><td>Sai lệch trung bình bình phương của 99 phân vị</td><td></td><td></td></tr>
+<tr><td><code class=k>rmse</code></td><td>Sai số ghép từng ngày. Với mô hình khí hậu tự do, chỉ số này ít ý nghĩa</td><td></td><td></td></tr>
+<tr><td><code class=k>wet_day_freq_diff</code></td><td>Chênh lệch tỷ lệ ngày mưa</td><td>có</td><td></td></tr>
+<tr><td><code class=k>annual_cycle_rmse</code></td><td>Sai lệch của 12 trung bình tháng</td><td></td><td>có</td></tr>
+<tr><td><code class=k>lag1_autocorr_diff</code></td><td>Chênh lệch tương quan giữa ngày trước và ngày sau</td><td></td><td></td></tr>
+<tr><td><code class=k>ks_stat</code></td><td>Khoảng cách lớn nhất giữa hai đường phân bố tích lũy</td><td></td><td></td></tr>
+<tr><td><code class=k>rx1day_bias</code></td><td>Chênh lệch mưa ngày lớn nhất trong năm</td><td>có</td><td>có</td></tr>
+<tr><td><code class=k>r95p_bias</code></td><td>Chênh lệch tổng mưa của những ngày rất ẩm trong năm</td><td>có</td><td>có</td></tr>
+<tr><td><code class=k>cdd_bias</code></td><td>Chênh lệch đợt khô dài nhất trong năm</td><td>có</td><td>có</td></tr>
+<tr><td><code class=k>cwd_bias</code></td><td>Chênh lệch đợt mưa dài nhất trong năm</td><td>có</td><td>có</td></tr>
+</table></div>
+<p>Một năm là đủ khi bắt đầu từ 1 tháng 1, kết thúc cuối tháng 12 và có ít nhất 360 ngày. Không có năm nào đủ thì chỉ số là <code class=k>NaN</code>.</p>
+<p><code>change_signal(hist, sim, scen_hist, scen_sim, kind)</code> tính mức thay đổi trước và sau khi sửa. <code class=k>kind</code> là <code class=k>"+"</code> cho hiệu số, <code class=k>"*"</code> cho tỷ số.</p>
+</section>
+<section id="methods"><h2>9. Tra phương pháp và tham số</h2>
+<pre>from bcflow.methods import get_accepted_params, get_method
+
+for name in ("quantile_delta_mapping", "loci", "otc"):
+    spec = get_method(name)
+    print(name, "|", spec.family, "| số biến tối thiểu:", spec.min_vars)
+    for step in ("train", "adjust"):
+        names = get_accepted_params(spec, step)
+        print("  ", step, "-&gt;", "nhận mọi tên" if names is None else sorted(names))</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">quantile_delta_mapping | train_adjust | số biến tối thiểu: 1
+   train -&gt; ['adapt_freq_thresh', 'group', 'jitter_over_thresh_upper_bnd', 'jitter_over_thresh_value', 'jitter_under_thresh_value', 'kind', 'max_tail_factor', 'nquantiles', 'skip_input_checks']
+   adjust -&gt; ['extrapolation', 'interp', 'rank_window', 'skip_input_checks']
+loci | train_adjust | số biến tối thiểu: 1
+   train -&gt; ['group', 'skip_input_checks', 'thresh']
+   adjust -&gt; ['interp', 'skip_input_checks']
+otc | adjust_only | số biến tối thiểu: 2
+   train -&gt; nhận mọi tên
+   adjust -&gt; nhận mọi tên</pre>
+<p>Khi một tham số được đặt ở nhiều nơi, nơi sau thắng nơi trước:</p>
+<ol><li>Mặc định của phương pháp, ví dụ <code class=k>nquantiles=50</code>, <code class=k>interp=linear</code> cho QDM, EQM, DQM.</li><li>Mặc định của biến (<code class=k>VariableSpec</code>), chỉ với phương pháp một biến.</li><li>Giá trị bạn ghi trong <code class=k>train_params</code> hoặc <code class=k>adjust_params</code>.</li><li>Tham số bắt buộc còn thiếu thì bcflow tự điền: <code class=k>kind</code>, <code class=k>thresh</code>, <code class=k>cluster_thresh</code>.</li></ol>
+</section>
+<section id="errors"><h2>10. Lỗi hiện ra ở đâu</h2>
+<p>Hai loại lỗi được xử lý khác nhau. Cấu hình sai thì <strong>ném ngoại lệ</strong> ngay. Lỗi khi đang tính một biến thì <strong>không ném</strong>: biến đó thành <code class=k>failed</code>, lý do nằm trong <code class=k>qa</code>, các biến khác vẫn chạy.</p>
+<pre>from pydantic import ValidationError
+from bcflow import load_config, run_pipeline
+
+bad = {
+    "stations": {"metadata": "tram.csv", "data_dir": "so_lieu"},
+    "variables": ["precip"],
+    "model": {"hist": "hist_{var}.nc", "sim": "sim_{var}.nc", "var_map": {"precip": "pr"}},
+    "periods": {"calibration": ["2000", "2012"], "validation": ["2010", "2020"]},
+}
+try:
+    load_config(bad)
+except ValidationError as exc:                      # là một loại ValueError
+    for e in exc.errors():
+        print(e["loc"], "-&gt;", e["msg"])
+
+bad["periods"]["validation"] = ["2013", "2020"]     # cấu hình đúng, nhưng tệp không có
+out = run_pipeline(bad)
+print(out["variable_statuses"], out["results"])
+print(out["qa"][-1].name, "-&gt;", out["qa"][-1].message)</pre>
+<p class="lead">Kết quả thật:</p>
+<pre class="out">('periods',) -&gt; Value error, periods: calibration and validation overlap; validation must use other years.
+{'precip': 'failed'} {'precip': None}
+pipeline:precip:exception -&gt; Variable 'precip' failed: [Errno 2] No such file or directory: 'tram.csv'</pre>
+<div class="wide"><table class="t"><tr><th>Gọi</th><th>Khi sai thì</th></tr>
+<tr><td><code class=k>load_config</code>, <code class=k>run_pipeline</code> với cấu hình sai</td><td><code class=k>pydantic.ValidationError</code>, là một loại <code class=k>ValueError</code></td></tr>
+<tr><td><code class=k>load_config_file</code></td><td><code class=k>ValueError</code> cho mọi trường hợp: không có tệp, sai đuôi tệp, sai cú pháp, không phải UTF-8</td></tr>
+<tr><td><code class=k>run_pipeline</code>, lỗi trong lúc tính</td><td><code>variable_statuses[...] == "failed"</code>, xem mục <code class=k>pipeline:&lt;biến&gt;:exception</code></td></tr>
+<tr><td><code class=k>run_cell</code>, <code class=k>run_variable</code></td><td>Ném thẳng <code class=k>ValueError</code>; các mục QA đã có vẫn nằm trong danh sách <code class=k>qa</code> bạn truyền vào</td></tr>
+<tr><td><code class=k>write_run</code></td><td>Lỗi một biến: thêm mục <code class=k>fail</code> vào <code class=k>out["qa"]</code>. Không tạo được thư mục: <code class=k>OSError</code></td></tr>
+<tr><td><code class=k>bcflow.results</code></td><td><code class=k>ValueError</code> nếu tệp sai cấu trúc hoặc đường dẫn không an toàn</td></tr>
+<tr><td>Bị dừng</td><td><code class=k>run_pipeline</code> trả về bình thường với <code>cancelled: True</code>; <code class=k>run_cell</code> ném <code class=k>RunCancelled</code></td></tr>
+</table></div>
+<div class="note"><p>Vì vậy sau <code class=k>run_pipeline</code> hãy luôn xét <code class=k>variable_statuses</code> hoặc <code class=k>all_pass(out["qa"])</code> trước khi dùng <code class=k>results</code>.</p></div>
+</section>
+</div>
+<section id="certainty"><h2>11. Chắc đến đâu</h2>
+<ul><li><strong>Chắc:</strong> các ví dụ. Mỗi đoạn mã được chạy nguyên văn và phần kết quả là bản in của chính lần chạy đó. Danh sách tên công khai được đối chiếu với mã nguồn khi tạo trang.</li><li><strong>Khá chắc:</strong> lời khuyên cắt kịch bản dài. Đã đo trên năm điểm, một mô hình, một kịch bản, phương pháp QDM.</li><li><strong>Chưa chắc:</strong> số giây trên máy khác; và tên, tham số của các hàm mức thấp ở những bản sau 0.4.</li><li><strong>Chưa thử:</strong> dùng trong Jupyter với nhiều tiến trình (thông tin lấy từ cách Python mở tiến trình con).</li></ul>
+<p>Mô tả đầy đủ từng hàm có ở trang <a href="../ham-phat-trien/report.html">Hàm phát triển</a> và trong <code class=k>docs/user-guide/python-api.md</code>.</p>
+</section>
+</body></html>

@@ -1,2 +1,4 @@
 # Shell scripts run under bash in WSL/Linux: keep LF even with core.autocrlf=true.
 *.sh text eol=lf
+# manifest.json of a report page holds the hashes of its CSV files: keep their bytes.
+reports/** -text

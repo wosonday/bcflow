@@ -1,0 +1,8 @@
+command,seconds
+--version,0.2
+methods,0.2
+schema,4.0
+inspect CSV,4.0
+inspect NetCDF,4.2
+validate,4.0
+run,23.7

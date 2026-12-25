@@ -1,0 +1,7 @@
+{
+  "report_inputs": {
+    "data/blocks.csv": "c0d93601743e8a88f882eb05ed18ef1359aae04cede30b1d57d2a927b82b51c3",
+    "data/gap.csv": "e20e25d812a4a16289b8b71930cbeb5a6a47980fa920ef06e4fcfb18089d7fd6",
+    "data/imports.csv": "581e0ace0b827a07e8a677142bded2674789fb7eac3809f6c0a9b5da8101946b"
+  }
+}
