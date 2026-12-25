@@ -552,6 +552,110 @@ def test_validate_checks_thresholds_of_targets_post_steps_and_custom_variables(
     }
 
 
+def test_validate_accepts_a_window_only_beside_a_text_group(
+    toy_config, tmp_path, capsys
+):
+    """xsdba reads `window` and `add_dims` when `group` is text, and stops otherwise."""
+    grouped = {"group": "time.dayofyear", "window": 15, "add_dims": ["station"]}
+    toy_config["correction"] = {
+        "tmax": {"method": "scaling", "train_params": grouped},
+        "precip": {"method": "scaling", "train_params": {"window": 15}},
+    }
+    errors = _errors_by_loc(_validate(tmp_path, capsys, toy_config))
+    assert set(errors) == {("precip", ("correction", "precip", "train_params", "window"))}
+
+
+def test_validate_checks_the_parameters_a_target_ends_up_with(
+    toy_config, tmp_path, capsys
+):
+    """A `correction.<var>` parameter counts only where the target does not set it."""
+    toy_config["correction"] = {
+        "tmax": {"train_params": {"nquantiles": 0}, "adjust_params": {"interpol": "x"}}
+    }
+    target = {"name": "t", "variables": ["tmax"], "train_params": {"nquantiles": 30}}
+    toy_config["targets"] = [target, {"name": "p", "variables": ["precip"]}]
+    assert set(_errors_by_loc(_validate(tmp_path, capsys, toy_config))) == {
+        ("tmax", ("correction", "tmax", "adjust_params", "interpol"))
+    }
+    del target["train_params"], toy_config["correction"]["tmax"]["adjust_params"]
+    assert set(_errors_by_loc(_validate(tmp_path, capsys, toy_config))) == {
+        ("tmax", ("correction", "tmax", "train_params", "nquantiles"))
+    }
+
+
+def test_validate_refuses_a_univariate_method_for_several_variables(
+    toy_config, tmp_path, capsys
+):
+    """The default method of a target is one, and the run stops on it."""
+    toy_config["correction"] = {}
+    toy_config["targets"] = [{"name": "j", "variables": ["precip", "tmax"]}]
+    [error] = _validate(tmp_path, capsys, toy_config)["errors"]
+    assert error["loc"] == ["targets", 0, "method"]
+    assert "corrects one variable" in error["message"]
+
+
+@pytest.mark.parametrize("as_target", [False, True])
+def test_validate_asks_for_the_threshold_that_a_method_needs(
+    toy_config, tmp_path, capsys, as_target
+):
+    toy_config["variables"] = ["tmax"]
+    entry = {"method": "loci", "post": [{"method": "extreme_values"}]}
+    toy_config["correction"] = {} if as_target else {"tmax": entry}
+    prefix = ("correction", "tmax")
+    if as_target:
+        toy_config["targets"] = [{"name": "t", "variables": ["tmax"], **entry}]
+        prefix = ("targets", 0)
+    errors = _errors_by_loc(_validate(tmp_path, capsys, toy_config))
+    assert set(errors) == {
+        ("tmax", (*prefix, "train_params")),
+        ("tmax", (*prefix, "post", 0, "train_params")),
+    }
+    assert "'thresh'" in errors[("tmax", (*prefix, "train_params"))]
+
+    toy_config["correction"].setdefault("tmax", {})["adapt_freq_thresh"] = "20 degC"
+    assert _validate(tmp_path, capsys, toy_config)["valid"]
+
+
+@pytest.mark.parametrize(
+    ("method", "step", "name", "value", "message"),
+    [
+        ("mbcn", "train", "base_kws", {"nquantiles": 0}, "nquantiles"),
+        ("npdf_transform", "adjust", "base_kws", {"nquantiles": [0.9, 0.1]}, "nquantiles"),
+        (
+            "mbcn",
+            "adjust",
+            "base_kws_vars",
+            {"precip": {"adapt_freq_thresh": "1 degC"}},
+            "adapt_freq_thresh of precip '1 degC' cannot be converted to 'mm d-1'",
+        ),
+        ("dotc", "adjust", "adapt_freq_thresh", {"precip": "1 degC"}, "precip"),
+        ("dotc", "adjust", "adapt_freq_thresh", "1 mm d-1", "'degC'"),
+        ("dotc", "adjust", "adapt_freq_thresh", {"rain": "1 mm d-1"}, "'rain'"),
+        ("dotc", "adjust", "adapt_freq_thresh", {"precip": "1 mm d-1"}, None),
+        ("dotc", "adjust", "kind", {"rain": "*"}, "'rain'"),
+        ("dotc", "adjust", "kind", {"precip": "*"}, None),
+        ("mbcn", "adjust", "base_kws_vars", {"rain": {"kind": "*"}}, "'rain'"),
+        ("mbcn", "adjust", "base_kws_vars", {"precip": "*"}, "base_kws_vars.precip"),
+        ("mbcn", "adjust", "base_kws_vars", {"precip": {"kind": "*"}}, None),
+    ],
+)
+def test_validate_looks_inside_the_parameters_of_joint_methods(
+    toy_config, tmp_path, capsys, monkeypatch, method, step, name, value, message
+):
+    monkeypatch.setattr("bcflow.service.check_available", lambda spec: None)  # POT
+    params = {f"{step}_params": {name: value}}
+    target = {"name": "j", "variables": ["precip", "tmax"], "method": method}
+    toy_config["targets"] = [{**target, "group": "none", **params}]
+    toy_config["correction"] = {}
+    result = _validate(tmp_path, capsys, toy_config)
+    if message is None:
+        assert result["valid"]
+    else:
+        [error] = result["errors"]
+        assert error["loc"] == ["targets", 0, f"{step}_params", name]
+        assert message in error["message"]
+
+
 def test_validate_names_a_custom_unit_no_run_can_use(toy_config, tmp_path, capsys):
     toy_config["variables"], toy_config["correction"] = ["cloud"], {}
     toy_config["custom_variables"] = {"cloud": {"units": "fraction", "kind": "+"}}
@@ -566,6 +670,7 @@ def test_validate_names_a_custom_unit_no_run_can_use(toy_config, tmp_path, capsy
     [
         ({"region": {"lat": [40, 41], "lon": [100, 101]}}, ["grid", "region"]),
         ({"lat_name": "latt"}, ["grid", "lat_name"]),
+        ({"lon_name": "lonn"}, ["grid", "lon_name"]),
         ({"time_name": "tt"}, ["grid", "time_name"]),
         ({"units": {"tmax": "mm/(day"}}, ["grid", "units", "tmax"]),
         ({"units": {"tmax": "mm d-1"}}, ["grid", "units", "tmax"]),
@@ -632,6 +737,35 @@ def test_path_check_agrees_with_the_netcdf_library(tmp_path):
             check_netcdf_path(path)
         with pytest.raises(PermissionError):
             xr.Dataset().to_netcdf(path)
+
+
+@pytest.mark.parametrize(
+    "broken", ["bcflow.loaders.TemporaryDirectory", "pathlib.Path.write_bytes"]
+)
+def test_path_check_does_not_take_a_full_disk_for_accents(monkeypatch, broken):
+    def fail(*_args, **_kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(xr.Dataset, "to_netcdf", fail)
+    assert not _can_open_unicode_paths.__wrapped__()  # the library alone fails
+    monkeypatch.setattr(broken, fail)
+    assert _can_open_unicode_paths.__wrapped__()
+
+
+@pytest.mark.parametrize(
+    ("method", "valid"), [("npdf_transform", True), ("principal_components", False)]
+)
+def test_only_results_in_netcdf_need_a_folder_without_accents(
+    toy_config, tmp_path, capsys, monkeypatch, method, valid
+):
+    """principal_components writes its factors as adj.nc, whatever the formats."""
+    monkeypatch.setattr("bcflow.loaders._can_open_unicode_paths", lambda: False)
+    toy_config["correction"] = {}
+    toy_config["targets"] = [
+        {"name": "j", "variables": ["precip", "tmax"], "method": method}
+    ]
+    toy_config["output"] = {"path": str(tmp_path / "k\u1ebft qu\u1ea3"), "formats": ["csv"]}
+    assert _validate(tmp_path, capsys, toy_config)["valid"] is valid
 
 
 def test_folder_netcdf_cannot_open_is_refused_before_computing(

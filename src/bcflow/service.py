@@ -24,6 +24,7 @@ from pydantic import ValidationError
 
 from ._version import bcflow_version
 from .adjust import check_replaced_correction
+from .cell import inject_registry_defaults
 from .config_loader import load_config_file
 from .config_schema import (
     CorrectionConfig,
@@ -35,7 +36,7 @@ from .config_schema import (
 )
 from .coverage import check_coverage
 from .discovery import METHOD_META_BY_NAME, list_methods
-from .grouping import count_quantiles
+from .grouping import count_quantiles, find_quantile_settings
 from .loaders import (
     check_netcdf_path,
     load_station_metadata,
@@ -48,7 +49,7 @@ from .pipeline import run_pipeline
 from .progress import EventHandler, RunControl
 from .qa import QACheck
 from .units import convert_threshold, to_units
-from .variables import VARIABLES
+from .variables import VARIABLES, VariableSpec
 from .writers import write_run
 
 __all__ = [
@@ -152,7 +153,6 @@ _GRID_FIELDS = {
     "time_not_found": "time_name",
     "bad_units": "units",
     "incompatible": "units",
-    "latlon_not_found": "lat_name",
     "empty_region": "region",
 }
 
@@ -183,6 +183,8 @@ def _grid_errors(cfg: PipelineConfig) -> list[dict]:
         except (OSError, ValueError) as exc:
             # A failed check is appended right before the error it causes.
             field = _GRID_FIELDS.get(qa[-1].name.split(":")[-1], "path") if qa else "path"
+            if qa and "not_found" in qa[-1].context:  # lat_name or lon_name
+                field = qa[-1].context["not_found"][0]
             errors.append(
                 {
                     "variable": v,
@@ -193,7 +195,7 @@ def _grid_errors(cfg: PipelineConfig) -> list[dict]:
     return errors
 
 
-def _unit_errors(cfg: PipelineConfig) -> list[dict]:
+def _find_unit_errors(cfg: PipelineConfig) -> list[dict]:
     """Units and thresholds written in the config, converted the way a run does it."""
     errors: list[dict] = []
     for v in cfg.variables:
@@ -231,53 +233,98 @@ _THRESHOLD_PARAMS = {
 }
 
 
+# Parameters of dotc and mbcn that may hold one value for each variable.
+_PARAMS_BY_VARIABLE = {
+    "adapt_freq_thresh",
+    "base_kws_vars",
+    "bin_origin",
+    "bin_width",
+    "kind",
+}
+
+
 def _check_param(
     method: str,
     step: Literal["train", "adjust"],
     name: str,
-    value: Any,
-    units: str | None,
+    params: dict[str, Any],
+    specs: dict[str, VariableSpec],
 ) -> None:
-    """Raise ValueError for a method parameter that would stop the run."""
-    accepted = get_accepted_params(get_method(method), step)
+    """Raise ValueError for a method parameter that would stop the run.
+
+    `params` are all those of the step, `specs` the variables that the method corrects.
+    """
+    accepted = get_accepted_params(get_method(method), step, params)
     if accepted is not None and name not in accepted:
         raise ValueError(
             f"Method '{method}' has no {step} parameter '{name}'; it takes {sorted(accepted)}."
         )
-    if name == "nquantiles":
-        count_quantiles(value)
-    if units is None or value is None or name not in _THRESHOLD_PARAMS:
+    value = params[name]
+    for kws in find_quantile_settings({name: value}):
+        if "nquantiles" in kws:
+            count_quantiles(kws["nquantiles"])
+    if value is None:
         return
     if method == "parametric_quantile_mapping" and isinstance(value, (int, float)):
         return  # the one method that also takes a bare number, in the data's units
-    convert_threshold(name, value, units)
+    if name in _PARAMS_BY_VARIABLE and isinstance(value, dict):
+        for variable, part in value.items():
+            _check_variable_param(name, variable, part, specs)
+    elif name in _THRESHOLD_PARAMS:
+        for spec in specs.values():
+            convert_threshold(name, value, spec.units)
+
+
+def _check_variable_param(
+    name: str, variable: str, value: Any, specs: dict[str, VariableSpec]
+) -> None:
+    """Raise ValueError for a wrong value that the parameter `name` holds for `variable`."""
+    if variable not in specs:
+        raise ValueError(f"{name}: '{variable}' is not among the variables {list(specs)}.")
+    if name != "base_kws_vars":
+        value = {name: value}
+    elif not isinstance(value, dict):
+        raise ValueError(f"{name}.{variable} must hold parameters by name, got {value!r}.")
+    for key, thresh in value.items():
+        if key in _THRESHOLD_PARAMS:
+            convert_threshold(f"{key} of {variable}", thresh, specs[variable].units)
 
 
 def _validate_params(
     method: str,
-    entry: CorrectionConfig | TargetConfig | PostConfig,
+    sources: list[tuple[list[Any], CorrectionConfig | TargetConfig | PostConfig]],
     *,
-    prefix: list[Any],
     variable: str | None,
-    units: str | None,
+    specs: dict[str, VariableSpec],
 ) -> list[dict]:
-    """Check every `train_params` and `adjust_params` of one config entry.
+    """Check the `train_params` and `adjust_params` that a method ends up with.
 
-    `units` are the variable's; None for a target with several variables.
+    `sources` are config entries, each after its location; a later one replaces what an
+    earlier one sets. `specs` are the variables that the method corrects.
     """
     errors: list[dict] = []
     for step in ("train", "adjust"):
         key = f"{step}_params"
-        for name, value in (getattr(entry, key) or {}).items():
+        found = {
+            name: (value, [*prefix, key, name])
+            for prefix, entry in sources
+            for name, value in (getattr(entry, key) or {}).items()
+        }
+        params = {name: value for name, (value, _) in found.items()}
+        for name, (_, loc) in found.items():
+            errors += _find_error(
+                variable, loc, _check_param, method, step, name, params, specs
+            )
+        if step == "train":  # is there a threshold for loci and extreme_values?
             errors += _find_error(
                 variable,
-                [*prefix, key, name],
-                _check_param,
-                method,
-                step,
-                name,
-                value,
-                units,
+                [*sources[-1][0], key],
+                inject_registry_defaults,
+                get_method(method),
+                tuple(specs),
+                specs,
+                params,
+                {},
             )
     return errors
 
@@ -287,13 +334,16 @@ def _validate_method_entry(
     *,
     prefix: list[Any],
     variable: str | None,
-    n_vars: int,
+    specs: dict[str, VariableSpec],
     entry: CorrectionConfig | TargetConfig,
-    units: str | None,
     check_projection: bool,
     min_vars_hint: str | None = None,
+    override: CorrectionConfig | None = None,
 ) -> list[dict]:
-    """Validate one primary correction method entry and collect all errors."""
+    """Validate one primary correction method entry and collect all errors.
+
+    `override` is the `correction.<var>` that fills in what a target leaves out.
+    """
     errors: list[dict] = []
     method_loc = [*prefix, "method"]
     if method not in METHOD_META_BY_NAME:
@@ -318,11 +368,14 @@ def _validate_method_entry(
                 ),
             }
         )
-    if n_vars < meta.min_vars:
+    if len(specs) < meta.min_vars:
         message = (
             min_vars_hint
-            or f"Method '{method}' requires at least {meta.min_vars} variables, got {n_vars}."
+            or f"Method '{method}' requires at least {meta.min_vars} variables, got {len(specs)}."
         )
+        errors.append({"variable": variable, "loc": method_loc, "message": message})
+    if len(specs) > 1 and meta.min_vars == 1:
+        message = f"Method '{method}' corrects one variable at a time, got {list(specs)}."
         errors.append({"variable": variable, "loc": method_loc, "message": message})
     if meta.family == "adjust_only" and entry.train_params:
         errors.append(
@@ -347,9 +400,10 @@ def _validate_method_entry(
         )
     errors += _find_error(variable, method_loc, check_available, get_method(method))
     if not errors:
-        errors += _validate_params(
-            method, entry, prefix=prefix, variable=variable, units=units
-        )
+        sources = [(prefix, entry)]
+        if override is not None:
+            sources.insert(0, (["correction", variable], override))
+        errors += _validate_params(method, sources, variable=variable, specs=specs)
     return errors
 
 
@@ -358,7 +412,7 @@ def _validate_post_steps(
     *,
     prefix: list[Any],
     variable: str | None,
-    units: str | None,
+    specs: dict[str, VariableSpec],
 ) -> list[dict]:
     """Validate every post-processing step under `prefix`."""
     errors: list[dict] = []
@@ -388,15 +442,20 @@ def _validate_post_steps(
                 variable, loc, check_available, get_method(step.method)
             )
             errors += _validate_params(
-                step.method, step, prefix=loc[:-1], variable=variable, units=units
+                step.method, [(loc[:-1], step)], variable=variable, specs=specs
             )
     return errors
 
 
 def _check_output_path(cfg: PipelineConfig) -> None:
     """Raise ValueError if the NetCDF results could not be written once computed."""
-    for v in cfg.variables:  # each one gets a folder of its name
-        check_netcdf_path(Path(cfg.output.path) / v)
+    methods = {v: cfg.spec(v).method for v in cfg.variables}
+    methods |= {v: target.method for target in cfg.targets or [] for v in target.variables}
+    for v, method in methods.items():  # each variable gets a folder of its name
+        meta = METHOD_META_BY_NAME.get(method)
+        writes_adj = meta is not None and meta.family == "train_adjust"  # always as adj.nc
+        if writes_adj or "netcdf" in cfg.output.formats:
+            check_netcdf_path(Path(cfg.output.path) / v)
 
 
 def _semantic_errors(cfg: PipelineConfig) -> list[dict]:
@@ -404,18 +463,17 @@ def _semantic_errors(cfg: PipelineConfig) -> list[dict]:
     errors: list[dict] = []
     if cfg.targets is None:
         for v in cfg.variables:
-            method = cfg.spec(v).method
+            specs = {v: cfg.spec(v)}
+            method = specs[v].method
             entry = cfg.correction.get(v) or CorrectionConfig()
-            units = cfg.spec(v).units
             meta = METHOD_META_BY_NAME.get(method)
             errors.extend(
                 _validate_method_entry(
                     method,
                     prefix=["correction", v],
                     variable=v,
-                    n_vars=1,
+                    specs=specs,
                     entry=entry,
-                    units=units,
                     check_projection=False,
                     min_vars_hint=(
                         f"Method '{method}' requires at least {meta.min_vars} "
@@ -427,41 +485,32 @@ def _semantic_errors(cfg: PipelineConfig) -> list[dict]:
             )
             errors.extend(
                 _validate_post_steps(
-                    entry.post, prefix=["correction", v], variable=v, units=units
+                    entry.post, prefix=["correction", v], variable=v, specs=specs
                 )
             )
     else:
         for idx, target in enumerate(cfg.targets):
             target_var = target.variables[0] if len(target.variables) == 1 else None
-            units = cfg.spec(target_var).units if target_var else None
+            specs = {v: cfg.spec(v) for v in target.variables}
             prefix: list[Any] = ["targets", idx]
             errors.extend(
                 _validate_method_entry(
                     target.method,
                     prefix=prefix,
                     variable=target_var,
-                    n_vars=len(target.variables),
+                    specs=specs,
                     entry=target,
-                    units=units,
                     check_projection=True,
+                    override=cfg.correction.get(target_var) if target_var else None,
                 )
             )
             errors.extend(
                 _validate_post_steps(
-                    target.post, prefix=prefix, variable=target_var, units=units
+                    target.post, prefix=prefix, variable=target_var, specs=specs
                 )
             )
-            override = cfg.correction.get(target_var) if target_var else None
-            if override is not None and target.method in METHOD_META_BY_NAME:
-                errors += _validate_params(  # they fill in for the target's own
-                    target.method,
-                    override,
-                    prefix=["correction", target_var],
-                    variable=target_var,
-                    units=units,
-                )
 
-    errors += _unit_errors(cfg)
+    errors += _find_unit_errors(cfg)
     errors += _find_error(None, ["output", "path"], _check_output_path, cfg)
     if cfg.stations is not None:
         errors += _station_errors(cfg.stations)

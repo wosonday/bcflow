@@ -112,6 +112,8 @@ def _read_station_table(path: Path) -> pd.DataFrame:
 
 
 def _read_dates(column: pd.Series) -> pd.DatetimeIndex:
+    if column.dtype.kind in "iuf":  # 20010131, which pandas takes for time since 1970
+        column = column.map("{:.0f}".format, na_action="ignore")
     dates = pd.to_datetime(column, errors="coerce")
     bad = column[dates.isna() & column.notna()]
     if len(bad):
@@ -129,6 +131,7 @@ def load_station_variable(
     series: dict[str, pd.Series] = {}
     no_file: list[str] = []
     no_column: list[str] = []
+    no_date: dict[str, int] = {}
     not_numeric: dict[str, int] = {}
     example = ""
 
@@ -150,6 +153,9 @@ def load_station_variable(
         if len(text):
             not_numeric[str(sid)] = len(text)
             example = example or str(text.iloc[0])
+        undated = int((index.isna() & ~np.isnan(values)).sum())
+        if undated:
+            no_date[str(sid)] = undated
         series[str(sid)] = (
             pd.Series(values, index=index).groupby(level=0).first().sort_index()
         )
@@ -165,20 +171,28 @@ def load_station_variable(
         qa, variable, "missing_column", no_column, f"no 'date' or '{variable}' column"
     )
 
-    if not_numeric:
-        counts = ", ".join(f"{s} ({n})" for s, n in list(not_numeric.items())[:10])
-        qa.append(
-            QACheck(
-                name=f"stations:{variable}:not_numeric",
-                status="warn",
-                message=(
-                    f"{len(not_numeric)} station(s) have '{variable}' values that are not "
-                    f"numbers; they count as missing: {counts}, e.g. {example!r}. "
-                    "Write decimals with '.'."
-                ),
-                context={"variable": variable, "stations": not_numeric},
+    for kind, counts, problem in (
+        ("no_date", no_date, "without a date; they are left out"),
+        (
+            "not_numeric",
+            not_numeric,
+            f"that are not numbers, e.g. {example!r}; they count as missing. Write "
+            "decimals with '.'",
+        ),
+    ):
+        if counts:
+            listed = ", ".join(f"{s} ({n})" for s, n in list(counts.items())[:10])
+            qa.append(
+                QACheck(
+                    name=f"stations:{variable}:{kind}",
+                    status="warn",
+                    message=(
+                        f"{len(counts)} station(s) have '{variable}' values {problem}: "
+                        f"{listed}."
+                    ),
+                    context={"variable": variable, "stations": counts},
+                )
             )
-        )
 
     if not series:
         qa.append(
@@ -267,18 +281,29 @@ def _warn_skipped(
         )
 
 
+def _can_write_netcdf(path: Path) -> bool:
+    try:  # boundary: io
+        xr.Dataset().to_netcdf(path)
+    except OSError:
+        return False
+    return True
+
+
 @lru_cache
 def _can_open_unicode_paths() -> bool:
-    """Whether the NetCDF library opens a path with accents; on Windows it often cannot."""
-    with TemporaryDirectory() as root:
-        # A folder, because a file would be written under a garbled name without an error.
-        folder = Path(root) / "\u00e9"
-        folder.mkdir()
-        try:  # boundary: io
-            xr.Dataset().to_netcdf(folder / "x.nc")
-        except OSError:
-            return False
-    return True
+    """False if the NetCDF library fails on a path with accents that Python can write.
+
+    On Windows it often does. Where no temporary file can be made, nothing is known: True.
+    """
+    try:  # boundary: io
+        with TemporaryDirectory() as root:
+            # A folder, because a file would be written under a garbled name without an error.
+            path = Path(root) / "\u00e9" / "x.nc"
+            path.parent.mkdir()
+            path.write_bytes(bytes(10_000))  # more than an empty NetCDF file takes
+            return _can_write_netcdf(path)
+    except OSError:
+        return True
 
 
 def check_netcdf_path(path: Path) -> None:

@@ -36,6 +36,8 @@ from pydantic import (
     ConfigDict,
     Field,
     FiniteFloat,
+    TypeAdapter,
+    ValidationError,
     field_validator,
     model_validator,
 )
@@ -106,25 +108,33 @@ class StationsConfig(BaseModel):
 RegridMethod = Literal["nearest", "idw", "bilinear", "bicubic", "conservative", "patch"]
 
 
+# What 'idw' takes. A number written as text counts, as everywhere in the config.
+_IDW_PARAMS = {
+    "neighbours": (
+        TypeAdapter(Annotated[int, Field(ge=1, le=16)]),
+        "a whole number from 1 to 16",
+    ),
+    "power": (TypeAdapter(Annotated[FiniteFloat, Field(gt=0)]), "a number above 0"),
+}
+
+
 def _validate_regrid_params(place: str, regrid: str, params: dict[str, Any]) -> None:
     """Refuse parameters that regridding would ignore or could not use."""
-    allowed = {"neighbours", "power"} if regrid == "idw" else set()
-    unknown = sorted(set(params) - allowed)
+    allowed = _IDW_PARAMS if regrid == "idw" else {}
+    unknown = sorted(params.keys() - allowed.keys())
     if unknown:
         hint = "use 'neighbours' and 'power'" if allowed else "only 'idw' takes any"
         raise ValueError(
             f"{place}.regrid_params: regrid '{regrid}' has no parameter {unknown}; {hint}."
         )
-    neighbours, power = params.get("neighbours", 4), params.get("power", 2)
-    if type(neighbours) is not int or not 1 <= neighbours <= 16:
-        raise ValueError(
-            f"{place}.regrid_params.neighbours must be a whole number from 1 to 16, "
-            f"got {neighbours!r}."
-        )
-    if type(power) not in (int, float) or power <= 0:
-        raise ValueError(
-            f"{place}.regrid_params.power must be a number above 0, got {power!r}."
-        )
+    for name, value in params.items():
+        adapter, expected = allowed[name]
+        try:  # boundary: parse
+            adapter.validate_python(value)
+        except ValidationError:
+            raise ValueError(
+                f"{place}.regrid_params.{name} must be {expected}, got {value!r}."
+            ) from None
 
 
 class RegionConfig(BaseModel):
@@ -224,6 +234,11 @@ class TargetConfig(BaseModel):
         if self.window > 1 and self.group == "none":
             raise ValueError(
                 "window > 1 cannot be used with group='none' (single whole-year group)."
+            )
+        if self.post and len(self.variables) > 1:
+            raise ValueError(
+                f"target {self.name!r}: 'post' steps correct one variable at a time, "
+                f"got {self.variables}."
             )
         if self.method == "mbcn" and self.group != "none":
             raise ValueError(

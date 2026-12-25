@@ -49,7 +49,7 @@ import numpy as np
 import xarray as xr
 from scipy import sparse
 
-from .extract import _match_lon, _step, _unit_sphere
+from .extract import _find_steps, _match_lon, _unit_sphere
 from .grouping import drop_extra_dims, resolve_latlon_dims
 from .qa import QACheck
 
@@ -111,7 +111,7 @@ def _edges(axis: np.ndarray, *, clip: float | None) -> np.ndarray:
 class _Source:
     """The model grid, sorted, with longitude extended across the 0/360 seam."""
 
-    def __init__(self, lat: np.ndarray, lon: np.ndarray):
+    def __init__(self, lat: np.ndarray, lon: np.ndarray, halo: int = _HALO):
         lat, lon = np.asarray(lat, float), np.asarray(lon, float)
         self.nlat, self.nlon = lat.size, lon.size
         self.lat_order = np.argsort(lat, kind="stable")
@@ -121,7 +121,7 @@ class _Source:
         step = float(np.median(np.diff(sorted_lon))) if lon.size > 1 else 360.0
         self.is_global = sorted_lon[-1] - sorted_lon[0] + step >= 359.9
         if self.is_global:
-            h = min(_HALO, lon.size)
+            h = min(halo, lon.size)
             self.lon = np.concatenate(
                 [sorted_lon[-h:] - 360, sorted_lon, sorted_lon[:h] + 360]
             )
@@ -141,7 +141,8 @@ class _Source:
 def _bracket(axis: np.ndarray, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Lower neighbour index and fraction (0..1) of x between axis[i] and axis[i+1]."""
     i = np.clip(np.searchsorted(axis, x, side="right") - 1, 0, axis.size - 2)
-    frac = (x - axis[i]) / (axis[i + 1] - axis[i])
+    step = axis[i + 1] - axis[i]  # 0 on an axis of one cell, where i is -1
+    frac = np.divide(x - axis[i], step, out=np.zeros_like(step), where=step > 0)
     return i, np.clip(frac, 0.0, 1.0)
 
 
@@ -205,7 +206,7 @@ def _distance(src: _Source, ii, jj, lat, lon) -> np.ndarray:
 
 
 def _idw(src: _Source, lat, lon, params):
-    k = int(params.get("neighbours", 4))
+    k = int(float(params.get("neighbours", 4)))  # a config may hold the text "4.0"
     power = float(params.get("power", 2.0))
     i, j, _, _ = _stencil(src, lat, lon)
     ii, jj, _ = _outer(i, j, np.ones_like(i, float), np.ones_like(j, float))
@@ -225,9 +226,18 @@ def _patch(src: _Source, lat, lon, params):
     ii, jj, _ = _outer(i, j, np.ones_like(i, float), np.ones_like(j, float))
     y = src.lat[ii] - lat[:, None]
     x = (src.lon[jj] - lon[:, None]) * np.cos(np.radians(lat))[:, None]
-    design = np.stack(
-        [np.ones_like(x), x, y, x * x, x * y, y * y], axis=-1
-    )  # (n, 16, 6)
+    # A slope needs 2 different rows or columns, a curve 3. A term that the cells do not
+    # determine would share the constant term, which then comes out too small.
+    rows, cols = src.lat.size, src.lon.size
+    terms = (
+        (np.ones_like(x), True),
+        (x, cols > 1),
+        (y, rows > 1),
+        (x * x, cols > 2),
+        (x * y, rows > 1 and cols > 1),
+        (y * y, rows > 2),
+    )
+    design = np.stack([term for term, is_known in terms if is_known], axis=-1)
     # value at the target = constant term of the least-squares fit = row 0 of pinv
     w = np.linalg.pinv(design)[:, 0, :]
     return ii, jj, w
@@ -243,8 +253,9 @@ def _overlaps(
         lo, hi = min(lo, hi), max(lo, hi)
         size = f(hi) - f(lo)
         pairs = []
-        for s in range(s_edges.size - 1):
-            a, b = sorted((s_edges[s], s_edges[s + 1]))
+        first, last = np.searchsorted(s_edges, (lo, hi))  # s_edges are rising
+        for s in range(max(first - 1, 0), min(last, s_edges.size - 1)):
+            a, b = s_edges[s], s_edges[s + 1]
             top, bottom = min(hi, b), max(lo, a)
             if top > bottom and size > 0:
                 pairs.append((s, float((f(top) - f(bottom)) / size)))
@@ -300,7 +311,9 @@ def regrid_weights(
         raise ValueError(
             f"Unknown regrid method {method!r}. Valid methods: {list(METHODS)}."
         )
-    src = _Source(src_lat, src_lon)
+    # Cells are matched by their edges, which run up to one turn on from the first one.
+    halo = src_lon.size if method == "conservative" else _HALO
+    src = _Source(src_lat, src_lon, halo)
     lat = np.asarray(target.point_lat, float)
     lon = src.target_lon(np.asarray(target.point_lon, float))
     fn = _WEIGHTS[method]
@@ -376,9 +389,8 @@ def model_box(
     return da.isel({lat_dim: slice(r0, r1 + 1), lon_dim: slice(c0, c1 + 1)}).load()
 
 
-def _is_beyond(axis: np.ndarray, x: np.ndarray) -> np.ndarray:
+def _is_beyond(axis: np.ndarray, step: float, x: np.ndarray) -> np.ndarray:
     """True where `x` is more than one grid step outside the sorted `axis`."""
-    step = _step(axis)
     return (x < axis[0] - step) | (x > axis[-1] + step)
 
 
@@ -398,8 +410,11 @@ def check_model_extent(
     if da[lat].ndim != 1 or da[lon].ndim != 1:
         return  # refused by regrid_to_points
     src = _Source(da[lat].values, da[lon].values)
-    outside = _is_beyond(src.lat, target.point_lat) | _is_beyond(
-        src.lon, src.target_lon(target.point_lon)
+    lat_step, lon_step = _find_steps(src.lat, src.raw_lon)
+    # _Source repeats a single column round the globe, where no cell would be outside.
+    lon_axis = src.lon if src.raw_lon.size > 1 else src.raw_lon
+    outside = _is_beyond(src.lat, lat_step, target.point_lat) | _is_beyond(
+        lon_axis, lon_step, src.target_lon(target.point_lon)
     )
     n_outside = int(outside.sum())
     if n_outside:
@@ -410,8 +425,9 @@ def check_model_extent(
                 message=(
                     f"{source_label}: {n_outside} of {target.size} cell(s) lie more than one "
                     "grid step outside the model grid; they repeat its edge values "
-                    "('conservative': no data). Use a model file that covers them, or cut "
-                    "the reference with grid.region."
+                    "('conservative': no data in a cell that touches no model cell; 'patch': "
+                    "extrapolated, which can be far off). Use a model file that covers them, "
+                    "or cut the reference with grid.region."
                 ),
                 context={
                     "variable": source_label.split(":")[0],

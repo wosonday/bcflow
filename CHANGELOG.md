@@ -10,15 +10,31 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
   years of calibration and a scenario to 2100, all variables were 0 from 2040 on, without a
   warning. The whole scenario is now corrected, and a validation period of another length is
   scored instead of skipped. **Results of `mbcn` from earlier versions should be produced
-  again.** A day without data for one variable is now empty for all variables of the target;
-  the others got one of their largest values there.
+  again.** A day of the model without data for one variable is now empty for all variables of
+  the target; the others got one of their largest values there.
+- `mbcn` sorted the scenario of a station by size when one variable never changed there, and
+  one station without calibration data stopped the whole target. Such a station is now empty,
+  with the warning `adjust:<var>:non_finite`, and the others are corrected. A variable that
+  `adjust_params.base_kws_vars` does not name keeps its own `kind`; rain was corrected by
+  addition.
 - `dotc` failed unless `model.sim` and the validation period had exactly as many days as the
-  calibration period. It now takes any length, and groups each series by its own dates.
+  calibration period. The lengths may now differ, and each series is grouped by its own
+  dates. A group of days (a month, a season) in which a variable has no data or one single
+  value at a station is left empty there; it stopped the whole target, or ended the Python
+  process inside POT. `otc`, called from Python, now raises an error there.
+- `principal_components` stopped with "Singular matrix" when a model variable never changed in
+  one month at one station. Only that month is now empty there.
 - **Reference cells outside the model grid no longer get zero rain.** The default regridding
   of `precip`, `conservative`, wrote 0.0 with a passing check in cells that no model cell
   covers. They are now empty. Any method now warns `regrid:<var>:<hist|sim>:outside_grid`
-  when cells lie more than one grid step outside the model; the others repeat its edge
-  values there, as before.
+  when cells lie more than one grid step outside the model. As before, `patch` extrapolates
+  there, which can be far off, and the others repeat the values at the edge.
+- **`conservative` lost the rain on one side of the globe** when a global reference and the
+  model start at different longitudes: with a model in 0..360 and a reference in -180..180,
+  about half of the cells got 0.0.
+- With a model file of only one or two rows or columns of cells, `patch` returned values that
+  were too small, e.g. 289 for 300 K. On the centre of a single row `bilinear` returned no
+  data and `bicubic` 0. Stations and cells far from such a model are now reported.
 - A station just west of the longitude where a global model grid starts could take the model
   cell on its other side, e.g. 358 instead of 0 for a station at -0.4. Stations far outside
   a curvilinear grid are now reported like those outside a regular one.
@@ -29,9 +45,11 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
   everything was computed when it was the output folder. Both are now refused before
   computing, with the reason. A path with accents no longer stops the text output either.
 - Station files: an unquoted decimal comma or a trailing comma shifted the columns, so the
-  dates were read as 1970; such a file is now refused. Text in a value column is reported as
-  `stations:<var>:not_numeric` instead of silently counting as missing. A bad date names its
-  file. Swapped `lat`/`lon` columns and blank ids are refused.
+  dates were read as 1970; such a file is now refused. Dates written as numbers, `20010131`,
+  were read as 1970 too and are now understood. Text in a value column is reported as
+  `stations:<var>:not_numeric`, and values without a date as `stations:<var>:no_date`; both
+  used to vanish silently. A bad date names its file. Blank ids are refused, and so are
+  coordinates outside -90..90 and -180..360, which finds most swapped `lat` and `lon` columns.
 - A run that fails says why: the message of `pipeline:<name>:exception` now ends with the
   error behind xsdba's "failed on block with coords", and the checks of a failed grid block
   are kept.
@@ -45,7 +63,8 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
   `outputs.web-jobs` for `outputs\.web-jobs`, or `\server` for `\\server`. The job list
   kept showing "running" after a job had finished.
 - A config file that cannot be read (permission, encoding, nesting) gives a normal error and
-  exit code 2 instead of a traceback. UTF-8 with a byte order mark is accepted.
+  exit code 2 instead of a traceback. UTF-8 with a byte order mark is accepted, in the web app
+  as well.
 - A config with a value that JSON cannot hold (`.nan`, `.inf`, or a date used as a key)
   is refused before computing, with the place of the value. `config.json` is written only
   after computing, so a date used as a key lost every result, while `.nan` and `.inf`
@@ -63,12 +82,18 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 ### Changed
 
 - `validate` also refuses what would only fail in a run: unknown names in `train_params` and
-  `adjust_params`, a bad `nquantiles`, and units or thresholds that cannot be converted.
+  `adjust_params`, a bad `nquantiles`, units or thresholds that cannot be converted, `loci`
+  and `extreme_values` without a threshold, and a method for one variable in a target of
+  several. In a target it checks the parameters that remain after `correction.<var>` and the
+  target are combined.
+- `post:` steps are refused in a target of several variables. `extreme_values` failed there,
+  or emptied stations when its threshold had no unit.
 - `regrid_params` that were silently ignored are refused: only `idw` takes any, `neighbours`
-  (1 to 16) and `power` (above 0).
+  (a whole number, 1 to 16) and `power` (above 0).
 - `correction.<var>` settings that `targets:` replaces are reported as
   `targets:<var>:correction_ignored`.
-- `nquantiles` may be a list of levels between 0 and 1.
+- `nquantiles` may be a list of levels between 0 and 1 in rising order, also in `base_kws`
+  and `base_kws_vars`.
 
 ## [0.4.0] - 2026-12-23
 

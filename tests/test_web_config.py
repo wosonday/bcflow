@@ -91,6 +91,8 @@ def test_load_bounds_size_and_decodes_utf8(tmp_path):
     path.write_bytes(b"\xff")
     with pytest.raises(ValueError, match="UTF-8"):
         service.load_document(path)
+    path.write_bytes(b"\xef\xbb\xbf{}")  # Windows PowerShell 5 starts a file this way
+    assert service.load_document(path)["text"] == "{}"
     path.write_bytes(b"{}" + b" " * (2 * 1024 * 1024 - 2))
     assert service.load_document(path)["text"].startswith("{}")
     with path.open("ab") as stream:

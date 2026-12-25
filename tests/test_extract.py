@@ -205,6 +205,34 @@ def test_station_far_from_a_curvilinear_grid_warns():
     assert (check.status, check.context["stations"]) == ("warn", ["S2"])
 
 
+def test_curvilinear_grid_with_long_narrow_cells_knows_its_longer_step():
+    """Its four nearest cells are all in one row, 0.1 degrees apart."""
+    lat, lon = np.meshgrid(np.arange(10.0, 15), np.arange(0, 1, 0.1), indexing="ij")
+    da = xr.DataArray(
+        np.zeros((len(TIME), 5, 10)),
+        dims=("time", "y", "x"),
+        coords={"time": TIME, "lat": (("y", "x"), lat), "lon": (("y", "x"), lon)},
+    )
+    qa: list[QACheck] = []
+    stations = _stations([12.45, 14.9, 15.1], [0.42, 0.42, 0.42])
+    extract_nearest(da, stations, qa, source_label="tmax:hist")
+    [check] = [c for c in qa if c.name == "extract:tmax:hist:outside_grid"]
+    assert check.context["stations"] == ["S2"]
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon"), [([10.0], [100.0, 101.0]), ([10.0, 11.0], [100.0])]
+)
+def test_station_far_from_a_grid_of_one_row_warns(lat, lon):
+    """One row has no step of its own, and used to be near everything."""
+    da = _regular(np.zeros((len(lat), len(lon))), lat, lon)
+    qa: list[QACheck] = []
+    stations = _stations([10.9, 30.0, 10.0], [100.9, 100.0, 120.0])
+    extract_nearest(da, stations, qa, source_label="tmax:hist")
+    [check] = [c for c in qa if c.name == "extract:tmax:hist:outside_grid"]
+    assert check.context["stations"] == ["S1", "S2"]
+
+
 def test_extra_dimension_with_one_level_is_dropped():
     da = _regular(np.zeros((2, 2)), [10.0, 11.0], [100.0, 101.0])
     da = da.expand_dims(height=[2.0]).transpose("time", "height", "lat", "lon")

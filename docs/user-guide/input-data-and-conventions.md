@@ -120,7 +120,7 @@ stations:
 - `file_pattern` mặc định là `"{id}.csv"` và **bắt buộc** chứa ít nhất một placeholder `{id}` hoặc `{name}` (ví dụ `"{name}.csv"` hoặc `"{id}_{name}.csv"`).
 - Mỗi tệp trạm trong `stations.data_dir` là CSV (`utf-8-sig`), chuẩn hóa tên cột về chữ thường:
   - Bắt buộc có cột `date` và cột trùng tên biến trong `variables` (ví dụ `precip`, `tmax`).
-  - Ngày viết dạng `YYYY-MM-DD`. Nếu có ngày không đọc được, biến đó dừng lại và lỗi nêu tên tệp cùng giá trị sai.
+  - Ngày viết dạng `YYYY-MM-DD` hoặc `YYYYMMDD`. Nếu có ngày không đọc được, biến đó dừng lại và lỗi nêu tên tệp cùng giá trị sai. Dòng có giá trị nhưng trống ngày bị bỏ qua và báo `warn` (`stations:<var>:no_date`).
   - Số thập phân dùng dấu chấm. Tệp có dòng nhiều giá trị hơn số cột ở dòng tiêu đề (dấu phẩy thập phân không đặt trong ngoặc kép, dấu phẩy thừa cuối dòng) bị từ chối, vì các cột sẽ bị lệch.
   - Giá trị không phải số được coi là thiếu và báo `warn` (`stations:<var>:not_numeric`) kèm số ô của từng trạm.
   - Nếu có **ngày trùng lặp** trong cùng một tệp trạm, `bcflow` gom theo ngày (`groupby(level=0).first()`) — tức giữ **giá trị không khuyết đầu tiên theo thứ tự dòng đầu vào** của ngày đó — rồi sắp xếp tăng dần theo thời gian.
@@ -164,7 +164,7 @@ Khi dùng `stations:`, `extract_nearest()` lấy ô mô hình gần nhất cho t
 
 - Hỗ trợ cả **lưới 1-D đều** (tìm chỉ số gần nhất theo `lat`/`lon`) và **lưới 2-D cong (curvilinear)** (tìm láng giềng gần nhất bằng `KDTree` trên mặt cầu đơn vị để tránh méo khoảng cách ở vĩ độ cao).
 - Khoảng cách kinh độ luôn tính theo chiều ngắn nhất quanh Trái Đất, nên có thể dùng lẫn hệ `0..360` và `-180..180`, và trạm sát kinh tuyến 0 hoặc 180 vẫn lấy đúng ô gần nhất.
-- Nếu trạm nằm xa hơn một bước lưới so với rìa lưới mô hình (lưới cong: xa hơn khoảng cách từ ô gần nhất tới ô láng giềng thứ tư của nó), ô biên được dùng kèm cảnh báo `warn` (`extract:<var>:<role>:outside_grid`).
+- Nếu trạm nằm xa hơn một bước lưới so với rìa lưới mô hình (lưới cong: xa hơn khoảng cách từ ô gần nhất tới ô kề nó theo hàng hoặc cột), ô biên được dùng kèm cảnh báo `warn` (`extract:<var>:<role>:outside_grid`).
 - `model.search_radius` (mặc định `1`, trong khoảng `0..5`): nếu ô gần nhất toàn `NaN` (ví dụ mặt nạ đất/biển), tìm các ô lân cận trong bán kính `+-search_radius` ô theo thứ tự khoảng cách tăng dần:
   - Tìm thấy ô thay thế -> cảnh báo `warn` (`extract:<var>:<role>:neighbor_cell`).
   - Không có ô hợp lệ nào trong bán kính -> giữ nguyên toàn `NaN` và cảnh báo `warn` (`extract:<var>:<role>:no_data`).
@@ -188,8 +188,9 @@ Các quy tắc an toàn khi regrid:
 
 - **Xử lý giá trị `NaN` từ mô hình**: trọng số được chuẩn hóa lại trên các ô nguồn hợp lệ; nếu **tổng trọng số hợp lệ `< 0.5`**, ô đích nhận giá trị `NaN`. Nếu có ô đích toàn `NaN`, QA `regrid:<var>:<role>:<method>` chuyển sang `warn`.
 - **Cắt cận vật lý sau regrid (`_clip`)**: `bicubic` và `patch` có thể tạo giá trị vượt ngưỡng (ví dụ mưa hơi âm cạnh ô khô), nên kết quả regrid của `hist` và `sim` được cắt ngay theo `spec.bounds` trước khi hiệu chỉnh.
-- Tự động xử lý đường nối kinh độ `0/360` cho lưới toàn cầu.
-- **Ô đích nằm ngoài lưới mô hình** (xa hơn một bước lưới so với rìa) được báo `warn` (`regrid:<var>:<role>:outside_grid`). `conservative` để trống (`NaN`) các ô không có ô mô hình nào chồng lên; các thuật toán khác lặp lại giá trị ở rìa. Hãy dùng tệp mô hình phủ hết vùng, hoặc cắt lưới tham chiếu bằng `grid.region`.
+- Tự động xử lý đường nối kinh độ `0/360` cho lưới toàn cầu, kể cả khi mô hình và lưới tham chiếu bắt đầu ở kinh độ khác nhau (`0..360` và `-180..180`).
+- Mô hình chỉ có một hàng hoặc một cột ô vẫn dùng được: giá trị được lặp lại theo chiều đó.
+- **Ô đích nằm ngoài lưới mô hình** (xa hơn một bước lưới so với rìa) được báo `warn` (`regrid:<var>:<role>:outside_grid`). `conservative` để trống (`NaN`) các ô không có ô mô hình nào chồng lên; `patch` ngoại suy nên có thể sai rất xa; các thuật toán còn lại lặp lại giá trị ở rìa. Hãy dùng tệp mô hình phủ hết vùng, hoặc cắt lưới tham chiếu bằng `grid.region`.
 
 ## 5. Đơn vị và chuyển đổi tự động (`units.py`)
 
@@ -203,7 +204,7 @@ Các quy tắc an toàn khi regrid:
 - Nếu tệp raster thiếu thuộc tính `units`, `to_units()` phát `warn` (`units:<var>:<role>:missing`) và giả định đã ở đúng đơn vị đích.
 - Nếu đơn vị không tương thích thứ nguyên hoặc chuỗi không nhận diện được, phát `fail` (`units:<var>:<role>:incompatible`).
 - **Ngưỡng phải viết kèm đơn vị** đổi được sang đơn vị của biến, ví dụ `adapt_freq_thresh: "1 mm d-1"`; điều này áp dụng cho `adapt_freq_thresh`, `jitter_under_thresh`, `thresh`, `cluster_thresh` và các tham số ngưỡng khác của phương pháp. Ngoại lệ duy nhất là `thresh` của `parametric_quantile_mapping`, có thể là số trần tính theo đơn vị của dữ liệu.
-- `validate` kiểm tra trước các đơn vị viết trong cấu hình (`model.units`, `grid.units`, `custom_variables.<var>.units`) và mọi ngưỡng nói trên.
+- `validate` kiểm tra trước các đơn vị viết trong cấu hình (`model.units`, `grid.units`, `custom_variables.<var>.units`) và mọi ngưỡng nói trên, kể cả ngưỡng bắt buộc còn thiếu của `loci` và `extreme_values`.
 
 ## 6. Trục thời gian và lịch (`timeaxis.py`)
 
@@ -236,7 +237,7 @@ Các quy tắc an toàn khi regrid:
   - Khi hiệu chỉnh bằng `quantile_delta_mapping`, xsdba 0.7 mặc định chỉ xếp hạng các giá trị của đúng ngày đó trong năm, dù lúc huấn luyện có gộp cả cửa sổ. Đặt thêm `adjust_params: {rank_window: true}` để xếp hạng trên cả cửa sổ: với mưa, kết quả sát quan trắc hơn rõ rệt, đổi lại chạy chậm hơn. xsdba 0.8 sẽ luôn làm như vậy.
   - Với `group: dayofyear`, `interp: linear` (mặc định của mọi biến trừ `precip`) nội suy trên cả ngày lẫn phân vị nên rất chậm: khoảng 4 giây mỗi ô cho kịch bản 86 năm. Đặt `adjust_params: {interp: nearest}` nhanh hơn khoảng 12 lần, còn sai số gần như không đổi.
 - `pool_dims` (danh sách chiều, ví dụ `["station"]`): chuyển thành `add_dims` của `xsdba.Grouper` để gộp mẫu qua nhiều trạm/ô.
-- `nquantiles` là số nguyên `>= 1`, hoặc danh sách các mức phân vị trong `0..1`, ví dụ `[0.05, 0.5, 0.95]`.
+- `nquantiles` là số nguyên `>= 1`, hoặc danh sách các mức phân vị tăng dần trong `0..1`, ví dụ `[0.05, 0.5, 0.95]`.
 - Kiểm tra cỡ mẫu (`sample_size_qa`): với phương pháp có `nquantiles`, nếu số phân vị `> effective_samples // 3` sẽ phát `warn` (`grouping:<var>:sample_size`).
 
 ### 7.3. 14 phương pháp, `targets:` đa biến và hậu xử lý `post:`
@@ -255,12 +256,14 @@ Quy tắc cấu hình `targets:` và `post:`:
 - Nếu khai báo `targets:`, danh sách không được rỗng; tên các target không được trùng; mỗi biến trong `variables` phải thuộc **đúng một** target (không thiếu, không chồng lấp giữa các target).
 - Phương pháp đa biến (`min_vars >= 2`) bắt buộc khai báo qua `targets:` (không dùng được trong `correction:` đơn biến).
 - Khi có `targets:`, target quyết định cách hiệu chỉnh. Các trường `method`, `group`, `window`, `pool_dims`, `post` đặt ở `correction.<var>` không có tác dụng và được báo `warn` (`targets:<var>:correction_ignored`); với target nhiều biến thì `adapt_freq`, `train_params`, `adjust_params` cũng vậy.
-- Tên tham số trong `train_params` và `adjust_params` phải thuộc phương pháp đang dùng; `validate` báo tên sai kèm danh sách tên hợp lệ.
+- Tên tham số trong `train_params` và `adjust_params` phải thuộc phương pháp đang dùng; `validate` báo tên sai kèm danh sách tên hợp lệ. Với target một biến, tham số của target được gộp lên trên tham số ở `correction.<var>`, và `validate` kiểm tra bộ tham số sau khi gộp.
 - **`mbcn` bắt buộc `group: none`** (kiểm tra ngay ở tầng schema).
 - Với phương pháp đa biến, ngày nào của mô hình thiếu số ở một biến thì mọi biến của target đều để trống ngày đó.
+- `mbcn`, `dotc` và `principal_components` cần mỗi biến có số liệu và có thay đổi. Ở trạm/ô mà một biến trống hoặc chỉ mang một giá trị (ví dụ mô hình không mưa cả tháng), `dotc` và `principal_components` để trống nhóm đó (tháng, mùa), còn `mbcn` để trống cả chuỗi của trạm/ô, kèm cảnh báo (`adjust:<var>:non_finite`). Các trạm/ô khác không bị ảnh hưởng.
+- `dotc` mặc định **cộng** thay đổi của mô hình cho mọi biến, kể cả mưa. Muốn nhân với mưa thì đặt `adjust_params: {kind: {precip: "*"}}`.
 - Phương pháp họ `adjust_only` (`npdf_transform`, `otc`, `dotc`) không chấp nhận `train_params`.
 - Phương pháp có `supports_projection: false` (`otc`) bị từ chối bởi cả `validate` và `run` khi cấu hình target chiếu sang `sim`, theo hai đường báo lỗi khác nhau: `validate` trả về lỗi trường tại `targets[i].method`, còn `run` phát mục kiểm tra QA `method:<target>:no_projection`; vì vậy một lượt chạy `otc` thông thường sẽ không đi tới bước đánh giá hay bỏ qua `validation`.
-- Hậu xử lý `post:` áp dụng sau bước hiệu chỉnh chính (hiện hỗ trợ `extreme_values` với `train_params.cluster_thresh`, mặc định `adjust_params: {frac: 0.70, power: 3}`). Xem mẫu tại [example_multivariate_stations.yaml](../../configs/example_multivariate_stations.yaml) và [example_post_extreme_values.yaml](../../configs/example_post_extreme_values.yaml).
+- Hậu xử lý `post:` áp dụng sau bước hiệu chỉnh chính, chỉ cho target một biến (hiện hỗ trợ `extreme_values` với `train_params.cluster_thresh`, mặc định `adjust_params: {frac: 0.70, power: 3}`). Xem mẫu tại [example_multivariate_stations.yaml](../../configs/example_multivariate_stations.yaml) và [example_post_extreme_values.yaml](../../configs/example_post_extreme_values.yaml).
 
 ### 7.4. Tiền xử lý, tính tái lập (`SEED = 0`) và tránh chạy `adapt_freq` hai lần
 
@@ -281,6 +284,7 @@ Quy tắc cấu hình `targets:` và `post:`:
 | `stations:<var>:missing_file` | `warn` | Một số trạm thiếu tệp CSV theo `file_pattern` (đã bỏ qua) |
 | `stations:<var>:missing_column` | `warn` | Một số tệp trạm thiếu cột `date` hoặc `<var>` (đã bỏ qua) |
 | `stations:<var>:not_numeric` | `warn` | Một số ô không phải số nên được coi là thiếu; viết số thập phân bằng dấu chấm |
+| `stations:<var>:no_date` | `warn` | Một số dòng có giá trị nhưng trống ngày nên bị bỏ qua |
 | `stations:<var>:minus_99` | `fail` / `warn` | Dữ liệu trạm chứa mã khuyết `-99` hoặc thấp hơn; hãy để trống ô (`warn` với biến tùy chỉnh) |
 | `stations:<var>:none_loaded` | `fail` | Không nạp được trạm nào cho biến này |
 | `grid:<var>:ref:bad_units` | `fail` | Đơn vị lưới tham chiếu không hợp lệ (ví dụ `"var_unit"`); đặt `grid.units.<var>` |
@@ -294,7 +298,7 @@ Quy tắc cấu hình `targets:` và `post:`:
 | `<kind>:<var>:<role>:time_not_found` | `fail` | Không nhận diện được trục thời gian; đặt `time_name` |
 | `extract:<var>:<role>:nearest` | `pass` | Đã trích xuất ô gần nhất cho các trạm |
 | `extract:<var>:<role>:outside_grid` | `warn` | Trạm nằm ngoài rìa lưới mô hình quá 1 bước lưới (dùng ô biên) |
-| `regrid:<var>:<role>:outside_grid` | `warn` | Ô tham chiếu nằm ngoài rìa lưới mô hình quá 1 bước lưới (lặp lại giá trị rìa; `conservative` để trống) |
+| `regrid:<var>:<role>:outside_grid` | `warn` | Ô tham chiếu nằm ngoài rìa lưới mô hình quá 1 bước lưới (lặp lại giá trị rìa; `conservative` để trống, `patch` ngoại suy) |
 | `extract:<var>:<role>:neighbor_cell` | `warn` | Ô gần nhất toàn `NaN`; đã chuyển sang ô lân cận trong `search_radius` |
 | `extract:<var>:<role>:no_data` | `warn` | Không có ô mô hình hợp lệ nào trong `search_radius` |
 | `regrid:<var>:<role>:<method>` | `pass` / `warn` | Regrid hoàn tất (`warn` nếu có ô đích toàn `NaN`) |
@@ -319,7 +323,7 @@ Quy tắc cấu hình `targets:` và `post:`:
 | `periods:<label>:calibration_empty` | `fail` | Không có dữ liệu trong khoảng `periods.calibration` |
 | `resources:<label>:memory` | `warn` | 1 block vượt ngân sách RAM ước tính; hạ xuống 1 worker (cân nhắc giảm `block_size`) |
 | `bounds:<var>:ok` / `clipped` | `pass` / `warn` | Kiểm tra và cắt giá trị ngoài `spec.bounds` |
-| `adjust:<var>:non_finite` | `warn` | Hiệu chỉnh tạo `NaN`/`inf` ở nơi mô hình có giá trị hợp lệ |
+| `adjust:<var>:non_finite` | `warn` | Hiệu chỉnh tạo `NaN`/`inf` ở nơi mô hình có giá trị hợp lệ; thường do thiếu quan trắc trong kỳ hiệu chỉnh hoặc, với phương pháp đa biến, một biến không đổi ở đó |
 | `train_adjust:<var>:done` | `pass` | Hoàn tất huấn luyện và hiệu chỉnh cho biến |
 | `evaluation:<var>:calibration` / `validation` | `pass` / `warn` | Kết quả đánh giá trước/sau (`warn` nếu có trạm/ô không giảm `\|mean_bias\|`) |
 | `evaluation:<var>:in_sample` | `warn` | Không đặt `periods.validation`, điểm số chỉ phản ánh trong mẫu |

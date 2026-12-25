@@ -108,14 +108,29 @@ def count_quantiles(nquantiles: Any) -> int:
     """How many quantiles `nquantiles` asks for: a whole number, or a list of levels."""
     values = np.asarray(nquantiles)
     is_level_list = values.ndim == 1 and values.size > 0 and values.dtype.kind in "fiu"
-    if is_level_list and values.min() >= 0 and values.max() <= 1:
+    # xsdba takes the first and last level for the tails, so they must be in order.
+    if is_level_list and values.min() >= 0 and values.max() <= 1 and (np.diff(values) > 0).all():
         return values.size
     if values.ndim == 0 and values.dtype.kind in "iu" and values >= 1:
         return int(values)
     raise ValueError(
-        "nquantiles must be a whole number of at least 1, or a list of quantiles "
+        "nquantiles must be a whole number of at least 1, or a rising list of quantiles "
         f"between 0 and 1; got {nquantiles!r}."
     )
+
+
+def find_quantile_settings(params: dict[str, Any]) -> list[dict[str, Any]]:
+    """The dicts within train or adjustment parameters that may hold `nquantiles`.
+
+    Besides `params` itself these are `base_kws`, for the method that npdf_transform and
+    mbcn repeat, and in `base_kws_vars` of mbcn one dict per variable.
+    """
+    by_variable = params.get("base_kws_vars")
+    nested = [
+        params.get("base_kws"),
+        *(by_variable.values() if isinstance(by_variable, dict) else ()),
+    ]
+    return [params, *(kws for kws in nested if isinstance(kws, dict))]
 
 
 def sample_size_qa(
@@ -215,7 +230,15 @@ def resolve_latlon_dims(
                     f"(lat_name={lat_name!r}, lon_name={lon_name!r}). Found: {found}. "
                     f"Set {section}.lat_name / {section}.lon_name in the config."
                 ),
-                context={"variable": source_label.split(":")[0], "available": found},
+                context={
+                    "variable": source_label.split(":")[0],
+                    "available": found,
+                    "not_found": [
+                        name
+                        for name, coord in (("lat_name", lat), ("lon_name", lon))
+                        if coord is None
+                    ],
+                },
             )
         )
         raise ValueError(

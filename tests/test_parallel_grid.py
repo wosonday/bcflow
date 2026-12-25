@@ -19,6 +19,7 @@ from bcflow import adjust
 from bcflow.config_schema import GridReferenceConfig, load_config
 from bcflow.pipeline import run_pipeline
 from bcflow.progress import RunControl
+from bcflow.qa import QACheck
 from bcflow.regrid import TargetGrid
 from bcflow.resources import WorkerSelection
 
@@ -355,6 +356,25 @@ def test_free_memory_is_read_after_earlier_blocks_are_freed(
     adjust.run_variable(load_config(raw), "tmax", [])
     assert len(arrays) == 4
     assert alive == [0] * batches
+
+
+def test_block_that_fails_in_the_first_batch_keeps_its_checks(mock_grid, monkeypatch):
+    """It was treated as the last block of the batch, whose passed checks repeat others."""
+    raw, *_ = mock_grid
+
+    def fail(cfg, target, specs, ref, hist, sim, qa, **kwargs):
+        qa.append(QACheck("grouping:tmax:sample_size", "pass", "enough"))
+        raise ValueError("broken block")
+
+    monkeypatch.setattr(adjust, "_correct_block", fail)
+    monkeypatch.setattr(adjust, "select_workers", lambda *args: _selection(2, args[-1]))
+    monkeypatch.setattr(
+        adjust, "compute", lambda *tasks, **_: dask_compute(*tasks, scheduler="synchronous")
+    )
+    qa: list[QACheck] = []
+    with pytest.raises(ValueError, match="broken block"):
+        adjust.run_variable(load_config(raw), "tmax", qa)
+    assert "grouping:tmax:sample_size" in [c.name for c in qa]
 
 
 @pytest.mark.parametrize("cancel_batch", [1, 2])

@@ -133,7 +133,7 @@ def _open(app, path):
     return app
 
 
-def _shown(markdown):
+def _render_markdown_text(markdown):
     """The text a browser shows: Markdown drops a backslash before punctuation."""
     return re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", markdown)
 
@@ -207,7 +207,7 @@ def test_open_absolute_config_preserves_text_and_base_directory(manager, config_
 def test_open_missing_config_shows_its_path(manager, tmp_path):
     missing = tmp_path / "_draft" / ".toy.yaml"
     app = _open(_app(), missing)
-    assert any(str(missing) in _shown(item.value) for item in app.error)
+    assert any(str(missing) in _render_markdown_text(item.value) for item in app.error)
 
 
 @pytest.mark.parametrize("draft", ["variables: [unterminated", "[]", "null"])
@@ -504,7 +504,7 @@ def test_monitor_renders_structured_progress_and_refreshes_snapshot(manager):
 )
 def test_escape_markdown_keeps_text_as_it_is(text, markdown):
     assert escape_markdown(text) == markdown
-    assert _shown(markdown) == text
+    assert _render_markdown_text(markdown) == text
 
 
 def test_monitor_shows_paths_in_messages_as_they_are(manager):
@@ -519,11 +519,11 @@ def test_monitor_shows_paths_in_messages_as_they_are(manager):
     )
     app = _app().switch_page("app_pages/monitor.py").run()
     _no_exceptions(app)
-    assert [_shown(item.value) for item in app.error] == [
+    assert [_render_markdown_text(item.value) for item in app.error] == [
         message,
         f"model.sim: {message}",
     ]
-    assert [_shown(item.value) for item in app.warning] == [message]
+    assert [_render_markdown_text(item.value) for item in app.warning] == [message]
     # A path of its own stands in a code span, where Markdown changes nothing.
     assert any(item.value == f"Job artifacts: `{job['job_dir']}`" for item in app.caption)
 

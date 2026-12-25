@@ -47,7 +47,7 @@ from .evaluate import (
     summarize,
 )
 from .extract import extract_nearest
-from .grouping import count_quantiles
+from .grouping import count_quantiles, find_quantile_settings
 from .loaders import (
     grid_target,
     intersect_grid_masks,
@@ -594,7 +594,8 @@ def _run_grid(
                         )
                     )
                 except _BlockError as exc:
-                    _keep_block_checks(qa, exc.checks, contexts[-1])
+                    # No block of this batch is in `qa` yet, so this one stands for the first.
+                    _keep_block_checks(qa, exc.checks, contexts[0])
                     raise ValueError(exc.message) from None
             control.check_cancelled()
             for context, (part, block_qa) in zip(contexts, batch_parts, strict=True):
@@ -929,22 +930,12 @@ class _CombinedAdjustment:
 
 def _quantile_count(plan: CellPlan) -> int:
     """Budget for the largest quantile table in train or adjustment parameters."""
-    counts = []
-    for pairs in (plan.train_params, plan.adjust_params):
-        params = dict(pairs)
-        containers = [params]
-        base_kws = params.get("base_kws")
-        if isinstance(base_kws, dict):
-            containers.append(base_kws)
-        base_kws_vars = params.get("base_kws_vars")
-        if isinstance(base_kws_vars, dict):
-            containers.extend(
-                kws for kws in base_kws_vars.values() if isinstance(kws, dict)
-            )
-        for kws in containers:
-            quantiles = kws.get("nquantiles")
-            if quantiles is not None:
-                counts.append(count_quantiles(quantiles))
+    counts = [
+        count_quantiles(kws["nquantiles"])
+        for pairs in (plan.train_params, plan.adjust_params)
+        for kws in find_quantile_settings(dict(pairs))
+        if kws.get("nquantiles") is not None
+    ]
     return max(counts, default=50)
 
 
@@ -1007,7 +998,8 @@ def _emit_non_finite_qa(
                 status="warn",
                 message=(
                     f"The correction of '{variable}' produced NaN/inf where the model had valid values at "
-                    f"{len(non_finite)} {unit}(s), e.g. no observation in the calibration period: {non_finite[:10]}"
+                    f"{len(non_finite)} {unit}(s): {non_finite[:10]}. Usual causes: no observation in the "
+                    "calibration period or, in a target of several variables, one that never changes there."
                 ),
                 context={"variable": variable, "stations": non_finite},
             )

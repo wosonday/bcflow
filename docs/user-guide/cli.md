@@ -137,10 +137,10 @@ Các tầng kiểm tra theo thứ tự:
 2. **Kiểm tra lược đồ Pydantic** (`load_config`): kiểm tra kiểu dữ liệu, khóa thừa (`extra="forbid"`), `stations` XOR `grid`, `periods`, `custom_variables`, `targets`, `mbcn` với `group: none`, v.v.; từ chối giá trị mà `config.json` không lưu được (`.nan`, `.inf`, ngày dùng làm khóa) và nêu rõ vị trí.
 3. **Kiểm tra ngữ nghĩa** (`_semantic_errors`):
    - Phương pháp đã đăng ký, đúng họ (`post` chỉ dùng trong `post:`, `adjust_only` không nhận `train_params`), đủ số biến `min_vars`, hỗ trợ `projection` khi dùng `targets:`, và gói tùy chọn (`POT`) đã cài đặt.
-   - Tên tham số trong `train_params`/`adjust_params` thuộc phương pháp, `nquantiles` hợp lệ, đơn vị viết trong cấu hình và mọi ngưỡng đổi được sang đơn vị của biến.
+   - Tên tham số trong `train_params`/`adjust_params` thuộc phương pháp, `nquantiles` hợp lệ, đơn vị viết trong cấu hình và mọi ngưỡng đổi được sang đơn vị của biến, không thiếu ngưỡng bắt buộc của `loci` và `extreme_values`.
    - Tồn tại tệp `stations.metadata`/`stations.data_dir` (và có ít nhất 1 tệp khớp `file_pattern`), hoặc tệp `grid.path` (mở được từng biến đã chọn trong `variables` trên lưới tham chiếu và đơn vị hợp lệ với Pint; các mục dư trong `grid.var_map` không nằm trong `variables` vẫn được phép).
    - Tồn tại toàn bộ tệp `model.hist` và `model.sim` sau khi thay `{var}`; tệp NetCDF đầu vào và `output.path` có đường dẫn mà thư viện NetCDF trên máy mở được.
-4. **Kiểm tra dữ liệu** (`_data_checks`, chỉ chạy khi không có lỗi ở 3 tầng trên): cảnh báo các trường `correction:` mất tác dụng vì `targets:`. Nếu nguồn là `stations:`, nạp từng biến trạm và chạy `check_coverage()` để báo sớm ngày sai, ô không phải số, trạm thiếu tệp/cột, giá trị `-99`, độ phủ `< min_coverage`, hoặc kỳ hiệu chỉnh `< 30` năm (không mở tệp mô hình nên chạy rất nhanh).
+4. **Kiểm tra dữ liệu** (`_data_checks`, chỉ chạy khi không có lỗi ở 3 tầng trên): cảnh báo các trường `correction:` mất tác dụng vì `targets:`. Nếu nguồn là `stations:`, nạp từng biến trạm và chạy `check_coverage()` để báo sớm ngày sai, dòng thiếu ngày, ô không phải số, trạm thiếu tệp/cột, giá trị `-99`, độ phủ `< min_coverage`, hoặc kỳ hiệu chỉnh `< 30` năm (không mở tệp mô hình nên chạy rất nhanh).
 
 Cấu trúc JSON trả về khi dùng `--json`:
 

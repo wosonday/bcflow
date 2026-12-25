@@ -16,6 +16,7 @@ import pytest
 import xarray as xr
 import xsdba
 import xsdba.adjustment as xsdba_adj
+from xsdba.base import Grouper
 
 from bcflow import adjust
 from bcflow.cell import (
@@ -23,10 +24,12 @@ from bcflow.cell import (
     CellPlan,
     CellResult,
     PostStep,
+    _find_usable_days,
     adjust_trained,
     run_cell,
 )
 from bcflow.config_schema import PostConfig, TargetConfig, load_config
+from bcflow.native import _select_group
 from bcflow.preprocess import SEED, ZeroHandling
 from bcflow.progress import RunCancelled, RunControl
 from bcflow.qa import QACheck
@@ -572,6 +575,28 @@ def test_principal_components_multivar_stacked():
     assert float(res.scen["precip"].min()) >= 0.0
 
 
+@pytest.mark.parametrize("train_params", [(), (("group", "time.month"),)])
+def test_principal_components_leaves_out_a_month_without_a_change(train_params):
+    """One dry month of hist at one station stopped all of them: "Singular matrix"."""
+    names = ("precip", "tmax")
+    data = {
+        "ref": _make_dataset(years=2, seed=61),
+        "hist": _make_dataset(years=2, seed=62),
+        "sim": _make_dataset(years=1, start="2030-01-01", seed=63),
+    }
+    plan = CellPlan(
+        "joint", names, "principal_components", group="month", train_params=train_params
+    )
+    common = {"specs": _specs(*names), "units": _units(*names)}
+    expected = run_cell(plan, **data, **common).scen
+    february = data["hist"]["time"].dt.month == 2
+    data["hist"]["precip"].loc[{"time": february, "station": "s2"}] = 0.0
+    scen = run_cell(plan, **data, **common).scen
+    left_out = (expected["time"].dt.month == 2) & (expected["station"] == "s2")
+    for name in names:
+        xr.testing.assert_allclose(scen[name], expected[name].where(~left_out))
+
+
 def test_mbcn_multivar_stacked_and_base_kws_vars(monkeypatch):
     ref = _make_dataset(years=1, start="2000-01-01", seed=61)
     hist = _make_dataset(years=1, start="2000-01-01", seed=62)
@@ -610,7 +635,7 @@ def test_mbcn_multivar_stacked_and_base_kws_vars(monkeypatch):
     assert float(res.scen["precip"].min()) >= 0.0
 
 
-def _mbcn_plan(**base_kws) -> CellPlan:
+def _build_mbcn_plan(**base_kws) -> CellPlan:
     params = (("n_iter", 2), ("base_kws", {"nquantiles": 10, **base_kws}))
     return CellPlan(
         "joint", ("precip", "tmax"), "mbcn", group="none", train_params=params
@@ -627,7 +652,7 @@ def test_mbcn_corrects_every_day_of_a_shorter_or_longer_sim(sim_years):
         years=sim_years, start="2030-01-01", seed=63, dry_frac=0.0, scale=3.0
     )
     result = run_cell(
-        _mbcn_plan(),
+        _build_mbcn_plan(),
         ref=ref,
         hist=hist,
         sim=sim,
@@ -640,10 +665,12 @@ def test_mbcn_corrects_every_day_of_a_shorter_or_longer_sim(sim_years):
         qdm = xsdba_adj.QuantileDeltaMapping.train(
             ref[name], hist[name], group="time", nquantiles=10, kind=DEFAULTS[name].kind
         ).adjust(sim[name], interp="nearest", extrapolation="constant")
+        scen = result.scen[name].transpose("time", "station")
         np.testing.assert_allclose(
-            np.sort(result.scen[name].transpose("time", "station"), axis=0),
-            np.sort(qdm.transpose("time", "station"), axis=0),
+            np.sort(scen, axis=0), np.sort(qdm.transpose("time", "station"), axis=0)
         )
+        same_order = xr.corr(scen.rank("time"), sim[name].rank("time"), "time")
+        assert float(same_order.min()) > 0.9
 
 
 @pytest.mark.parametrize("sim_years", [1, 2])
@@ -654,7 +681,7 @@ def test_mbcn_leaves_a_day_empty_when_one_variable_is_missing(sim_years):
     sim = _make_dataset(years=sim_years, start="2030-01-01", seed=63, dry_frac=0.0)
     sim["tmax"][{"time": [10, 50], "station": 0}] = np.nan
     result = run_cell(
-        _mbcn_plan(),
+        _build_mbcn_plan(),
         ref=ref,
         hist=hist,
         sim=sim,
@@ -666,6 +693,56 @@ def test_mbcn_leaves_a_day_empty_when_one_variable_is_missing(sim_years):
         assert np.argwhere(empty).tolist() == [[10, 0], [50, 0]]
 
 
+@pytest.mark.parametrize("sim_years", [1, 2])
+@pytest.mark.parametrize("value", [0.0, np.nan], ids=["constant", "no_data"])
+@pytest.mark.parametrize("changed", ["ref", "hist", "sim"])
+def test_mbcn_leaves_out_a_station_it_cannot_rank(changed, value, sim_years):
+    """A scenario without rain came back with its days sorted by temperature, and a dry
+    or empty calibration at one station stopped all the stations of its block."""
+    names = ("precip", "tmax")
+    data = {
+        "ref": _make_dataset(years=2, seed=61),
+        "hist": _make_dataset(years=2, seed=62),
+        "sim": _make_dataset(years=sim_years, start="2030-01-01", seed=63),
+    }
+    common = {"specs": _specs(*names), "units": _units(*names)}
+    alone = {role: ds.isel(station=[0]) for role, ds in data.items()}
+    expected = run_cell(_build_mbcn_plan(), **alone, **common).scen
+    data[changed]["precip"].loc[{"station": "s2"}] = value
+    scen = run_cell(_build_mbcn_plan(), **data, **common).scen
+    for name in names:
+        assert scen[name].sel(station="s2").isnull().all()
+        np.testing.assert_allclose(scen[name].isel(station=[0]), expected[name])
+
+
+def test_mbcn_cannot_rank_a_block_of_days_whose_window_never_changes():
+    ref, hist = (_make_dataset(years=2, seed=s, dry_frac=0.0) for s in (61, 62))
+    sim = _make_dataset(years=2, start="2030-01-01", seed=63, dry_frac=0.0)
+    first_15_days = [*range(15), *range(365, 380)]
+    sim["precip"][{"time": first_15_days, "station": 1}] = 0.0
+    tensors = [xsdba.processing.stack_variables(ds, dim=STACK_DIM) for ds in (ref, hist, sim)]
+    usable = _find_usable_days(Grouper("5D", window=3), *tensors)
+    xr.testing.assert_identical(usable["time"], sim["time"])
+    left_out = np.argwhere(~usable.transpose("station", "time").values).tolist()
+    assert left_out == [[1, day] for day in (5, 6, 7, 8, 9, 370, 371, 372, 373, 374)]
+
+
+def test_mbcn_takes_a_sim_in_the_calendar_of_another_model():
+    """Only a sim of another length was accepted, as its dates were replaced anyway."""
+    names = ("precip", "tmax")
+    ref, hist = (_make_dataset(years=2, seed=s) for s in (61, 62))
+    sim = _make_dataset(years=2, start="2030-01-01", seed=63)  # without 29 February
+    noleap = sim.assign_coords(
+        time=xr.date_range("2030-01-01", periods=730, calendar="noleap", use_cftime=True)
+    )
+    common = {"ref": ref, "hist": hist, "specs": _specs(*names), "units": _units(*names)}
+    expected = run_cell(_build_mbcn_plan(), sim=sim, **common).scen
+    scen = run_cell(_build_mbcn_plan(), sim=noleap, **common).scen
+    xr.testing.assert_identical(scen["time"], noleap["time"])
+    for name in names:
+        np.testing.assert_array_equal(scen[name], expected[name])
+
+
 def test_mbcn_grouped_by_day_refuses_a_sim_of_another_length():
     """There the position of a day in ref is also its day of year."""
     names = ("precip", "tmax")
@@ -673,7 +750,7 @@ def test_mbcn_grouped_by_day_refuses_a_sim_of_another_length():
     sim = _make_dataset(years=3, start="2030-01-01", seed=63, dry_frac=0.0)
     with pytest.raises(ValueError, match="mbcn.*1095.*730"):
         run_cell(
-            _mbcn_plan(group="time.dayofyear"),
+            _build_mbcn_plan(group="time.dayofyear"),
             ref=ref,
             hist=hist,
             sim=sim,
@@ -750,6 +827,98 @@ def test_dotc_corrects_a_sim_of_any_length(group, sim_years):
         assert np.argwhere(scen.isnull().values).tolist() == [[10, 0], [10, 1]]
     warming = result.scen["tmax"].mean() - ref["tmax"].mean()
     assert float(warming) == pytest.approx(2.0, abs=0.5)
+
+
+def _transport_plus_one(cls, ref, hist, sim, **kwargs) -> xr.DataArray:
+    """Stand-in for dOTC._adjust without POT; it stops where the real one breaks."""
+    for days in (ref, hist, sim):
+        complete = days.where(days.notnull().all(STACK_DIM))
+        assert (complete.max("time") > complete.min("time")).all()
+    return sim + 1
+
+
+@pytest.mark.parametrize("transport", ["stand_in", "pot"])
+def test_dotc_leaves_out_a_month_it_cannot_transport(transport, monkeypatch):
+    """An empty or constant month stopped all stations, or ended the Python process."""
+    if transport == "stand_in":
+        monkeypatch.setattr(xsdba_adj.dOTC, "_adjust", classmethod(_transport_plus_one))
+        monkeypatch.setattr("bcflow.cell.check_available", lambda method: None)
+    else:
+        pytest.importorskip("ot")
+    names = ("precip", "tmax")
+    ref, hist = (_make_dataset(years=2, seed=s) for s in (61, 62))
+    sim = _make_dataset(years=1, start="2030-01-01", seed=63).isel(time=slice(181))
+    month = {role: ds["time"].dt.month for role, ds in {"cal": ref, "sim": sim}.items()}
+    ref["tmax"].loc[{"time": month["cal"] == 1}] = np.nan
+    hist["precip"].loc[{"time": month["cal"] == 2, "station": "s2"}] = 0.0
+    sim["precip"].loc[{"time": month["sim"] == 3, "station": "s1"}] = 5.0
+    sim["tmax"].loc[{"time": month["sim"] == 4, "station": "s2"}] = np.nan
+    scen = run_cell(
+        CellPlan("joint", names, "dotc", group="month"),
+        ref=ref,
+        hist=hist,
+        sim=sim,
+        specs=_specs(*names),
+        units=_units(*names),
+    ).scen
+    left_out = [[1, 1], [0, 1], [1, 0], [0, 1], [0, 0], [0, 0]]  # January to June
+    for name in names:
+        xr.testing.assert_identical(scen[name]["time"], sim["time"])
+        empty = scen[name].transpose("time", "station").isnull().groupby("time.month")
+        np.testing.assert_array_equal(empty.all(), left_out)
+        np.testing.assert_array_equal(empty.any(), left_out)
+
+
+def test_dotc_says_so_when_all_values_fall_in_one_bin(monkeypatch):
+    """POT got distances of 0 / 0, and ended the Python process."""
+    ot = pytest.importorskip("ot")
+    real_emd = ot.emd
+
+    def transport_finite_distances(a, b, distances, **kwargs):
+        assert np.isfinite(distances).all()
+        return real_emd(a, b, distances, **kwargs)
+
+    monkeypatch.setattr(ot, "emd", transport_finite_distances)
+    names = ("precip", "tmax")
+    ref, hist, sim = (_make_dataset(years=1, seed=s) for s in (61, 62, 63))
+    with pytest.raises(ValueError, match="dotc_adjust failed") as caught:
+        run_cell(
+            CellPlan(
+                "joint", names, "dotc", group="none", adjust_params=(("bin_width", 500.0),)
+            ),
+            ref=ref,
+            hist=hist,
+            sim=sim,
+            specs=_specs(*names),
+            units=_units(*names),
+        )
+    assert isinstance(caught.value.__cause__, FloatingPointError)
+
+
+def test_dotc_takes_the_days_of_the_window_around_a_group():
+    days = xr.DataArray(
+        np.arange(730), dims="time", coords={"time": pd.date_range("2001", periods=730)}
+    )
+    near = _select_group(days, Grouper("time.dayofyear", window=5), 2)
+    assert near.values.tolist() == [0, 1, 2, 3, 364, 365, 366, 367, 368]
+
+
+@pytest.mark.parametrize("transport", ["stand_in", "pot"])
+def test_otc_raises_for_a_month_without_a_change(transport, monkeypatch):
+    """The 0/0 there used to end the whole Python process inside POT."""
+    if transport == "stand_in":
+        divide = classmethod(lambda cls, ref, hist, **kwargs: hist.values / (hist.values * 0))
+        monkeypatch.setattr(xsdba_adj.OTC, "adjust", divide)
+        monkeypatch.setattr("bcflow.cell.check_available", lambda method: None)
+    else:
+        pytest.importorskip("ot")
+    names = ("precip", "tmax")
+    ref, hist = (_make_dataset(years=1, seed=s) for s in (61, 62))
+    hist["precip"].loc[{"time": hist["time"].dt.month == 2, "station": "s2"}] = 0.0
+    plan = CellPlan("joint", names, "otc", group="month", has_projection=False)
+    common = {"specs": _specs(*names), "units": _units(*names)}
+    with pytest.raises((FloatingPointError, ValueError), match="divide|otc_adjust failed"):
+        run_cell(plan, ref=ref, hist=hist, sim=hist, **common)
 
 
 def test_otc_projection_rejection_and_mocked_non_projection(monkeypatch):
@@ -1188,8 +1357,8 @@ def test_run_target_early_method_validation_before_loading(toy_config, monkeypat
         (
             TargetConfig(
                 name="t_bad_post",
-                variables=["tmax", "precip"],
-                method="principal_components",
+                variables=["tmax"],
+                method="variance_scaling",
                 post=[PostConfig(method="scaling")],
             ),
             "post:t_bad_post:invalid_family",
@@ -1494,7 +1663,10 @@ def test_grid_quantile_count_uses_largest_known_parameter_path(
     assert adjust._quantile_count(plan) == expected
 
 
-@pytest.mark.parametrize("bad", [50.0, "50", True, 0, -3, [], [5, 50, 95], ["a"]])
+@pytest.mark.parametrize(
+    "bad",
+    [50.0, "50", True, 0, -3, [], [5, 50, 95], ["a"], [0.9, 0.5, 0.1], [0.5, 0.5]],
+)
 def test_unusable_quantile_count_is_refused_with_its_value(bad):
     plan = CellPlan(
         target_name="tmax",
@@ -1524,6 +1696,43 @@ def test_quantiles_may_be_listed_as_a_config_file_does():
     np.testing.assert_array_equal(listed.scen["tmax"], array.scen["tmax"])
     [check] = [c for c in listed.qa if c.name == "grouping:tmax:sample_size"]
     assert check.context["nquantiles"] == 3
+
+
+@pytest.mark.parametrize(
+    ("method", "name"), [("npdf_transform", "base_kws"), ("mbcn", "base_kws_vars")]
+)
+def test_quantiles_may_be_listed_inside_other_parameters(method, name):
+    names = ("precip", "tmax")
+    ds = _make_dataset(years=1, seed=7)
+    levels = {"nquantiles": [0.1, 0.5, 0.9]}
+    value = {"tmax": levels} if name == "base_kws_vars" else levels
+    adjust_params = ((name, value), *((("n_iter", 2),) if method != "mbcn" else ()))
+    plan = CellPlan("joint", names, method, group="none", adjust_params=adjust_params)
+    if method == "mbcn":
+        plan = replace(plan, train_params=(("n_iter", 2),))
+    scen = run_cell(
+        plan, ref=ds, hist=ds, sim=ds, specs=_specs(*names), units=_units(*names)
+    ).scen
+    assert scen["tmax"].notnull().all()
+    assert levels == {"nquantiles": [0.1, 0.5, 0.9]}  # the plan is not changed
+
+
+def test_mbcn_keeps_the_kind_of_a_variable_without_its_own_settings():
+    """Rain was corrected additively once base_kws_vars named only tmax."""
+    names = ("precip", "tmax")
+    data = {
+        "ref": _make_dataset(years=1, seed=61),
+        "hist": _make_dataset(years=1, seed=62, scale=8.0),
+        "sim": _make_dataset(years=1, seed=63, scale=8.0),
+    }
+    common = {**data, "specs": _specs(*names), "units": _units(*names)}
+    plan = _build_mbcn_plan()
+    only_tmax = {"tmax": {"kind": "+"}}
+    changed = replace(plan, adjust_params=(("base_kws_vars", only_tmax),))
+    for name in names:
+        xr.testing.assert_allclose(
+            run_cell(changed, **common).scen[name], run_cell(plan, **common).scen[name]
+        )
 
 
 def test_concat_adj_no_future_warning_on_non_station_vars():

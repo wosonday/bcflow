@@ -187,7 +187,7 @@ Module [`src/bcflow/progress.py`](../../src/bcflow/progress.py) thuần stdlib, 
   - `METHODS: dict[str, MethodSpec]` và `METHOD_REGISTRY: dict[str, type]`.
   - `get_method(name: str) -> MethodSpec`: lấy đặc tả runtime (gồm `.meta` và `.cls`).
   - `check_available(spec: MethodSpec) -> None`: kiểm tra phụ thuộc tùy chọn; các phương pháp có `extra == "POT"` (`otc`, `dotc`) yêu cầu gói `POT` (`import ot`), nếu thiếu sẽ ném `ValueError` kèm hướng dẫn `pip install POT`.
-  - `get_accepted_params(spec: MethodSpec, step: "train" | "adjust") -> set[str] | None`: tên các tham số mà `train_params` hoặc `adjust_params` của phương pháp nhận; `None` nếu bước đó nhận mọi tên, như bước `adjust` của `otc`.
+  - `get_accepted_params(spec: MethodSpec, step: "train" | "adjust", params: dict | None = None) -> set[str] | None`: tên các tham số mà `train_params` hoặc `adjust_params` của phương pháp nhận; `None` nếu bước đó nhận mọi tên, như bước `adjust` của `otc`. Khi `params` có `group` dạng chuỗi (ví dụ `"time.month"`), xsdba đọc cả `window` và `add_dims` ở đó nên hai tên này cũng được nhận.
 
 ### 3 phương pháp Native mới ở `0.3.0` (`bcflow.native`)
 
@@ -206,7 +206,7 @@ Khi thực thi một cell/target, tham số huấn luyện (`train_kws`) và hi�
 1. **Mặc định của phương pháp (`MethodMeta.default_train_params` / `default_adjust_params`)**: ví dụ EQM/DQM/QDM có `nquantiles=50`, `interp="linear"`, `extrapolation="constant"`.
 2. **Mặc định cấp biến (`VariableSpec.train_params` / `adjust_params`)**: áp dụng cho phương pháp đơn biến (`min_vars == 1`). Riêng `spec.adjust_params` chỉ ghi đè khi `meta.uses_quantiles` là `True` hoặc người dùng đã thay đổi so với `DEFAULTS[spec.name].adjust_params` (tránh làm rò rỉ `interp="nearest"` của `precip` sang các phương pháp không dùng quantile). Với phương pháp đa biến (`min_vars > 1`), `VariableSpec` đơn biến không bị trộn vào `train_kws`/`adjust_kws`.
 3. **Ghi đè tường minh của người dùng (`explicit_train` / `explicit_adjust`)**: đến từ `correction.<var>.train_params` / `adjust_params` hoặc `targets[].train_params` / `adjust_params` (ưu tiên cao nhất).
-4. **Điền khóa bắt buộc còn thiếu (`registry_defaults`)**: `_inject_registry_defaults` chỉ gọi `setdefault` cho các khóa chưa có (`kind`, `thresh`, `cluster_thresh`, `crd_dim`, `base_kws_vars`).
+4. **Điền khóa bắt buộc còn thiếu (`registry_defaults`)**: `inject_registry_defaults` chỉ thêm các khóa chưa có (`kind`, `thresh`, `cluster_thresh`, `crd_dim`). Riêng `base_kws_vars` của `mbcn` được bổ sung `kind` cho từng biến, giữ nguyên phần người dùng đã đặt. Thiếu ngưỡng bắt buộc thì ném `ValueError`.
 
 ## 5. Đọc kết quả an toàn (`bcflow.results` — mới ở `0.3.0`)
 

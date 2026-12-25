@@ -86,11 +86,20 @@ def check_available(spec: MethodSpec) -> None:
 
 
 def get_accepted_params(
-    spec: MethodSpec, step: Literal["train", "adjust"]
+    spec: MethodSpec,
+    step: Literal["train", "adjust"],
+    params: dict[str, Any] | None = None,
 ) -> set[str] | None:
-    """Names `train_params` or `adjust_params` may hold; None if the method takes any."""
+    """Names `train_params` or `adjust_params` may hold; None if the method takes any.
+
+    Where `params` hold a text `group`, such as "time.month", xsdba reads its `window`
+    and `add_dims` from them as well.
+    """
     parameters = inspect.signature(getattr(spec.cls, f"_{step}")).parameters.values()
     if any(p.kind is p.VAR_KEYWORD for p in parameters):
         return None
     data = {"self", "ref", "hist", "sim", "scen"}
-    return {p.name for p in parameters} - data | {"skip_input_checks"}
+    names = {p.name for p in parameters} - data | {"skip_input_checks"}
+    if "group" in names and isinstance((params or {}).get("group"), str):
+        names |= {"window", "add_dims"}
+    return names

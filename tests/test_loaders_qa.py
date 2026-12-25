@@ -6,6 +6,7 @@ QACheck and the behaviour: carry on with the rest, or stop clearly.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import pytest
 import xarray as xr
@@ -228,6 +229,28 @@ def test_day_first_dates_are_refused_with_the_expected_form(toy_paths):
         load_station_variable(_stations(toy_paths), "tmax", "degC", [])
 
 
+@pytest.mark.parametrize("as_number", [False, True])
+def test_rows_without_a_date_are_counted(toy_paths, as_number):
+    """pandas takes the number 20000131 for nanoseconds since 1970."""
+    expected = load_station_variable(_stations(toy_paths), "tmax", "degC", []).copy()
+
+    def drop_dates(table):
+        if as_number:
+            table["date"] = table["date"].str.replace("-", "")
+        table.loc[5:6, "date"] = ""
+        table.loc[len(table)] = ""  # Excel likes to add an empty last row
+
+    _edit_station(toy_paths, drop_dates)
+    qa: list[QACheck] = []
+    da = load_station_variable(_stations(toy_paths), "tmax", "degC", qa)
+
+    [check] = [c for c in qa if c.status == "warn"]
+    assert check.name == "stations:tmax:no_date"
+    assert check.context["stations"] == {"ST02": 2}
+    expected.loc[{"station": "ST02", "time": expected["time"][5:7]}] = np.nan
+    np.testing.assert_array_equal(da, expected)
+
+
 def test_values_that_are_not_numbers_are_counted(toy_paths):
     """Excel writes 25,3 in many countries; it used to vanish without a word."""
 
@@ -264,7 +287,7 @@ def test_station_file_that_is_not_utf8_is_named(toy_paths):
         load_station_variable(_stations(toy_paths), "tmax", "degC", [])
 
 
-def _metadata(toy_paths, tmp_path, change) -> StationsConfig:
+def _create_station_metadata(toy_paths, tmp_path, change) -> StationsConfig:
     meta = change(pd.read_csv(toy_paths["stations_meta"], dtype=str))
     path = tmp_path / "meta.csv"
     meta.to_csv(path, index=False)
@@ -272,7 +295,7 @@ def _metadata(toy_paths, tmp_path, change) -> StationsConfig:
 
 
 def test_swapped_latitude_and_longitude_are_refused(toy_paths, tmp_path):
-    swapped = _metadata(
+    swapped = _create_station_metadata(
         toy_paths, tmp_path, lambda m: m.rename(columns={"lat": "lon", "lon": "lat"})
     )
     with pytest.raises(ValueError, match=r"lat is outside -90\.\.90.*ST01"):
@@ -280,6 +303,6 @@ def test_swapped_latitude_and_longitude_are_refused(toy_paths, tmp_path):
 
 
 def test_station_without_an_id_is_refused(toy_paths, tmp_path):
-    blank = _metadata(toy_paths, tmp_path, lambda m: m.assign(id=["ST01", "", "ST03"]))
+    blank = _create_station_metadata(toy_paths, tmp_path, lambda m: m.assign(id=["ST01", "", "ST03"]))
     with pytest.raises(ValueError, match="no id in row.*3"):
         load_station_metadata(blank)
