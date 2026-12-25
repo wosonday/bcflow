@@ -1,4 +1,4 @@
-"""Allow `python -m bcflow ...`, e.g. when the desktop app calls a specific venv."""
+"""Allow `python -m bcflow ...`, e.g. when the web app calls a specific venv."""
 
 from .cli import main
 

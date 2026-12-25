@@ -69,7 +69,7 @@ def _validate_json_value(value: Any) -> Any:
     """
     try:  # boundary: parse
         dump_config_json(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, RecursionError) as exc:
         raise ValueError(
             f"not valid in JSON ({exc}); use a finite number, or quote a date used as a key."
         ) from exc
@@ -104,6 +104,27 @@ class StationsConfig(BaseModel):
 
 # Must list the same names as regrid.METHODS (guarded by a test).
 RegridMethod = Literal["nearest", "idw", "bilinear", "bicubic", "conservative", "patch"]
+
+
+def _validate_regrid_params(place: str, regrid: str, params: dict[str, Any]) -> None:
+    """Refuse parameters that regridding would ignore or could not use."""
+    allowed = {"neighbours", "power"} if regrid == "idw" else set()
+    unknown = sorted(set(params) - allowed)
+    if unknown:
+        hint = "use 'neighbours' and 'power'" if allowed else "only 'idw' takes any"
+        raise ValueError(
+            f"{place}.regrid_params: regrid '{regrid}' has no parameter {unknown}; {hint}."
+        )
+    neighbours, power = params.get("neighbours", 4), params.get("power", 2)
+    if type(neighbours) is not int or not 1 <= neighbours <= 16:
+        raise ValueError(
+            f"{place}.regrid_params.neighbours must be a whole number from 1 to 16, "
+            f"got {neighbours!r}."
+        )
+    if type(power) not in (int, float) or power <= 0:
+        raise ValueError(
+            f"{place}.regrid_params.power must be a number above 0, got {power!r}."
+        )
 
 
 class RegionConfig(BaseModel):
@@ -425,6 +446,7 @@ class PipelineConfig(BaseModel):
                 raise ValueError(
                     f"correction.{v}: window > 1 cannot be used with group='none'."
                 )
+            _validate_regrid_params(f"correction.{v}", spec.regrid, spec.regrid_params)
         if self.targets is not None:
             if not self.targets:
                 raise ValueError(

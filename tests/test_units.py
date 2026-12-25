@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import weakref
 
 import numpy as np
 import pytest
@@ -36,6 +37,20 @@ def test_precip_mass_flux_to_depth_rate_uses_water_density():
     assert out.attrs["units"] == "mm d-1"
 
 
+@pytest.mark.parametrize(
+    ("src", "target"), [("kg m-2 s-1", "mm d-1"), ("mm d-1", "kg m-2 s-1")]
+)
+def test_mass_flux_conversion_releases_its_input(src, target):
+    """A handled pint error keeps every calling frame, and so a whole grid block, alive."""
+
+    def convert():
+        da = _da([1.0], src)
+        to_units(da, target, [], label="pr:hist")
+        return weakref.ref(da.data)
+
+    assert convert()() is None
+
+
 def test_equivalent_spellings_are_not_a_conversion():
     _, converted_from = to_units(_da([1.0], "mm/day"), "mm d-1", [], label="pr:sim")
     assert converted_from is None
@@ -48,7 +63,11 @@ def test_missing_units_warns_and_assumes_target():
     assert [(c.name, c.status) for c in qa] == [("units:pr:sim:missing", "warn")]
 
 
-@pytest.mark.parametrize("src", ["K", "not_a_unit"])
+@pytest.mark.parametrize(
+    "src",
+    # pint lets a different Python error through for each of the last five
+    ["K", "not_a_unit", "mm/(day", "mm**d", "degC0", "()kgm", "1/0"],
+)
 def test_incompatible_or_unknown_units_fail_clearly(src):
     qa = []
     with pytest.raises(ValueError, match="Cannot convert"):

@@ -220,7 +220,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="dotc",
-        class_name="dOTC",
+        class_name="DynamicalOTC",
         summary="Dynamical Optimal Transport Correction.",
         family="adjust_only",
         min_vars=2,
@@ -232,6 +232,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
         # dOTC has no _train; all _adjust kwargs are optional.
         default_train_params=(),
         default_adjust_params=(),
+        module="bcflow.native",
     ),
 )
 

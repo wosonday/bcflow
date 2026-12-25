@@ -49,8 +49,8 @@ import numpy as np
 import xarray as xr
 from scipy import sparse
 
-from .extract import _match_lon, _unit_sphere
-from .grouping import resolve_latlon_dims
+from .extract import _match_lon, _step, _unit_sphere
+from .grouping import drop_extra_dims, resolve_latlon_dims
 from .qa import QACheck
 
 METHODS = ("nearest", "idw", "bilinear", "bicubic", "conservative", "patch")
@@ -322,7 +322,9 @@ def _apply(data: np.ndarray, weights: sparse.csr_matrix) -> np.ndarray:
     """(time, n_source) @ weights.T, renormalised over the valid source values."""
     valid = np.isfinite(data)
     if valid.all():
-        return np.asarray(data @ weights.T)
+        out = np.asarray(data @ weights.T)
+        out[:, np.diff(weights.indptr) == 0] = np.nan  # no model cell there
+        return out
     filled = np.where(valid, data, 0.0)
     num = np.asarray(filled @ weights.T)
     den = np.asarray(valid.astype(float) @ weights.T)
@@ -374,6 +376,52 @@ def model_box(
     return da.isel({lat_dim: slice(r0, r1 + 1), lon_dim: slice(c0, c1 + 1)}).load()
 
 
+def _is_beyond(axis: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """True where `x` is more than one grid step outside the sorted `axis`."""
+    step = _step(axis)
+    return (x < axis[0] - step) | (x > axis[-1] + step)
+
+
+def check_model_extent(
+    da: xr.DataArray,
+    target: TargetGrid,
+    qa: list[QACheck],
+    *,
+    lat_name: str = "auto",
+    lon_name: str = "auto",
+    source_label: str,
+) -> None:
+    """Warn when target cells lie more than one grid step outside the model grid."""
+    lat, lon = resolve_latlon_dims(
+        da, lat_name, lon_name, qa, source_label=source_label
+    )
+    if da[lat].ndim != 1 or da[lon].ndim != 1:
+        return  # refused by regrid_to_points
+    src = _Source(da[lat].values, da[lon].values)
+    outside = _is_beyond(src.lat, target.point_lat) | _is_beyond(
+        src.lon, src.target_lon(target.point_lon)
+    )
+    n_outside = int(outside.sum())
+    if n_outside:
+        qa.append(
+            QACheck(
+                name=f"regrid:{source_label}:outside_grid",
+                status="warn",
+                message=(
+                    f"{source_label}: {n_outside} of {target.size} cell(s) lie more than one "
+                    "grid step outside the model grid; they repeat its edge values "
+                    "('conservative': no data). Use a model file that covers them, or cut "
+                    "the reference with grid.region."
+                ),
+                context={
+                    "variable": source_label.split(":")[0],
+                    "n_outside": n_outside,
+                    "n_cells": target.size,
+                },
+            )
+        )
+
+
 def regrid_to_points(
     da: xr.DataArray,
     target: TargetGrid,
@@ -396,6 +444,7 @@ def regrid_to_points(
         )
     lat_dim: Hashable = da[lat].dims[0]
     lon_dim: Hashable = da[lon].dims[0]
+    da = drop_extra_dims(da, ("time", lat_dim, lon_dim), label=source_label)
     weights = regrid_weights(da[lat].values, da[lon].values, target, method, params)
 
     # Read only the source rows/columns the weights use (a small box around the targets).

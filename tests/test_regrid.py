@@ -11,7 +11,12 @@ import xarray as xr
 
 from bcflow.config_schema import RegridMethod
 from bcflow.qa import QACheck
-from bcflow.regrid import METHODS, TargetGrid, regrid_to_points
+from bcflow.regrid import (
+    METHODS,
+    TargetGrid,
+    check_model_extent,
+    regrid_to_points,
+)
 
 TIME = pd.date_range("2000-01-01", periods=2)
 # a coarse global model grid, 0..360, and a fine regional target in -180..180
@@ -146,3 +151,47 @@ def test_unknown_method_is_rejected():
             method="spline",
             source_label="pr:hist",
         )
+
+
+def test_conservative_leaves_cells_outside_the_model_empty():
+    """They used to get 0.0: a model that says it never rains there."""
+    src = _source(np.full((5, 5), 5.0), np.arange(10.0, 15), np.arange(100.0, 105))
+    qa: list[QACheck] = []
+    out = regrid_to_points(
+        src,
+        _target(np.array([12.0, 20.0]), np.array([102.0])),
+        qa,
+        method="conservative",
+        source_label="pr:hist",
+    )
+    np.testing.assert_array_equal(out.isel(time=0).values, [5.0, np.nan])
+    assert (qa[-1].status, qa[-1].context["empty"]) == ("warn", 1)
+
+
+def test_target_cells_outside_the_model_grid_are_counted():
+    src = _source(np.zeros((5, 5)), np.arange(10.0, 15), np.arange(100.0, 105))
+    # 9.5 is within one grid step of the edge, as for stations.
+    target = _target(np.array([9.5, 12.0, 16.0]), np.array([102.0, 107.0]))
+    qa: list[QACheck] = []
+    check_model_extent(src, target, qa, source_label="tmax:hist")
+    [check] = qa
+    assert (check.name, check.status) == ("regrid:tmax:hist:outside_grid", "warn")
+    assert check.context["n_outside"] == 4  # the row at 16, the column at 107
+
+
+def test_a_global_model_covers_every_cell():
+    src = _source(np.zeros((128, 256)))
+    target = _target(np.array([-89.9, 0.0, 89.9]), np.array([-179.9, -0.1, 0.0, 179.9]))
+    qa: list[QACheck] = []
+    check_model_extent(src, target, qa, source_label="tmax:hist")
+    assert qa == []
+
+
+def test_extra_model_dimension_is_dropped_or_named():
+    src = _source(np.full((5, 5), 5.0), np.arange(10.0, 15), np.arange(100.0, 105))
+    target = _target(np.array([12.0]), np.array([102.0]))
+    options = {"method": "bilinear", "source_label": "pr:hist"}
+    out = regrid_to_points(src.expand_dims(height=[2.0]), target, [], **options)
+    assert float(out.isel(time=0, station=0)) == 5.0
+    with pytest.raises(ValueError, match="pr:hist has extra dimension.*member"):
+        regrid_to_points(src.expand_dims(member=[1, 2]), target, [], **options)

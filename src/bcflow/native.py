@@ -1,11 +1,11 @@
-"""Grouped univariate adjustments implemented by bcflow."""
+"""Grouped univariate adjustments implemented by bcflow, and dOTC for any length."""
 
 from __future__ import annotations
 
 import numpy as np
 import xarray as xr
 from scipy import optimize, stats
-from xsdba.adjustment import TrainAdjust
+from xsdba.adjustment import TrainAdjust, dOTC
 from xsdba.base import Grouper, map_blocks, map_groups
 from xsdba.units import convert_units_to
 from xsdba.utils import broadcast
@@ -206,3 +206,16 @@ class PowerTransformation(_NativeGrouped):
         if kind != "*":
             raise ValueError("power_transformation requires kind='*' for precipitation.")
         return cls._fit(ref, hist, group=group, kind=kind)
+
+
+class DynamicalOTC(dOTC):
+    """Dynamical Optimal Transport Correction."""
+
+    # xsdba 0.7 refuses a sim of another length than ref, although the algorithm itself
+    # aligns the three series by date and leaves out the days without data.
+    _allow_diff_time_sizes = True
+
+    @classmethod
+    def adjust(cls, ref, hist, sim, **kwargs) -> xr.DataArray:
+        """Return `sim` corrected; days without data stay in it as NaN."""
+        return super().adjust(ref, hist, sim, **kwargs).reindex_like(sim)

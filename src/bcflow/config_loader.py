@@ -23,6 +23,8 @@ def _resolve_paths(node: Any, base: Path) -> Any:
     if isinstance(node, dict):
         out: dict[str, Any] = {}
         for key, value in node.items():
+            if isinstance(key, bytes):  # YAML's !!binary; it would pass for the same text
+                raise ValueError(f"key {key!r} must be text")
             if key in _PATH_KEYS and isinstance(value, str):
                 out[key] = str((base / value).resolve())
             else:
@@ -52,20 +54,23 @@ def load_config_file(path: str | Path) -> dict:
             f"Unsupported config format {suffix!r}; use .yaml, .yml, or .json."
         )
 
-    text = cfg_path.read_text(encoding="utf-8")
+    kind = "JSON" if suffix == ".json" else "YAML"
+    try:  # boundary: parse
+        text = cfg_path.read_text(encoding="utf-8-sig")
+        raw = json.loads(text) if kind == "JSON" else yaml.safe_load(text)
+        config = _resolve_paths(raw, cfg_path.parent.resolve())
+    except OSError as exc:
+        raise ValueError(f"Cannot read {cfg_path}: {exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{cfg_path} must be saved as UTF-8 text: {exc}") from exc
+    except (ValueError, yaml.YAMLError) as exc:
+        raise ValueError(f"{cfg_path} is not valid {kind}: {exc}") from exc
+    except RecursionError as exc:
+        raise ValueError(
+            f"{cfg_path} is nested too deeply, or a part of it contains itself."
+        ) from exc
 
-    if suffix == ".json":
-        try:  # boundary: parse
-            raw = json.loads(text)
-        except json.JSONDecodeError as exc:
-            raise ValueError(f"{cfg_path} is not valid JSON: {exc}") from exc
-    else:
-        try:  # boundary: parse
-            raw = yaml.safe_load(text)
-        except yaml.YAMLError as exc:
-            raise ValueError(f"{cfg_path} is not valid YAML: {exc}") from exc
-
-    if not isinstance(raw, dict):
+    if not isinstance(config, dict):
         raise ValueError(f"{cfg_path} must be a mapping (key: value) at the top level.")
 
-    return _resolve_paths(raw, cfg_path.parent.resolve())
+    return config

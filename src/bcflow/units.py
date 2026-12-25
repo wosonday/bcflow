@@ -15,6 +15,7 @@ xclim), so 1 kg m-2 s-1 = 1 mm s-1 = 86400 mm d-1.
 
 from __future__ import annotations
 
+from tokenize import TokenError
 from typing import cast
 
 import pint
@@ -25,6 +26,28 @@ from .qa import QACheck
 
 _WATER_DENSITY = units.Quantity(1000, "kg m-3")
 
+# pint lets Python's own errors through for some mistyped units, e.g. "mm/(day",
+# "mm**d", "degC0" or "1/0"; ValueError and TypeError cover part of pint's own.
+UNIT_ERRORS = (
+    pint.PintError,
+    TokenError,
+    ArithmeticError,
+    AssertionError,
+    LookupError,
+    TypeError,
+    ValueError,
+)
+
+
+def convert_threshold(name: str, thresh: str, units: str) -> float:
+    """`thresh` (e.g. "1 mm d-1") as a number in `units`; ValueError if it cannot be."""
+    if not isinstance(thresh, str):
+        raise ValueError(f"{name} {thresh!r} has no unit; write it as text, e.g. '1 {units}'.")
+    try:  # boundary: parse
+        return float(convert_units_to(thresh, units))
+    except UNIT_ERRORS as exc:
+        raise ValueError(f"{name} '{thresh}' cannot be converted to '{units}' ({exc}).") from exc
+
 
 def _via_water_density(da: xr.DataArray, src: str, target: str) -> xr.DataArray:
     """Mass flux <-> depth rate through the density of water.
@@ -34,11 +57,9 @@ def _via_water_density(da: xr.DataArray, src: str, target: str) -> xr.DataArray:
     """
     quantity, target_units = str2pint(src), str2pint(target).units
     for bridged in (quantity / _WATER_DENSITY, quantity * _WATER_DENSITY):
-        try:  # boundary: parse
+        if bridged.dimensionality == target_units.dimensionality:
             factor = bridged.to(target_units).magnitude
-        except pint.DimensionalityError:
-            continue
-        return (da * factor).assign_attrs({**da.attrs, "units": target})
+            return (da * factor).assign_attrs({**da.attrs, "units": target})
     raise pint.DimensionalityError(src, target)
 
 
@@ -64,25 +85,28 @@ def to_units(
         return da.assign_attrs(units=target), None
 
     try:  # boundary: parse
-        try:  # boundary: parse
+        source, wanted = str2pint(src).units, str2pint(target).units
+        # Compared before converting: a pint error, even a handled one, keeps the
+        # frames of all callers, and so their arrays, until gc runs.
+        if source.dimensionality == wanted.dimensionality:
             out = cast(xr.DataArray, convert_units_to(da, target))
-        except pint.DimensionalityError:
+        else:
             out = _via_water_density(da, src, target)
-        same = str2pint(src).units == str2pint(target).units
-    except pint.PintError as exc:  # incompatible dimensions, or an unknown unit string
+    except UNIT_ERRORS as exc:  # incompatible dimensions, or an unknown unit string
+        message = f"Cannot convert {label} from '{src}' to '{target}': {exc}"
         qa.append(
             QACheck(
                 name=f"units:{label}:incompatible",
                 status="fail",
-                message=f"Cannot convert {label} from '{src}' to '{target}': {exc}",
+                message=message,
                 context={"variable": label.split(":")[0], "from": src, "to": target},
             )
         )
         raise ValueError(
-            f"Cannot convert {label} from {src!r} to {target!r} -- see QACheck 'units:{label}:incompatible'."
+            f"{message} -- see QACheck 'units:{label}:incompatible'."
         ) from None
 
-    return out, (None if same else src)
+    return out, (None if source == wanted else src)
 
 
 def harmonize(

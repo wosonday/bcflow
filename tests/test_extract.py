@@ -161,3 +161,65 @@ def test_curvilinear_grid_matches_brute_force_search():
     assert float(out.isel(time=0, station=1)) == values[15, 20]
     d = (true_lat - slat[0]) ** 2 + (true_lon - slon[0]) ** 2
     assert np.unravel_index(np.argmin(d), d.shape) == (5, 10)
+
+
+@pytest.mark.parametrize(
+    ("first_lon", "station_lon"), [(0.0, -0.4), (0.0, 359.7), (-180.0, 179.6)]
+)
+def test_station_next_to_the_seam_takes_the_cell_across_it(first_lon, station_lon):
+    """359.7 is 0.3 degrees from longitude 0, not 359.7."""
+    lon = first_lon + np.arange(0, 360, 2.0)
+    da = _regular(lon[None, :], [0.0], lon)
+    qa: list[QACheck] = []
+    out = extract_nearest(
+        da, _stations([0.0], [station_lon]), qa, source_label="tmax:hist"
+    )
+    assert float(out.isel(time=0, station=0)) == first_lon
+    assert [c.status for c in qa] == ["pass"]
+
+
+def test_empty_cell_on_the_seam_is_filled_from_the_other_side():
+    lon = np.arange(0, 360, 2.0)
+    values = lon[None, :].copy()
+    values[0, 0] = np.nan
+    out = extract_nearest(
+        _regular(values, [0.0], lon),
+        _stations([0.0], [-0.4]),
+        [],
+        source_label="tmax:hist",
+    )
+    assert float(out.isel(time=0, station=0)) == 358.0  # 1.6 degrees away; 2.0 is 2.4
+
+
+def test_station_far_from_a_curvilinear_grid_warns():
+    lat, lon = np.meshgrid(np.arange(40.0, 45), np.arange(0.0, 5), indexing="ij")
+    da = xr.DataArray(
+        np.zeros((len(TIME), 5, 5)),
+        dims=("time", "y", "x"),
+        coords={"time": TIME, "lat": (("y", "x"), lat), "lon": (("y", "x"), lon)},
+    )
+    qa: list[QACheck] = []
+    stations = _stations([42.4, 39.6, 21.0], [2.4, 0.0, 105.0])
+    extract_nearest(da, stations, qa, source_label="tmax:hist")
+    [check] = [c for c in qa if c.name == "extract:tmax:hist:outside_grid"]
+    assert (check.status, check.context["stations"]) == ("warn", ["S2"])
+
+
+def test_extra_dimension_with_one_level_is_dropped():
+    da = _regular(np.zeros((2, 2)), [10.0, 11.0], [100.0, 101.0])
+    da = da.expand_dims(height=[2.0]).transpose("time", "height", "lat", "lon")
+    out = extract_nearest(
+        da, _stations([10.0], [100.0]), [], source_label="tmax:hist"
+    )
+    assert out.dims == ("time", "station")
+
+
+def test_extra_dimension_with_several_levels_is_named():
+    da = _regular(np.zeros((2, 2)), [10.0, 11.0], [100.0, 101.0])
+    with pytest.raises(ValueError, match="tmax:hist has extra dimension.*member"):
+        extract_nearest(
+            da.expand_dims(member=[1, 2]),
+            _stations([10.0], [100.0]),
+            [],
+            source_label="tmax:hist",
+        )

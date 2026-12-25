@@ -70,7 +70,8 @@ def test_monotonic_scaling_with_n_vars_keeps_baseline_unmultiplied(n_vars):
 
 
 def test_method_memory_factor_exactly_matches_the_registry():
-    for method in ("mbcn", "npdf_transform", "otc", "dotc"):
+    assert resources.method_memory_factor("mbcn") == 2.5
+    for method in ("npdf_transform", "otc", "dotc"):
         assert resources.method_memory_factor(method) == 2.0
     assert resources.method_memory_factor("principal_components") == 1.5
     for method in (
@@ -86,7 +87,7 @@ def test_method_memory_factor_exactly_matches_the_registry():
 
 @pytest.mark.parametrize(
     ("method", "factor"),
-    [("mbcn", 2.0), ("npdf_transform", 2.0), ("principal_components", 1.5)],
+    [("mbcn", 2.5), ("npdf_transform", 2.0), ("principal_components", 1.5)],
 )
 def test_monotonic_scaling_with_method_factor_keeps_baseline_unmultiplied(
     method, factor
@@ -98,6 +99,33 @@ def test_monotonic_scaling_with_method_factor_keeps_baseline_unmultiplied(
     )
     assert scaled > single
     assert scaled - BASELINE == int((single - BASELINE) * factor)
+
+
+@pytest.mark.parametrize(
+    ("method", "adapt_freq", "n_vars", "groups", "cells", "peak"),
+    [
+        ("quantile_delta_mapping", False, 1, 12, 500, 1370),
+        ("quantile_delta_mapping", True, 1, 12, 500, 2777),
+        ("quantile_delta_mapping", True, 1, 1, 250, 1449),
+        ("empirical_quantile_mapping", True, 1, 12, 250, 1549),
+        ("detrended_quantile_mapping", True, 1, 12, 250, 1552),
+        ("mbcn", False, 2, 1, 500, 4411),
+    ],
+)
+def test_estimate_covers_the_peak_of_real_blocks(
+    method, adapt_freq, n_vars, groups, cells, peak
+):
+    """Peaks (MiB) of one worker on OBS.Vietnam and CNRM-ESM2-1, scenario 2015-2100."""
+    estimate = resources.estimate_task_bytes(
+        12784,
+        12784,
+        31411,
+        cells,
+        groups=groups,
+        n_vars=n_vars,
+        method_factor=resources.method_memory_factor(method, adapt_freq=adapt_freq),
+    )
+    assert estimate >= peak * 1024**2
 
 
 def test_n_vars_and_method_factor_compose():

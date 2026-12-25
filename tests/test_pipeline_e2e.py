@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from bcflow.adjust import run_variable
 from bcflow.config_schema import load_config
+from bcflow.discovery import METHOD_CATALOG
 from bcflow.extract import extract_nearest
 from bcflow.loaders import load_model_variable, load_station_variable
 from bcflow.pipeline import run_pipeline
@@ -293,3 +294,25 @@ def test_custom_variables_runs_end_to_end(grid_config):
     assert bool(np.isfinite(result["scen"]).all())
     done = next(c for c in out["qa"] if c.name == "train_adjust:tmean:done")
     assert done.context["group"] == "season"
+
+
+@pytest.mark.parametrize(
+    "method",
+    [m.name for m in METHOD_CATALOG if m.family == "train_adjust" and m.min_vars == 1]
+)
+def test_every_univariate_method_runs_with_its_defaults(toy_config, method):
+    """detrended_quantile_mapping once failed for everything but precipitation."""
+    variable = "precip" if method in ("loci", "power_transformation") else "tmax"
+    toy_config["variables"] = [variable]
+    toy_config["correction"] = {variable: {"method": method}}
+    out = run_pipeline(toy_config)
+    assert [c.message for c in out["qa"] if c.status == "fail"] == []
+    assert bool(np.isfinite(out["results"][variable]["scen"]).all())
+
+
+def test_failure_names_the_error_behind_the_xsdba_message(toy_config):
+    """xsdba only says "qdm_adjust failed on block with coords ..."."""
+    toy_config["variables"] = ["tmax"]
+    toy_config["correction"] = {"tmax": {"adjust_params": {"interp": "cubicc"}}}
+    [check] = [c for c in run_pipeline(toy_config)["qa"] if c.status == "fail"]
+    assert "cubicc" in check.message and "\n" not in check.message

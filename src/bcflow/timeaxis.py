@@ -1,8 +1,8 @@
 """Put station and model data on ONE daily time axis before training.
 
-Why this is needed: xsdba trains only when `ref` and `hist` share exactly
-the same time values (all four registered methods have
-`_allow_diff_training_times = False`). Real data rarely do out of the box:
+Why this is needed: `ref` and `hist` must share exactly the same time values
+(xsdba refuses to train otherwise, unless a method sets
+`_allow_diff_training_times`). Real data rarely do out of the box:
 
 - time of day: stations are stamped 00:00, while many models stamp the
   middle of the day, 12:00 (e.g. CNRM-ESM2-1), so "the same day" is two

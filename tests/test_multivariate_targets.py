@@ -40,7 +40,6 @@ def target_config(tmp_path):
             "sim": str(paths["sim_template"]),
             "var_map": {"tmax": "tasmax", "precip": "pr"},
         },
-        # Both complete non-leap years have 365 days, as required by MBCn.
         "periods": {"calibration": ["2001", "2001"], "validation": ["2002", "2002"]},
         "targets": [
             {
@@ -199,6 +198,8 @@ def test_multivariate_pipeline_and_outputs(
             assert max(selections) == workers
         for result in out["results"].values():
             assert bool(np.isfinite(result["scen"]).all())
+            # sim is longer than the calibration period; no year may be left empty.
+            assert bool((result["scen"].groupby("time.year").std() > 0).all())
             assert np.isfinite(
                 result["evaluation"].select_dtypes("number").to_numpy()
             ).all()
@@ -221,7 +222,7 @@ def test_multivariate_pipeline_and_outputs(
                 xr.testing.assert_allclose(seq["adj"].ds, par["adj"].ds)
 
 
-def test_mbcn_unequal_validation_length_warns(target_config):
+def test_mbcn_scores_a_validation_period_of_another_length(target_config):
     cfg = copy.deepcopy(target_config)
     cfg["targets"][0].update(
         method="mbcn",
@@ -231,20 +232,11 @@ def test_mbcn_unequal_validation_length_warns(target_config):
     cfg["periods"]["validation"] = ["2002-01-01", "2002-06-30"]
     out = pipeline.run_pipeline(cfg)
     assert out["variable_statuses"] == {"tmax": "ok", "precip": "ok"}
-    assert not [c for c in out["qa"] if c.status == "fail"]
-    for name, result in out["results"].items():
-        assert set(result["evaluation"]["period"]) == {"calibration"}
-        assert set(result["hist_eval"]["period"].values) == {"calibration"}
-        warning = next(
-            c for c in out["qa"] if c.name == f"evaluation:{name}:validation:skipped"
-        )
-        assert warning.status == "warn"
-        assert warning.context == {"variable": name, "period_label": "validation"}
-        # xsdba 0.7 reports the shorter validation array as an indexing error.
-        assert warning.message == (
-            f"Evaluation of the validation period skipped for '{name}': "
-            "index 181 is out of bounds for axis 1 with size 181"
-        )
+    assert not [c.name for c in out["qa"] if c.name.endswith(":skipped")]
+    for result in out["results"].values():
+        assert set(result["evaluation"]["period"]) == {"calibration", "validation"}
+        validation = result["hist_eval"].period == "validation"
+        assert int(validation.sum()) == 181
 
 
 def test_station_intersection_warns_and_writes_common_stations(target_config, tmp_path):

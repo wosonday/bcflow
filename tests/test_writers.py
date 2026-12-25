@@ -370,7 +370,22 @@ def test_saved_config_reloads_to_the_same_config(toy_config, tmp_path):
     assert load_config(saved) == load_config(toy_config)
 
 
-@pytest.mark.parametrize("config", [{"share": float("nan")}, {date(2000, 1, 1): 1}])
+def _nest_deeply() -> list:
+    """A list too deep for the JSON encoder."""
+    value: list = []
+    for _ in range(100_000):
+        value = [value]
+    return value
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        pytest.param({"share": float("nan")}, id="nan"),
+        pytest.param({date(2000, 1, 1): 1}, id="date_key"),
+        pytest.param({"deep": _nest_deeply()}, id="too_deep"),
+    ],
+)
 def test_config_json_cannot_hold_does_not_cost_the_results(tmp_path, config):
     """load_config refuses such a config, but a Python caller may pass any dict."""
     scen = xr.DataArray(

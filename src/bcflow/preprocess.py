@@ -12,10 +12,10 @@ from typing import Any
 
 import numpy as np
 import xarray as xr
-from xsdba.units import convert_units_to
 
 from .discovery import MethodMeta
 from .qa import QACheck
+from .units import convert_threshold
 from .variables import VariableSpec
 
 # Fixed seed for the random steps (jitter of exact zeros, adapt_freq), so
@@ -33,7 +33,7 @@ class ZeroHandling:
 
     def __init__(self, spec: VariableSpec, units: str, seed: int = SEED):
         self.thresh = (
-            float(convert_units_to(spec.jitter_under_thresh, units))
+            convert_threshold("jitter_under_thresh", spec.jitter_under_thresh, units)
             if spec.jitter_under_thresh
             else None
         )

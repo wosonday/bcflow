@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Literal, get_args
 
 import pandas as pd
@@ -25,9 +26,24 @@ _METHODS_CAPTION = (
 )
 
 
+# Characters that start an escape, code, emphasis, a link, HTML or a formula.
+_MARKDOWN_SPECIAL = re.compile(r"([\\`*_\[<~$])")
+
+
+def escape_markdown(text: str) -> str:
+    """Return `text` so that Streamlit's Markdown shows it unchanged.
+
+    Unescaped, a Windows path loses each backslash that stands before
+    punctuation, as in "outputs\\.web-jobs".
+    """
+    return _MARKDOWN_SPECIAL.sub(r"\\\1", text)
+
+
 def show_warning(message: str, exc: Exception | None = None) -> None:
     """Display a warning banner, truncating long exception text."""
-    text = f"{message}: {str(exc)[:500]}" if exc is not None else message
+    text = (
+        f"{message}: {escape_markdown(str(exc)[:500])}" if exc is not None else message
+    )
     st.warning(text, icon=":material/warning:")
 
 
@@ -35,9 +51,9 @@ def render_validation_messages(summary: dict) -> None:
     """Render validation errors and warnings from a backend summary payload."""
     for item in summary.get("errors", []):
         location = ".".join(map(str, item.get("loc", [])))
-        st.error(f"{location}: {item.get('message', '')}")
+        st.error(escape_markdown(f"{location}: {item.get('message', '')}"))
     for item in summary.get("warnings", []):
-        st.warning(item.get("message", str(item)))
+        st.warning(escape_markdown(item.get("message", str(item))))
 
 
 def render_variable_status_table(statuses: dict[str, str], *, alt: str) -> None:

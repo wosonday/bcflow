@@ -291,6 +291,39 @@ def test_loci_defaults_interp_nearest_on_string_station_coords():
     assert float(res.scen["precip"].min()) >= 0.0
 
 
+@pytest.mark.parametrize("group", ["month", "season"])
+@pytest.mark.parametrize("method", ["detrended_quantile_mapping", "scaling", "loci"])
+def test_linear_interpolation_is_the_same_with_text_and_numeric_ids(method, group):
+    """xsdba interpolates along the station axis too, which text ids cannot do."""
+    plan = CellPlan(
+        target_name="precip",
+        variables=("precip",),
+        method=method,
+        group=group,
+        adjust_params=(("interp", "linear"),),
+    )
+
+    def run(ids):
+        data = {
+            role: _make_dataset(years=2, seed=seed).assign_coords(station=ids)
+            for role, seed in (("ref", 41), ("hist", 42), ("sim", 43))
+        }
+        specs, units = _specs("precip"), _units("precip")
+        fitted = run_cell(plan, **data, specs=specs, units=units)
+        again = adjust_trained(
+            plan, fitted.trained_obj, **data, specs=specs, units=units, zeros=fitted.zeros
+        )
+        return fitted, again
+
+    text, text_again = run(["ST02", "ST01"])
+    numeric, _ = run([2, 1])
+
+    np.testing.assert_array_equal(text.scen["precip"], numeric.scen["precip"])
+    assert text.scen["station"].values.tolist() == ["ST02", "ST01"]
+    assert text.trained_ds["station"].values.tolist() == ["ST02", "ST01"]
+    assert text_again["station"].values.tolist() == ["ST02", "ST01"]
+
+
 def test_adjust_trained_matches_run_cell_without_duplicate_sample_size_qa():
     ref = _make_dataset(years=2, start="2000-01-01", seed=37, dry_frac=0.4)
     hist = _make_dataset(years=2, start="2000-01-01", seed=38, dry_frac=0.7)
@@ -577,6 +610,78 @@ def test_mbcn_multivar_stacked_and_base_kws_vars(monkeypatch):
     assert float(res.scen["precip"].min()) >= 0.0
 
 
+def _mbcn_plan(**base_kws) -> CellPlan:
+    params = (("n_iter", 2), ("base_kws", {"nquantiles": 10, **base_kws}))
+    return CellPlan(
+        "joint", ("precip", "tmax"), "mbcn", group="none", train_params=params
+    )
+
+
+@pytest.mark.parametrize("sim_years", [1, 2, 5])
+def test_mbcn_corrects_every_day_of_a_shorter_or_longer_sim(sim_years):
+    """Training has 2 years: day 731 onwards came back as 0, and 1 year failed."""
+    names = ("precip", "tmax")
+    ref = _make_dataset(years=2, seed=61, dry_frac=0.0)
+    hist = _make_dataset(years=2, seed=62, dry_frac=0.0, scale=2.5)
+    sim = _make_dataset(
+        years=sim_years, start="2030-01-01", seed=63, dry_frac=0.0, scale=3.0
+    )
+    result = run_cell(
+        _mbcn_plan(),
+        ref=ref,
+        hist=hist,
+        sim=sim,
+        specs=_specs(*names),
+        units=_units(*names),
+    )
+    xr.testing.assert_identical(result.scen["time"], sim["time"])
+    for name in names:
+        # MBCn only reorders the values that QDM gives to each variable.
+        qdm = xsdba_adj.QuantileDeltaMapping.train(
+            ref[name], hist[name], group="time", nquantiles=10, kind=DEFAULTS[name].kind
+        ).adjust(sim[name], interp="nearest", extrapolation="constant")
+        np.testing.assert_allclose(
+            np.sort(result.scen[name].transpose("time", "station"), axis=0),
+            np.sort(qdm.transpose("time", "station"), axis=0),
+        )
+
+
+@pytest.mark.parametrize("sim_years", [1, 2])
+def test_mbcn_leaves_a_day_empty_when_one_variable_is_missing(sim_years):
+    """Rain got one of the largest values of the series on a day without tmax."""
+    names = ("precip", "tmax")
+    ref, hist = (_make_dataset(years=2, seed=s, dry_frac=0.0) for s in (61, 62))
+    sim = _make_dataset(years=sim_years, start="2030-01-01", seed=63, dry_frac=0.0)
+    sim["tmax"][{"time": [10, 50], "station": 0}] = np.nan
+    result = run_cell(
+        _mbcn_plan(),
+        ref=ref,
+        hist=hist,
+        sim=sim,
+        specs=_specs(*names),
+        units=_units(*names),
+    )
+    for name in names:
+        empty = result.scen[name].transpose("time", "station").isnull().values
+        assert np.argwhere(empty).tolist() == [[10, 0], [50, 0]]
+
+
+def test_mbcn_grouped_by_day_refuses_a_sim_of_another_length():
+    """There the position of a day in ref is also its day of year."""
+    names = ("precip", "tmax")
+    ref, hist = (_make_dataset(years=2, seed=s, dry_frac=0.0) for s in (61, 62))
+    sim = _make_dataset(years=3, start="2030-01-01", seed=63, dry_frac=0.0)
+    with pytest.raises(ValueError, match="mbcn.*1095.*730"):
+        run_cell(
+            _mbcn_plan(group="time.dayofyear"),
+            ref=ref,
+            hist=hist,
+            sim=sim,
+            specs=_specs(*names),
+            units=_units(*names),
+        )
+
+
 def test_npdf_transform_adjust_only_and_dataset_scen_unwrapping():
     ref = _make_dataset(years=1, start="2000-01-01", seed=71)
     hist = _make_dataset(years=1, start="2000-01-01", seed=72)
@@ -618,6 +723,33 @@ def test_npdf_transform_adjust_only_and_dataset_scen_unwrapping():
         )
     assert res_extra.trained_ds is None
     assert set(res_extra.scen.data_vars) == {"precip", "tmax"}
+
+
+@pytest.mark.parametrize("group", ["none", "month"])
+@pytest.mark.parametrize("sim_years", [1, 2, 5])
+def test_dotc_corrects_a_sim_of_any_length(group, sim_years):
+    """xsdba only takes a sim as long as ref, so no real scenario could be corrected."""
+    pytest.importorskip("ot")
+    names = ("precip", "tmax")
+    ref, hist = (_make_dataset(years=2, seed=s) for s in (61, 62))
+    sim = _make_dataset(years=sim_years, start="2030-01-01", seed=63)
+    hist["tmax"] += 3.0  # the bias of the model
+    sim["tmax"] += 5.0  # the same bias, and 2 degrees of warming
+    sim["tmax"][{"time": 10}] = np.nan
+    result = run_cell(
+        CellPlan("joint", names, "dotc", group=group),
+        ref=ref,
+        hist=hist,
+        sim=sim,
+        specs=_specs(*names),
+        units=_units(*names),
+    )
+    for name in names:
+        scen = result.scen[name].transpose("time", "station")
+        xr.testing.assert_identical(scen["time"], sim["time"])
+        assert np.argwhere(scen.isnull().values).tolist() == [[10, 0], [10, 1]]
+    warming = result.scen["tmax"].mean() - ref["tmax"].mean()
+    assert float(warming) == pytest.approx(2.0, abs=0.5)
 
 
 def test_otc_projection_rejection_and_mocked_non_projection(monkeypatch):
@@ -1235,6 +1367,23 @@ def test_run_target_multivariate_grid_parallel_matches_sequential_and_ipc_safe(
     pickle.loads(pickle.dumps(part))
 
 
+def test_worker_error_carries_its_cause_and_the_checks_before_it(grid_config):
+    """dask sends back an exception without its cause, plus a whole traceback."""
+    grid_config["variables"] = ["tmax"]
+    grid_config["correction"] = {"tmax": {"adjust_params": {"interp": "cubicc"}}}
+    cfg = load_config(grid_config)
+    [target] = cfg.resolved_targets()
+    specs = {"tmax": cfg.spec("tmax")}
+    ds = _make_dataset(years=1, start="2000-01-01", seed=141)
+    data = {"tmax": ds["tmax"]}
+    plan = adjust._build_target_plan(target, specs)
+    with pytest.raises(ValueError, match="cubicc") as caught:
+        adjust._correct_block_task(cfg, target, specs, data, data, data, [], plan)
+    received = pickle.loads(pickle.dumps(caught.value))
+    assert "cubicc" in received.message and "\n" not in received.message
+    assert "units:tmax:summary" in [c.name for c in received.checks]
+
+
 def test_run_target_grid_memory_estimate_uses_max_time_steps(grid_config, monkeypatch):
     raw = copy.deepcopy(grid_config)
     raw.pop("correction", None)
@@ -1343,6 +1492,38 @@ def test_grid_quantile_count_uses_largest_known_parameter_path(
         adjust_params=tuple(adjust_params.items()),
     )
     assert adjust._quantile_count(plan) == expected
+
+
+@pytest.mark.parametrize("bad", [50.0, "50", True, 0, -3, [], [5, 50, 95], ["a"]])
+def test_unusable_quantile_count_is_refused_with_its_value(bad):
+    plan = CellPlan(
+        target_name="tmax",
+        variables=("tmax",),
+        method="scaling",
+        train_params=(("nquantiles", bad),),
+    )
+    with pytest.raises(ValueError, match="nquantiles must be a whole number.*got"):
+        adjust._quantile_count(plan)
+
+
+def test_quantiles_may_be_listed_as_a_config_file_does():
+    """xsdba wants an array, which YAML cannot write."""
+    ds = _make_dataset(years=3, seed=7)
+    data = {"ref": ds, "hist": ds, "sim": ds}
+
+    def run(nquantiles):
+        plan = CellPlan(
+            target_name="tmax",
+            variables=("tmax",),
+            method="empirical_quantile_mapping",
+            train_params=(("nquantiles", nquantiles),),
+        )
+        return run_cell(plan, **data, specs=_specs("tmax"), units=_units("tmax"))
+
+    listed, array = run([0.1, 0.5, 0.9]), run(np.array([0.1, 0.5, 0.9]))
+    np.testing.assert_array_equal(listed.scen["tmax"], array.scen["tmax"])
+    [check] = [c for c in listed.qa if c.name == "grouping:tmax:sample_size"]
+    assert check.context["nquantiles"] == 3
 
 
 def test_concat_adj_no_future_warning_on_non_station_vars():

@@ -6,6 +6,46 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ### Fixed
 
+- **`mbcn` returned 0 for every day after the length of the calibration period.** With 25
+  years of calibration and a scenario to 2100, all variables were 0 from 2040 on, without a
+  warning. The whole scenario is now corrected, and a validation period of another length is
+  scored instead of skipped. **Results of `mbcn` from earlier versions should be produced
+  again.** A day without data for one variable is now empty for all variables of the target;
+  the others got one of their largest values there.
+- `dotc` failed unless `model.sim` and the validation period had exactly as many days as the
+  calibration period. It now takes any length, and groups each series by its own dates.
+- **Reference cells outside the model grid no longer get zero rain.** The default regridding
+  of `precip`, `conservative`, wrote 0.0 with a passing check in cells that no model cell
+  covers. They are now empty. Any method now warns `regrid:<var>:<hist|sim>:outside_grid`
+  when cells lie more than one grid step outside the model; the others repeat its edge
+  values there, as before.
+- A station just west of the longitude where a global model grid starts could take the model
+  cell on its other side, e.g. 358 instead of 0 for a station at -0.4. Stations far outside
+  a curvilinear grid are now reported like those outside a regular one.
+- `detrended_quantile_mapping` failed on stations for every variable except `precip`. So did
+  `scaling`, `loci`, `variance_scaling`, `parametric_quantile_mapping` and
+  `power_transformation` with `interp: linear` or `cubic` and a `month` or `season` group.
+- On Windows, a NetCDF path with accents failed as "file not found", or only after
+  everything was computed when it was the output folder. Both are now refused before
+  computing, with the reason. A path with accents no longer stops the text output either.
+- Station files: an unquoted decimal comma or a trailing comma shifted the columns, so the
+  dates were read as 1970; such a file is now refused. Text in a value column is reported as
+  `stations:<var>:not_numeric` instead of silently counting as missing. A bad date names its
+  file. Swapped `lat`/`lon` columns and blank ids are refused.
+- A run that fails says why: the message of `pipeline:<name>:exception` now ends with the
+  error behind xsdba's "failed on block with coords", and the checks of a failed grid block
+  are kept.
+- `inspect` no longer crashes on a file whose `time` is a single date or holds no dates, and
+  an extra dimension of size 1, such as `height`, no longer stops a run.
+- Grid runs used more memory than planned. A worker kept the arrays of a finished block
+  while it corrected the next one, and the estimate behind `workers: auto` left out
+  frequency adaptation: a default block of 500 cells of `precip` took 2.7 GiB where 1.6
+  was counted. Fewer workers may be chosen now; the results are the same.
+- Web app: a Windows path in a message or caption lost backslashes, e.g.
+  `outputs.web-jobs` for `outputs\.web-jobs`, or `\server` for `\\server`. The job list
+  kept showing "running" after a job had finished.
+- A config file that cannot be read (permission, encoding, nesting) gives a normal error and
+  exit code 2 instead of a traceback. UTF-8 with a byte order mark is accepted.
 - A config with a value that JSON cannot hold (`.nan`, `.inf`, or a date used as a key)
   is refused before computing, with the place of the value. `config.json` is written only
   after computing, so a date used as a key lost every result, while `.nan` and `.inf`
@@ -19,6 +59,16 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
   `1 mm/(day`, skipped the whole evaluation, even of another variable in the same target.
   A method that trains on the threshold, as the default one does, still fails with
   `pipeline:precip:exception`.
+
+### Changed
+
+- `validate` also refuses what would only fail in a run: unknown names in `train_params` and
+  `adjust_params`, a bad `nquantiles`, and units or thresholds that cannot be converted.
+- `regrid_params` that were silently ignored are refused: only `idw` takes any, `neighbours`
+  (1 to 16) and `power` (above 0).
+- `correction.<var>` settings that `targets:` replaces are reported as
+  `targets:<var>:correction_ignored`.
+- `nquantiles` may be a list of levels between 0 and 1.
 
 ## [0.4.0] - 2026-12-23
 

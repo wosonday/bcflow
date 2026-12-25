@@ -34,7 +34,7 @@ uv run bcflow --version
 Hai cách gọi tương đương nhau trên mọi hệ điều hành (`src/bcflow/__main__.py` và entry point `bcflow = "bcflow.cli:main"`):
 
 - `uv run bcflow <COMMAND> [OPTIONS]`
-- `python -m bcflow <COMMAND> [OPTIONS]` (hữu ích khi gọi từ ứng dụng desktop hoặc script chỉ định sẵn đường dẫn Python venv).
+- `python -m bcflow <COMMAND> [OPTIONS]` (hữu ích khi gọi từ ứng dụng web hoặc script chỉ định sẵn đường dẫn Python venv).
 
 ## 2. Chi tiết các lệnh CLI và `--version`
 
@@ -84,7 +84,7 @@ Danh sách đầy đủ 14 phương pháp:
 | `mbcn` | `MBCn` | `train_adjust` | `2` | `true` | `false` | `false` | `null` |
 | `npdf_transform` | `NpdfTransform` | `adjust_only` | `2` | `true` | `false` | `false` | `null` |
 | `otc` | `OTC` | `adjust_only` | `2` | `false` | `true` | `false` | `"POT"` |
-| `dotc` | `dOTC` | `adjust_only` | `2` | `true` | `true` | `false` | `"POT"` |
+| `dotc` | `DynamicalOTC` | `adjust_only` | `2` | `true` | `true` | `false` | `"POT"` |
 
 ### 2.3. `bcflow schema`
 
@@ -110,7 +110,7 @@ uv run bcflow inspect data/toy/weather --json
 
 Hỗ trợ 3 loại đầu vào (`kind`):
 
-1. **`raster`** (`.nc`, `.nc4`, `.netcdf`, `.zarr` hoặc thư mục chứa `.zgroup`/`zarr.json`): trả về `format` (`"netcdf"` hoặc `"zarr"`), danh sách `variables` (`name`, `dims`, `shape`, `units`, `long_name`), `coords` (`dims`, `size`) và `time` (`start`, `end`, `n`, `calendar`).
+1. **`raster`** (`.nc`, `.nc4`, `.netcdf`, `.zarr` hoặc thư mục chứa `.zgroup`/`zarr.json`): trả về `format` (`"netcdf"` hoặc `"zarr"`), danh sách `variables` (`name`, `dims`, `shape`, `units`, `long_name`), `coords` (`dims`, `size`) và `time` (`start`, `end`, `n`, `calendar`; `null` nếu tệp không có trục `time` chứa ngày).
 2. **`table`** (`.csv`): trả về `columns`, `n_rows`, và `time` (nếu có cột `date` hoặc `time`, `calendar: "standard"`; trả về `null` nếu không có cột này hoặc cột không có giá trị thời gian hợp lệ nào phân tích được).
 3. **`station_folder`** (thư mục trạm): trả về `n_files`, danh sách `stations` (tên tệp `*.csv` không gồm phần mở rộng) và `sample` (kết quả inspect của tệp đầu tiên). Một thư mục trống (hoặc không có tệp `.csv` nào) vẫn được chấp nhận và trả về `kind: "station_folder"`, `n_files: 0`, `stations: []`, `sample: null`.
 
@@ -133,13 +133,14 @@ uv run bcflow validate configs/cnrm_obs_vietnam.yaml
 
 Các tầng kiểm tra theo thứ tự:
 
-1. **Đọc tệp cấu hình** (`load_config_file`): kiểm tra tệp tồn tại, phần mở rộng `.yaml`/`.yml`/`.json`, cú pháp hợp lệ, cấu trúc gốc là mapping và phân giải các đường dẫn tương đối.
+1. **Đọc tệp cấu hình** (`load_config_file`): kiểm tra tệp tồn tại và đọc được, phần mở rộng `.yaml`/`.yml`/`.json`, mã hóa UTF-8, cú pháp hợp lệ, cấu trúc gốc là mapping và phân giải các đường dẫn tương đối.
 2. **Kiểm tra lược đồ Pydantic** (`load_config`): kiểm tra kiểu dữ liệu, khóa thừa (`extra="forbid"`), `stations` XOR `grid`, `periods`, `custom_variables`, `targets`, `mbcn` với `group: none`, v.v.; từ chối giá trị mà `config.json` không lưu được (`.nan`, `.inf`, ngày dùng làm khóa) và nêu rõ vị trí.
 3. **Kiểm tra ngữ nghĩa** (`_semantic_errors`):
    - Phương pháp đã đăng ký, đúng họ (`post` chỉ dùng trong `post:`, `adjust_only` không nhận `train_params`), đủ số biến `min_vars`, hỗ trợ `projection` khi dùng `targets:`, và gói tùy chọn (`POT`) đã cài đặt.
+   - Tên tham số trong `train_params`/`adjust_params` thuộc phương pháp, `nquantiles` hợp lệ, đơn vị viết trong cấu hình và mọi ngưỡng đổi được sang đơn vị của biến.
    - Tồn tại tệp `stations.metadata`/`stations.data_dir` (và có ít nhất 1 tệp khớp `file_pattern`), hoặc tệp `grid.path` (mở được từng biến đã chọn trong `variables` trên lưới tham chiếu và đơn vị hợp lệ với Pint; các mục dư trong `grid.var_map` không nằm trong `variables` vẫn được phép).
-   - Tồn tại toàn bộ tệp `model.hist` và `model.sim` sau khi thay `{var}`.
-4. **Kiểm tra dữ liệu trạm và độ phủ** (`_data_checks`, chỉ chạy khi không có lỗi ở 3 tầng trên và nguồn là `stations:`): nạp từng biến trạm và chạy `check_coverage()` để cảnh báo sớm trạm thiếu tệp/cột, giá trị `-99`, độ phủ `< min_coverage`, hoặc kỳ hiệu chỉnh `< 30` năm (không mở tệp mô hình nên chạy rất nhanh).
+   - Tồn tại toàn bộ tệp `model.hist` và `model.sim` sau khi thay `{var}`; tệp NetCDF đầu vào và `output.path` có đường dẫn mà thư viện NetCDF trên máy mở được.
+4. **Kiểm tra dữ liệu** (`_data_checks`, chỉ chạy khi không có lỗi ở 3 tầng trên): cảnh báo các trường `correction:` mất tác dụng vì `targets:`. Nếu nguồn là `stations:`, nạp từng biến trạm và chạy `check_coverage()` để báo sớm ngày sai, ô không phải số, trạm thiếu tệp/cột, giá trị `-99`, độ phủ `< min_coverage`, hoặc kỳ hiệu chỉnh `< 30` năm (không mở tệp mô hình nên chạy rất nhanh).
 
 Cấu trúc JSON trả về khi dùng `--json`:
 
@@ -198,7 +199,7 @@ uv run bcflow run configs/cnrm_obs_vietnam.yaml --cancel-file /tmp/bcflow.cancel
 | :--- | :--- | :--- |
 | `0` | `"ok"` | Chạy xong, không có `QACheck` nào ở trạng thái `fail` (cho phép `warn`) |
 | `1` | `"failed"` | Pipeline đã qua bước đọc/xác thực lược đồ cấu hình và bắt đầu chạy, nhưng có ít nhất một biến/target bị `fail` (ví dụ lỗi tương thích phương pháp, thiếu tệp mô hình khi mở lúc chạy target, hoặc lỗi ghi tệp của biến) |
-| `2` | `"error"` | Các `ValueError` cấu hình đã được xử lý (thiếu tệp cấu hình, lỗi cú pháp hoặc lỗi lược đồ từ `load_config_file` / `load_config`) hoặc `OSError` lưu trữ cấp lượt chạy (ví dụ không tạo được thư mục `output.path`). Lưu ý: lỗi đọc mức hệ điều hành chưa được bắt như `PermissionError` khi mở tệp cấu hình sẽ lan truyền trực tiếp qua `run_config_file()` và CLI mà không phát bản ghi `run_finished` |
+| `2` | `"error"` | Không chạy được: tệp cấu hình thiếu, không có quyền đọc, sai mã hóa, sai cú pháp hoặc sai lược đồ; `output.path` có dấu mà thư viện NetCDF không ghi được; hoặc `OSError` lưu trữ cấp lượt chạy (ví dụ không tạo được thư mục `output.path`). Ở chế độ `--json`, dòng `run_finished` vẫn được in với `error` nêu lý do |
 | `130` | `"cancelled"` | Bị hủy bởi người dùng (`Ctrl+C` hoặc `--cancel-file`) |
 
 ## 3. Đặc tả luồng sự kiện NDJSON (`run --json`)
@@ -229,13 +230,13 @@ Trong chế độ `bcflow run CONFIG --json`, mọi sự kiện phát qua `RunCo
 | `worker_selection` | Lưới (đầu mỗi batch) | `workers`, `cpu_limit`, `memory_limit`, `available_bytes`, `budget_bytes`, `estimated_task_bytes`, `over_budget` |
 | `block_started` | Lưới | `block_index`, `total_blocks`, `completed_cells`, `total_cells`, `block_cells` |
 | `regridding` | Lưới | `source` (`"hist"` hoặc `"sim"`) + ngữ cảnh block |
-| `preparing` | Trạm và lưới (1 worker) | Ngữ cảnh block (nếu là lưới) |
+| `preparing` | Trạm (target một biến) và lưới (1 worker) | Ngữ cảnh block (nếu là lưới) |
 | `training` | Trạm và lưới (1 worker) | Ngữ cảnh block (nếu là lưới) |
 | `adjustment` | Trạm và lưới (1 worker) | Ngữ cảnh block (nếu là lưới) |
 | `evaluation` | Trạm và lưới (1 worker) | Ngữ cảnh block (nếu là lưới) |
 | `training_and_adjusting` | Lưới (khi `workers > 1`) | Ngữ cảnh block của block cuối trong batch + `active_blocks` |
 | `block_finished` | Lưới | Ngữ cảnh block (với `completed_cells` đã cập nhật) |
-| `combining` | Trạm (đa biến) và lưới | Không |
+| `combining` | Trạm và lưới | Không |
 | `writing` | Khi `write_run()` ghi tệp từng biến | Không |
 
 Ví dụ sự kiện `worker_selection`:
@@ -263,7 +264,7 @@ Trước mỗi batch, `select_workers()` tính:
 - `estimated_task_bytes` theo công thức `estimate_task_bytes()`:
   - Phần mảng đầu vào: `(ref_steps + hist_steps + sim_steps) * cells * 8 * 4` (hệ số 4 cho bản sao, căn chỉnh, jitter, đầu ra và đánh giá).
   - Phần phân vị: `cells * nquantiles * groups * 8 * 3`.
-  - Nhân với `n_vars * method_memory_factor(method)` (trong đó `principal_components` có hệ số `1.5`; `mbcn`, `npdf_transform`, `otc`, `dotc` có hệ số `2.0`; phương pháp đơn biến là `1.0`).
+  - Nhân với `n_vars * method_memory_factor(method)` (trong đó `principal_components` có hệ số `1.5`; `npdf_transform`, `otc`, `dotc` có hệ số `2.0`; `mbcn` có hệ số `2.5`; phương pháp đơn biến là `1.0`, hoặc `2.5` khi có chỉnh tần suất `adapt_freq`, tức là mặc định của `precip` với EQM, DQM và QDM).
   - Cộng thêm nền tiến trình worker cố định `768 MiB` (`_WORKER_BASELINE`).
 - `memory_limit = max(1, budget_bytes // estimated_task_bytes)`.
 - `workers = min(cpu_limit, memory_limit, remaining_blocks)` (và chặn trên bởi `grid.workers` nếu đặt số nguyên).

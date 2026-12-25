@@ -24,18 +24,16 @@ isolating one failure from another -- that is pipeline.py's job.
 
 from __future__ import annotations
 
+import gc
 from collections.abc import Sequence
 from dataclasses import replace
-from tokenize import TokenError
 from typing import Any, NoReturn, cast
 
 import numpy as np
 import pandas as pd
-import pint
 import xarray as xr
 from dask.base import compute
 from dask.delayed import delayed
-from xsdba.units import convert_units_to
 
 from .cell import CellPlan, PostStep, adjust_trained, run_cell
 from .config_schema import PeriodsConfig, PipelineConfig, PostConfig, TargetConfig
@@ -49,6 +47,7 @@ from .evaluate import (
     summarize,
 )
 from .extract import extract_nearest
+from .grouping import count_quantiles
 from .loaders import (
     grid_target,
     intersect_grid_masks,
@@ -61,10 +60,10 @@ from .loaders import (
     scan_grid,
 )
 from .methods import METHODS, MethodSpec, check_available, get_method
-from .preprocess import SEED, ZeroHandling
+from .preprocess import SEED, ZeroHandling, resolve_adapt_freq
 from .progress import RunControl
-from .qa import QACheck
-from .regrid import TargetGrid, model_box, regrid_to_points
+from .qa import QACheck, describe_error
+from .regrid import TargetGrid, check_model_extent, model_box, regrid_to_points
 from .resources import (
     WorkerPool,
     estimate_task_bytes,
@@ -72,7 +71,7 @@ from .resources import (
     select_workers,
 )
 from .timeaxis import align_daily
-from .units import harmonize
+from .units import convert_threshold, harmonize
 from .variables import VariableSpec, resolve_method_params
 
 # Wet-day threshold for evaluating precipitation when the config gives none:
@@ -133,6 +132,32 @@ def run_variable(
     return _run_target(cfg, target, qa, control=control, legacy=True)[variable]
 
 
+def check_replaced_correction(
+    cfg: PipelineConfig, variable: str, qa: list[QACheck]
+) -> None:
+    """Warn about `correction:` settings that have no effect because `targets:` is set."""
+    override = cfg.correction.get(variable)
+    if cfg.targets is None or override is None:
+        return
+    target = next(t for t in cfg.targets if variable in t.variables)
+    names = ["group", "method", "pool_dims", "post", "window"]
+    if len(target.variables) > 1:  # a multivariate method takes only the target's own
+        names += ["adapt_freq", "adjust_params", "train_params"]
+    ignored = [name for name in names if getattr(override, name)]
+    if ignored:
+        qa.append(
+            QACheck(
+                name=f"targets:{variable}:correction_ignored",
+                status="warn",
+                message=(
+                    f"correction.{variable}: no effect of {', '.join(ignored)}; target "
+                    f"'{target.name}' decides how '{variable}' is corrected."
+                ),
+                context={"variable": variable, "fields": ignored},
+            )
+        )
+
+
 def run_target(
     cfg: PipelineConfig,
     target: TargetConfig,
@@ -145,6 +170,8 @@ def run_target(
     Returns ``{variable: result_dict}`` for every variable in ``target.variables``,
     matching the structure returned by ``run_variable()``.
     """
+    for v in target.variables:
+        check_replaced_correction(cfg, v, qa)
     return _run_target(cfg, target, qa, control=control, legacy=False)
 
 
@@ -394,23 +421,27 @@ def _run_grid(
             "lon_name": model.lon_name,
         }
         options_by_var[v] = options
+        names = {"lat_name": model.lat_name, "lon_name": model.lon_name}
         control.progress(v, "loading_model", source="hist")
+        hist = load_model_variable(model, "hist", v, qa)
+        check_model_extent(hist, target_grid, qa, source_label=f"{v}:hist", **names)
         hist_all[v] = model_box(
-            _reference_years(load_model_variable(model, "hist", v, qa), references[v]),
-            target_grid,
-            **options,
+            _reference_years(hist, references[v]), target_grid, **options
         )
         control.progress(v, "loading_model", source="sim")
-        sim_all[v] = model_box(
-            load_model_variable(model, "sim", v, qa), target_grid, **options
-        )
+        sim = load_model_variable(model, "sim", v, qa)
+        check_model_extent(sim, target_grid, qa, source_label=f"{v}:sim", **names)
+        sim_all[v] = model_box(sim, target_grid, **options)
 
     parts: list[dict] = []
     block_size = grid_cfg.block_size
     total_blocks = (target_grid.size + block_size - 1) // block_size
     quantile_count = _quantile_count(plan)
     groups = {"month": 12, "dayofyear": 366, "season": 4, "none": 1}[group]
-    method_factor = method_memory_factor(plan.method)
+    adapt_freq = len(variables) == 1 and resolve_adapt_freq(
+        specs[v0], get_method_meta(plan.method), dict(plan.train_params)
+    )
+    method_factor = method_memory_factor(plan.method, adapt_freq=bool(adapt_freq))
     ref_steps = max(r.sizes["time"] for r in references.values())
     hist_steps = max(h.sizes["time"] for h in hist_all.values())
     sim_steps = max(s.sizes["time"] for s in sim_all.values())
@@ -514,19 +545,23 @@ def _run_grid(
                     )
                 contexts.append(block_context)
                 if selection.workers == 1:
-                    part = _correct_block(
-                        cfg,
-                        target_cfg,
-                        specs,
-                        ref_block,
-                        hist_block,
-                        sim_block,
-                        block_qa,
-                        compact=True,
-                        control=control,
-                        block_context=block_context,
-                        plan=plan,
-                    )
+                    try:  # boundary: orchestration
+                        part = _correct_block(
+                            cfg,
+                            target_cfg,
+                            specs,
+                            ref_block,
+                            hist_block,
+                            sim_block,
+                            block_qa,
+                            compact=True,
+                            control=control,
+                            block_context=block_context,
+                            plan=plan,
+                        )
+                    except Exception:
+                        _keep_block_checks(qa, block_qa, block_context)
+                        raise
                     batch_parts.append((part, block_qa))
                 else:
                     tasks.append(
@@ -549,23 +584,22 @@ def _run_grid(
                     **contexts[-1],
                     active_blocks=len(tasks),
                 )
-                batch_parts = list(
-                    compute(
-                        *tasks,
-                        scheduler="processes",
-                        pool=pool.get(selection.workers),
-                        chunksize=1,
+                try:  # boundary: process
+                    batch_parts = list(
+                        compute(
+                            *tasks,
+                            scheduler="processes",
+                            pool=pool.get(selection.workers),
+                            chunksize=1,
+                        )
                     )
-                )
+                except _BlockError as exc:
+                    _keep_block_checks(qa, exc.checks, contexts[-1])
+                    raise ValueError(exc.message) from None
             control.check_cancelled()
             for context, (part, block_qa) in zip(contexts, batch_parts, strict=True):
                 parts.append(part)
-                for c in block_qa:
-                    if c.name.startswith("bounds:"):
-                        continue
-                    if context["block_index"] > 1 and (c.status == "pass" or c in qa):
-                        continue  # a later block repeats what an earlier one reported
-                    qa.append(c)
+                _keep_block_checks(qa, block_qa, context)
                 completed_cells += context["block_cells"]
                 control.progress(
                     label,
@@ -575,12 +609,37 @@ def _run_grid(
             # Release prepared inputs before measuring the next batch's free RAM.
             del tasks, batch_parts
             ref_block = hist_block = sim_block = {}
+            gc.collect()
             start = batch_stop
 
     control.progress(label, "combining")
     result = _finish_target(cfg, target_cfg, specs, parts, qa, grid=target_grid)
     control.check_cancelled()
     return result
+
+
+def _keep_block_checks(
+    qa: list[QACheck], block_qa: list[QACheck], context: dict[str, int]
+) -> None:
+    """Add one block's checks to the run's, leaving out what it repeats."""
+    for c in block_qa:
+        if c.name.startswith("bounds:"):
+            continue  # summed over all blocks at the end
+        if context["block_index"] > 1 and (c.status == "pass" or c in qa):
+            continue  # a later block repeats what an earlier one reported
+        qa.append(c)
+
+
+class _BlockError(ValueError):
+    """Error of a block in a worker process, with the checks made before it.
+
+    dask sends an exception back without its cause and adds the worker's whole
+    traceback to its text, so both parts are kept as plain, pickled arguments.
+    """
+
+    def __init__(self, message: str, checks: list[QACheck]):
+        super().__init__(message, checks)
+        self.message, self.checks = message, checks
 
 
 def _strip_adj_for_ipc(part: dict) -> dict:
@@ -600,17 +659,23 @@ def _correct_block_task(
     plan: CellPlan,
 ) -> tuple[dict, list[QACheck]]:
     """Run one block in a worker process; return only pickle-safe state."""
-    part = _correct_block(
-        cfg,
-        target,
-        specs,
-        ref_by_var,
-        hist_by_var,
-        sim_by_var,
-        block_qa,
-        compact=True,
-        plan=plan,
-    )
+    try:  # boundary: orchestration
+        part = _correct_block(
+            cfg,
+            target,
+            specs,
+            ref_by_var,
+            hist_by_var,
+            sim_by_var,
+            block_qa,
+            compact=True,
+            plan=plan,
+        )
+    except Exception as exc:
+        raise _BlockError(describe_error(exc), block_qa) from exc
+    # Errors that numba handles while compiling keep the arrays of this block in
+    # reference cycles; the next block of this worker would come on top of them.
+    gc.collect()
     return _strip_adj_for_ipc(part), block_qa
 
 
@@ -879,11 +944,7 @@ def _quantile_count(plan: CellPlan) -> int:
         for kws in containers:
             quantiles = kws.get("nquantiles")
             if quantiles is not None:
-                counts.append(
-                    int(quantiles)
-                    if isinstance(quantiles, (int, np.integer))
-                    else len(quantiles)
-                )
+                counts.append(count_quantiles(quantiles))
     return max(counts, default=50)
 
 
@@ -1147,7 +1208,7 @@ def _validate_primary_method(
         msg = (
             f"Method '{method_name}' has family 'post' and cannot be used as a primary method."
             if is_target
-            else f"Method '{method_name}' has family 'post' and is only valid in 'post:' (Phase 3)."
+            else f"Method '{method_name}' has family 'post' and is only valid in 'post:'."
         )
         _fail_qa(
             qa,
@@ -1167,7 +1228,7 @@ def _validate_primary_method(
                 "n_vars": len(var_list),
             }
         else:
-            min_msg = f"Method '{method_name}' requires at least {method.min_vars} variables and needs 'targets:' (Phase 4)."
+            min_msg = f"Method '{method_name}' requires at least {method.min_vars} variables and needs 'targets:'."
             min_ctx = {
                 "variable": label,
                 "method": method_name,
@@ -1488,7 +1549,7 @@ def _evaluate_block(
                     QACheck(
                         name=f"evaluation:{v}:{label}:skipped",
                         status="warn",
-                        message=f"Evaluation of the {label} period skipped for '{v}': {exc}",
+                        message=f"Evaluation of the {label} period skipped for '{v}': {describe_error(exc)}",
                         context={"variable": v, "period_label": label},
                     )
                 )
@@ -1550,17 +1611,13 @@ def _wet_threshold(
         return None
     thresh = spec.adapt_freq_thresh or _DEFAULT_WET_DAY
     try:  # boundary: orchestration
-        return float(convert_units_to(thresh, units))
-    # pint lets Python's own errors through for a typo such as "1 mm/(day" or "1 mm**d".
-    except (pint.PintError, TokenError, TypeError, ValueError) as exc:
+        return convert_threshold("adapt_freq_thresh", thresh, units)
+    except ValueError as exc:
         qa.append(
             QACheck(
                 name=f"evaluation:{spec.name}:{label}:wet_days_skipped",
                 status="warn",
-                message=(
-                    f"Wet-day metrics of the {label} period skipped for '{spec.name}': "
-                    f"adapt_freq_thresh '{thresh}' cannot be converted to '{units}' ({exc})."
-                ),
+                message=f"Wet-day metrics of the {label} period skipped for '{spec.name}': {exc}",
                 context={"variable": spec.name, "period_label": label},
             )
         )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import weakref
 from concurrent.futures import ProcessPoolExecutor
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -293,6 +294,67 @@ def test_batches_reselect_memory_and_preserve_order(mock_grid, monkeypatch):
             "over_budget",
         ):
             assert event[field] == getattr(selection, field)
+
+
+def test_frequency_adaptation_raises_the_memory_estimate(mock_grid, monkeypatch):
+    raw, *_ = mock_grid
+    estimates = []
+
+    def select(requested, fraction, remaining, estimated):
+        estimates.append(estimated)
+        return _selection(1, estimated)
+
+    monkeypatch.setattr(adjust, "select_workers", select)
+    for params in ({}, {"adapt_freq_thresh": "1 degC"}):
+        raw["correction"] = {"tmax": {"train_params": params}}
+        adjust.run_variable(load_config(raw), "tmax", [])
+    assert estimates[4] > estimates[0]
+
+
+def _leave_cycle(arrays):
+    """Stand-in for numba, whose handled errors keep the frames of a block alive."""
+    array = np.zeros(10)
+    cycle = [array]
+    cycle.append(cycle)
+    arrays.append(weakref.ref(array))
+
+
+def test_worker_frees_the_memory_of_its_block(monkeypatch):
+    arrays = []
+
+    def correct(*args, **kwargs):
+        _leave_cycle(arrays)
+        return {"adj": None}
+
+    monkeypatch.setattr(adjust, "_correct_block", correct)
+    adjust._correct_block_task(None, None, {}, {}, {}, {}, [], None)
+    assert [array() for array in arrays] == [None]
+
+
+@pytest.mark.parametrize(("workers", "batches"), [(1, 4), (2, 2)])
+def test_free_memory_is_read_after_earlier_blocks_are_freed(
+    mock_grid, monkeypatch, workers, batches
+):
+    raw, *_ = mock_grid
+    correct = adjust._correct_block
+    arrays, alive = [], []
+
+    def correct_and_leave(*args, **kwargs):
+        _leave_cycle(arrays)
+        return correct(*args, **kwargs)
+
+    def select(requested, fraction, remaining, estimated):
+        alive.append(sum(array() is not None for array in arrays))
+        return _selection(min(workers, remaining), estimated)
+
+    monkeypatch.setattr(adjust, "_correct_block", correct_and_leave)
+    monkeypatch.setattr(adjust, "select_workers", select)
+    monkeypatch.setattr(
+        adjust, "compute", lambda *tasks, **_: dask_compute(*tasks, scheduler="synchronous")
+    )
+    adjust.run_variable(load_config(raw), "tmax", [])
+    assert len(arrays) == 4
+    assert alive == [0] * batches
 
 
 @pytest.mark.parametrize("cancel_batch", [1, 2])

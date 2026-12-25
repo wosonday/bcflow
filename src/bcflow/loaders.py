@@ -19,7 +19,9 @@ an error raised, because an empty array fails far less clearly inside xsdba.
 from __future__ import annotations
 
 from collections.abc import Callable, Hashable, Sequence
+from functools import lru_cache
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import NoReturn
 
 import numpy as np
@@ -28,7 +30,7 @@ import xarray as xr
 from xsdba.units import str2pint
 
 from .config_schema import GridReferenceConfig, ModelConfig, StationsConfig, _span
-from .grouping import resolve_latlon_dims
+from .grouping import drop_extra_dims, resolve_latlon_dims
 from .qa import QACheck
 from .regrid import TargetGrid
 from .variables import VARIABLES
@@ -61,7 +63,11 @@ def load_station_metadata(stations: StationsConfig) -> pd.DataFrame:
         )
     for col in ("id", "name"):
         meta[col] = meta[col].str.strip()
-    for col in ("lat", "lon"):
+    blank = meta["id"].isna() | (meta["id"] == "")
+    if blank.any():
+        rows = [int(n) + 2 for n in np.flatnonzero(blank)]  # as shown by a spreadsheet
+        raise ValueError(f"{path.name}: no id in row(s) {rows[:5]}.")
+    for col, low, high in (("lat", -90, 90), ("lon", -180, 360)):
         values = pd.Series(
             pd.to_numeric(meta[col].str.strip(), errors="coerce"),
             index=meta.index,
@@ -71,6 +77,12 @@ def load_station_metadata(stations: StationsConfig) -> pd.DataFrame:
         if bad:
             raise ValueError(
                 f"{path.name}: {col} is not a number for station(s) {bad[:5]}."
+            )
+        bad = meta.loc[~values.between(low, high), "id"].tolist()
+        if bad:
+            raise ValueError(
+                f"{path.name}: {col} is outside {low}..{high} for station(s) {bad[:5]}; "
+                "are the lat and lon columns swapped?"
             )
         meta[col] = values
     duplicated = sorted(meta.loc[meta["id"].duplicated(), "id"].unique())
@@ -86,6 +98,29 @@ def station_file(stations: StationsConfig, station_id: str, name: str) -> Path:
     return Path(stations.data_dir) / pattern
 
 
+def _read_station_table(path: Path) -> pd.DataFrame:
+    """One station's CSV, with lower-case column names."""
+    df = pd.read_csv(path, encoding="utf-8-sig", skipinitialspace=True)
+    if not isinstance(df.index, pd.RangeIndex):
+        # pandas took the first column(s) for row labels, so every column is shifted.
+        raise ValueError(
+            "rows have more values than the header has columns; write decimals with '.' "
+            "and end no row with a comma."
+        )
+    df.columns = [str(c).strip().lower() for c in df.columns]
+    return df
+
+
+def _read_dates(column: pd.Series) -> pd.DatetimeIndex:
+    dates = pd.to_datetime(column, errors="coerce")
+    bad = column[dates.isna() & column.notna()]
+    if len(bad):
+        raise ValueError(
+            f"cannot read the date {str(bad.iloc[0])!r}; write dates as YYYY-MM-DD."
+        )
+    return pd.DatetimeIndex(dates, name="time")
+
+
 def load_station_variable(
     stations: StationsConfig, variable: str, units: str, qa: list[QACheck]
 ) -> xr.DataArray:
@@ -94,19 +129,27 @@ def load_station_variable(
     series: dict[str, pd.Series] = {}
     no_file: list[str] = []
     no_column: list[str] = []
+    not_numeric: dict[str, int] = {}
+    example = ""
 
     for sid, row in meta.iterrows():
         path = station_file(stations, str(sid), str(row["name"]))
         if not path.is_file():
             no_file.append(str(sid))
             continue
-        df = pd.read_csv(path, encoding="utf-8-sig", skipinitialspace=True)
-        df.columns = [str(c).strip().lower() for c in df.columns]
-        if "date" not in df.columns or variable not in df.columns:
-            no_column.append(str(sid))
-            continue
+        try:  # boundary: parse
+            df = _read_station_table(path)
+            if "date" not in df.columns or variable not in df.columns:
+                no_column.append(str(sid))
+                continue
+            index = _read_dates(df["date"])
+        except ValueError as exc:
+            raise ValueError(f"{path.name}: {exc}") from exc
         values = np.asarray(pd.to_numeric(df[variable], errors="coerce"), dtype=float)
-        index = pd.DatetimeIndex(pd.to_datetime(df["date"]), name="time")
+        text = df.loc[np.isnan(values) & df[variable].notna(), variable]
+        if len(text):
+            not_numeric[str(sid)] = len(text)
+            example = example or str(text.iloc[0])
         series[str(sid)] = (
             pd.Series(values, index=index).groupby(level=0).first().sort_index()
         )
@@ -121,6 +164,21 @@ def load_station_variable(
     _warn_skipped(
         qa, variable, "missing_column", no_column, f"no 'date' or '{variable}' column"
     )
+
+    if not_numeric:
+        counts = ", ".join(f"{s} ({n})" for s, n in list(not_numeric.items())[:10])
+        qa.append(
+            QACheck(
+                name=f"stations:{variable}:not_numeric",
+                status="warn",
+                message=(
+                    f"{len(not_numeric)} station(s) have '{variable}' values that are not "
+                    f"numbers; they count as missing: {counts}, e.g. {example!r}. "
+                    "Write decimals with '.'."
+                ),
+                context={"variable": variable, "stations": not_numeric},
+            )
+        )
 
     if not series:
         qa.append(
@@ -209,9 +267,38 @@ def _warn_skipped(
         )
 
 
+@lru_cache
+def _can_open_unicode_paths() -> bool:
+    """Whether the NetCDF library opens a path with accents; on Windows it often cannot."""
+    with TemporaryDirectory() as root:
+        # A folder, because a file would be written under a garbled name without an error.
+        folder = Path(root) / "\u00e9"
+        folder.mkdir()
+        try:  # boundary: io
+            xr.Dataset().to_netcdf(folder / "x.nc")
+        except OSError:
+            return False
+    return True
+
+
+def check_netcdf_path(path: Path) -> None:
+    """Raise ValueError for a NetCDF path this computer cannot open or write.
+
+    The library itself says "file not found" or "permission denied", or fails only
+    after everything is computed.
+    """
+    full = path.absolute()  # xarray opens the absolute path, so every folder counts
+    if not str(full).isascii() and not _can_open_unicode_paths():
+        raise ValueError(
+            "The NetCDF library on this computer cannot open a path with non-ASCII "
+            f"characters (accents): {full}. Use folder and file names without them."
+        )
+
+
 def _open(path: Path) -> xr.Dataset:
     if path.suffix.lower() == ".zarr" or path.is_dir():
         return xr.open_zarr(path)
+    check_netcdf_path(path)
     return xr.open_dataset(path)
 
 
@@ -275,7 +362,7 @@ def _open_raster_variable(
                 f"dims: {[str(d) for d in da.dims]}. Set model.time_name in the config."
             )
             if is_model
-            else f"No time axis in '{file_var}' of {path.name}.",
+            else f"No time axis in '{file_var}' of {path.name}. Set grid.time_name in the config.",
             variable,
             context=context,
             error=f"No time axis in {path.name} -- see QACheck '{label}:time_not_found'."
@@ -334,6 +421,7 @@ def open_grid_reference(
             variable,
         )
     lat_dim, lon_dim = da[lat].dims[0], da[lon].dims[0]
+    da = drop_extra_dims(da, ("time", lat_dim, lon_dim), label=label)
     if grid.region is not None:
         la, lo = da[lat].values, da[lon].values
         keep_lat = np.flatnonzero(

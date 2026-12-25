@@ -18,7 +18,7 @@ from .adjust import run_target, run_variable
 from .config_schema import PipelineConfig, load_config
 from .evaluate import check_temperature_order
 from .progress import EventHandler, RunControl
-from .qa import QACheck
+from .qa import QACheck, describe_error
 
 
 def run_pipeline(
@@ -103,14 +103,14 @@ def run_pipeline(
                     check = QACheck(
                         name=f"pipeline:{t_vars[0]}:exception",
                         status="fail",
-                        message=f"Variable '{t_vars[0]}' failed: {exc}",
+                        message=f"Variable '{t_vars[0]}' failed: {describe_error(exc)}",
                         context={"variable": t_vars[0]},
                     )
                 else:
                     check = QACheck(
                         name=f"pipeline:{target.name}:exception",
                         status="fail",
-                        message=f"Target '{target.name}' failed: {exc}",
+                        message=f"Target '{target.name}' failed: {describe_error(exc)}",
                         context={"target": target.name, "variables": t_vars},
                     )
                 qa.append(check)

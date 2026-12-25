@@ -155,22 +155,25 @@ def select_workers(
 
 
 _METHOD_MEMORY_FACTORS = {
-    "mbcn": 2.0,
+    "mbcn": 2.5,
     "npdf_transform": 2.0,
     "otc": 2.0,
     "dotc": 2.0,
     "principal_components": 1.5,
 }
+_ADAPT_FREQ_MEMORY_FACTOR = 2.5
 
 
-def method_memory_factor(method: str) -> float:
+def method_memory_factor(method: str, *, adapt_freq: bool = False) -> float:
     """Peak-RAM overhead of a correction method relative to univariate QDM.
 
     Iterative and optimal-transport multivariate methods keep extra working
     copies and rank/transport matrices; PCA holds scores and loadings.
-    Univariate methods and unknown names need no extra allowance.
+    Univariate methods and unknown names need no extra allowance, unless
+    native frequency adaptation (`adapt_freq`) ranks and redraws every series.
     """
-    return _METHOD_MEMORY_FACTORS.get(method, 1.0)
+    factor = _METHOD_MEMORY_FACTORS.get(method, 1.0)
+    return factor * _ADAPT_FREQ_MEMORY_FACTOR if adapt_freq else factor
 
 
 def estimate_task_bytes(

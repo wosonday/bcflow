@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -15,6 +16,7 @@ from pydantic import ValidationError
 from bcflow import adjust
 from bcflow.cli import main
 from bcflow.config_schema import load_config
+from bcflow.loaders import open_grid_reference
 from bcflow.pipeline import run_pipeline
 from bcflow.progress import RunControl
 from bcflow.resources import WorkerSelection
@@ -190,3 +192,67 @@ def test_validate_checks_the_grid(grid_config, tmp_path, capsys):
     assert [(e["variable"], e["loc"]) for e in errors] == [
         ("tmax", ["grid", "var_map", "tmax"])
     ]
+
+
+def test_model_smaller_than_the_reference_grid_is_reported(grid_config, tmp_path):
+    """Rain there used to be 0.0 in silence; temperature takes the edge cell."""
+    for which in ("hist", "sim"):
+        for name in ("pr", "tasmax"):
+            source = Path(grid_config["model"][which].replace("{var}", name))
+            with xr.open_dataset(source) as ds:
+                south = ds.sel(lat=ds["lat"][ds["lat"] < 16])
+                south.to_netcdf(tmp_path / f"south_{which}_{name}.nc")
+        grid_config["model"][which] = str(tmp_path / f"south_{which}_{{var}}.nc")
+    grid_config["variables"] = ["precip", "tmax"]
+    grid_config["grid"]["region"] = {"lat": [14, 22], "lon": [105, 106]}
+
+    out = run_pipeline(grid_config)
+
+    checks = {c.name: c for c in out["qa"]}
+    for role in ("precip:hist", "precip:sim", "tmax:hist", "tmax:sim"):
+        assert checks[f"regrid:{role}:outside_grid"].status == "warn"
+    north = {v: r["scen"].isel(station=-1) for v, r in out["results"].items()}
+    assert float(north["precip"]["lat"]) > 20
+    assert bool(north["precip"].isnull().all())
+    assert bool(north["tmax"].notnull().all())
+
+
+@pytest.mark.parametrize(
+    ("workers", "setting", "name"),
+    [
+        (1, {"units": {"tmax": "mm d-1"}}, "units:tmax:hist:incompatible"),
+        (2, {"units": {"tmax": "mm d-1"}}, "units:tmax:hist:incompatible"),
+        (1, {"lat_name": "latt"}, "grid:tmax:hist:latlon_not_found"),
+    ],
+)
+def test_failed_grid_run_keeps_the_check_its_error_names(
+    grid_config, monkeypatch, workers, setting, name
+):
+    """The checks of a failed block used to be dropped with it."""
+    grid_config["variables"], grid_config["correction"] = ["tmax"], {}
+    grid_config["model"].update(setting)
+    grid_config["grid"]["region"] = {"lat": [15, 16], "lon": [105, 107]}
+    grid_config["grid"]["block_size"] = 4  # 8 cells, so two blocks
+    monkeypatch.setattr(
+        adjust,
+        "select_workers",
+        lambda *_: WorkerSelection(workers, 8, 8, 2**33, 2**32, 2**20, False),
+    )
+    failed = {c.name: c.message for c in run_pipeline(grid_config)["qa"] if not c.is_ok()}
+    assert set(failed) == {name, "pipeline:tmax:exception"}
+    message = failed["pipeline:tmax:exception"]
+    assert f"see QACheck '{name}'" in message and "\n" not in message
+
+
+def test_extra_reference_dimension_is_dropped_or_named(grid_config, tmp_path):
+    grid_config["variables"], grid_config["correction"] = ["tmax"], {}
+    cfg = load_config(grid_config)
+    with xr.open_dataset(cfg.grid.path) as ds:
+        ds.expand_dims(height=[2.0]).to_netcdf(tmp_path / "one.nc")
+        ds.isel(time=slice(3)).expand_dims(member=[1, 2]).to_netcdf(tmp_path / "two.nc")
+    cfg.grid.path = str(tmp_path / "one.nc")
+    da, _, _ = open_grid_reference(cfg.grid, "tmax", [])
+    assert da.dims == ("time", "lat", "lon")
+    cfg.grid.path = str(tmp_path / "two.nc")
+    with pytest.raises(ValueError, match="tmax:ref has extra dimension.*member"):
+        open_grid_reference(cfg.grid, "tmax", [])

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import importlib.util
+import inspect
 from dataclasses import dataclass
 from importlib import import_module
-from typing import Any
+from typing import Any, Literal
 
 from .discovery import METHOD_CATALOG, MethodFamily, MethodMeta
 
@@ -82,3 +83,14 @@ def check_available(spec: MethodSpec) -> None:
             f"Method '{spec.name}' requires the optional 'POT' package "
             "(import 'ot'). Install it with: pip install POT"
         )
+
+
+def get_accepted_params(
+    spec: MethodSpec, step: Literal["train", "adjust"]
+) -> set[str] | None:
+    """Names `train_params` or `adjust_params` may hold; None if the method takes any."""
+    parameters = inspect.signature(getattr(spec.cls, f"_{step}")).parameters.values()
+    if any(p.kind is p.VAR_KEYWORD for p in parameters):
+        return None
+    data = {"self", "ref", "hist", "sim", "scen"}
+    return {p.name for p in parameters} - data | {"skip_input_checks"}

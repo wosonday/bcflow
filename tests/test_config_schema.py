@@ -481,3 +481,30 @@ def test_pipeline_targets_partition_validation(toy_config):
     bad_uncovered["targets"] = [{"name": "t1", "variables": ["tmax"]}]
     with pytest.raises(ValidationError, match="not covered"):
         load_config(bad_uncovered)
+
+
+@pytest.mark.parametrize(
+    ("regrid", "params", "message"),
+    [
+        ("idw", {"neighbors": 1}, "no parameter.*neighbors"),
+        ("idw", {"neighbours": 0}, "neighbours"),
+        ("idw", {"neighbours": 17}, "neighbours"),
+        ("idw", {"neighbours": "four"}, "neighbours"),
+        ("idw", {"power": 0}, "power"),
+        ("idw", {"power": "2"}, "power"),
+        ("bilinear", {"power": 2}, "only 'idw'"),
+        (None, {"power": 2}, "only 'idw'"),
+    ],
+)
+def test_regrid_params_that_would_be_ignored_are_refused(
+    toy_config, regrid, params, message
+):
+    toy_config["correction"]["tmax"].update(regrid=regrid, regrid_params=params)
+    with pytest.raises(ValidationError, match=f"correction.tmax.*{message}"):
+        load_config(toy_config)
+
+
+def test_idw_params_are_accepted(toy_config):
+    params = {"neighbours": 8, "power": 1.5}
+    toy_config["correction"]["tmax"].update(regrid="idw", regrid_params=params)
+    assert load_config(toy_config).spec("tmax").regrid_params == params
