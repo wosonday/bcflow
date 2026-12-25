@@ -56,7 +56,7 @@ Danh sách 6 hàm công khai trong `bcflow.service.__all__`:
 
 ### `validate_config_file(path)`
 
-Kiểm tra toàn diện một file cấu hình `.yaml`, `.yml` hoặc `.json` mà không chạy hiệu chỉnh: cú pháp file, schema Pydantic, tên phương pháp và tính khả dụng (`POT`), sự tồn tại của tệp dữ liệu đầu vào, và kiểm tra độ phủ dữ liệu trạm (nếu dùng `stations:`). Cảnh báo (`warnings`) không làm cấu hình bị coi là không hợp lệ.
+Kiểm tra toàn diện một file cấu hình `.yaml`, `.yml` hoặc `.json` mà không chạy hiệu chỉnh: cú pháp file, schema Pydantic, tên phương pháp và tính khả dụng (`POT`), tên tham số của phương pháp, đơn vị và ngưỡng, sự tồn tại của tệp dữ liệu đầu vào, và kiểm tra độ phủ dữ liệu trạm (nếu dùng `stations:`). Cảnh báo (`warnings`) không làm cấu hình bị coi là không hợp lệ.
 
 Cấu trúc `dict` trả về:
 
@@ -69,7 +69,7 @@ Cấu trúc `dict` trả về:
         # {"variable": "precip" | None, "loc": ["model", "hist"], "message": "..."}
     ],
     "warnings": [
-        # Mỗi phần tử khi có cảnh báo độ phủ trạm:
+        # Mỗi phần tử khi có cảnh báo (độ phủ trạm, trường correction bị targets thay thế):
         # {"variable": "precip", "loc": ["stations"], "name": "...", "message": "...", "context": {...}}
     ],
 }
@@ -77,7 +77,7 @@ Cấu trúc `dict` trả về:
 
 ### `run_config_file(path, on_event=None, *, control=None)`
 
-Đọc file cấu hình, xác thực lược đồ Pydantic (`load_config`), chạy `run_pipeline(...)` rồi lưu kết quả bằng `write_run(...)`. Việc kiểm tra phương pháp và mở tệp dữ liệu mô hình diễn ra trong quá trình thực thi từng target — do đó một tệp mô hình bị thiếu hoặc lỗi phương pháp sẽ tạo ra target ở trạng thái `"failed"` và trả về `exit_code: 1`. Mã `exit_code: 2` có cấu trúc áp dụng cho các `ValueError` cấu hình đã được xử lý (thiếu tệp cấu hình, lỗi cú pháp hoặc lỗi lược đồ) và các `OSError` lưu trữ cấp lượt chạy (ví dụ không tạo được thư mục đích); các lỗi đọc mức hệ điều hành chưa được bắt như `PermissionError` khi đọc tệp cấu hình sẽ lan truyền trực tiếp ra ngoài `run_config_file()` (và CLI không phát bản ghi `run_finished`). Hỗ trợ hủy hợp tác qua `RunControl` (giữ lại các biến đã hoàn tất, loại bỏ biến đang chạy dở và đánh dấu biến chưa chạy là `"skipped"`).
+Đọc file cấu hình, xác thực lược đồ Pydantic (`load_config`), chạy `run_pipeline(...)` rồi lưu kết quả bằng `write_run(...)`. Việc kiểm tra phương pháp và mở tệp dữ liệu mô hình diễn ra trong quá trình thực thi từng target — do đó một tệp mô hình bị thiếu hoặc lỗi phương pháp sẽ tạo ra target ở trạng thái `"failed"` và trả về `exit_code: 1`. Mã `exit_code: 2` áp dụng khi không chạy được: tệp cấu hình thiếu, không có quyền đọc, sai mã hóa, sai cú pháp hoặc sai lược đồ; `output.path` có dấu mà thư viện NetCDF không ghi được (báo trước khi tính); hoặc `OSError` lưu trữ cấp lượt chạy (ví dụ không tạo được thư mục đích). Hỗ trợ hủy hợp tác qua `RunControl` (giữ lại các biến đã hoàn tất, loại bỏ biến đang chạy dở và đánh dấu biến chưa chạy là `"skipped"`).
 
 Cấu trúc `dict` trả về:
 
@@ -100,7 +100,7 @@ Cấu trúc `dict` trả về:
 
 Khảo sát nhanh một tệp hoặc thư mục đầu vào để hỗ trợ điền cấu hình. Ném `FileNotFoundError` nếu đường dẫn không tồn tại, hoặc `ValueError` nếu định dạng không được hỗ trợ (`.nc`, `.nc4`, `.netcdf`, `.zarr`, `.csv`, hoặc thư mục chứa `.csv`).
 
-- **Raster (`.nc`, `.nc4`, `.netcdf`, `.zarr`)**: `{"kind": "raster", "path": str, "format": "netcdf" | "zarr", "variables": [{"name", "dims", "shape", "units", "long_name"}], "coords": {name: {"dims", "size"}}, "time": {"start", "end", "n", "calendar"} | None}`.
+- **Raster (`.nc`, `.nc4`, `.netcdf`, `.zarr`)** (`time` là `None` nếu tệp không có trục `time` chứa ngày): `{"kind": "raster", "path": str, "format": "netcdf" | "zarr", "variables": [{"name", "dims", "shape", "units", "long_name"}], "coords": {name: {"dims", "size"}}, "time": {"start", "end", "n", "calendar"} | None}`.
 - **Bảng (`.csv`)**: `{"kind": "table", "path": str, "columns": [str], "n_rows": int, "time": {"start", "end", "n", "calendar"} | None}` (`time` là `None` nếu không có cột `date`/`time` hoặc cột không chứa giá trị thời gian hợp lệ nào).
 - **Thư mục trạm**: `{"kind": "station_folder", "path": str, "n_files": int, "stations": [stem, ...], "sample": <table_dict> | None}`. Một thư mục trống (không chứa tệp `.csv` nào) vẫn được chấp nhận và trả về `kind: "station_folder"`, `n_files: 0`, `stations: []`, `sample: None`.
 
@@ -138,6 +138,8 @@ Giá trị trả về là `dict` gồm 4 khóa:
 - `"qa"`: `list[QACheck]` — toàn bộ bản ghi QA của lượt chạy.
 - `"cancelled"`: `bool` — `True` nếu lượt chạy bị hủy.
 - `"variable_statuses"`: `dict[str, str]` — trạng thái cuối cùng của từng biến: `"ok"`, `"failed"`, `"cancelled"`, hoặc `"skipped"`.
+
+> **Chạy lưới bằng nhiều tiến trình từ một script:** `bcflow` mở tiến trình con theo kiểu `spawn` trên mọi hệ điều hành, nên script gọi `run_pipeline`, `run_target`, `run_variable` hoặc `run_config_file` với khối `grid:` phải đặt lời gọi trong `if __name__ == "__main__":`. Thiếu dòng này, mỗi tiến trình con chạy lại cả script và biến thất bại với lỗi `An attempt has been made to start a new process...`. Lệnh `bcflow run`, cửa sổ Python tương tác và `grid.workers: 1` không cần dòng này.
 
 Các sự kiện truyền tới `on_event(event: dict)` (luôn kèm `elapsed_seconds`):
 
@@ -185,6 +187,7 @@ Module [`src/bcflow/progress.py`](../../src/bcflow/progress.py) thuần stdlib, 
   - `METHODS: dict[str, MethodSpec]` và `METHOD_REGISTRY: dict[str, type]`.
   - `get_method(name: str) -> MethodSpec`: lấy đặc tả runtime (gồm `.meta` và `.cls`).
   - `check_available(spec: MethodSpec) -> None`: kiểm tra phụ thuộc tùy chọn; các phương pháp có `extra == "POT"` (`otc`, `dotc`) yêu cầu gói `POT` (`import ot`), nếu thiếu sẽ ném `ValueError` kèm hướng dẫn `pip install POT`.
+  - `get_accepted_params(spec: MethodSpec, step: "train" | "adjust", params: dict | None = None) -> set[str] | None`: tên các tham số mà `train_params` hoặc `adjust_params` của phương pháp nhận; `None` nếu bước đó nhận mọi tên, như bước `adjust` của `otc`. Khi `params` có `group` dạng chuỗi (ví dụ `"time.month"`), xsdba đọc cả `window` và `add_dims` ở đó nên hai tên này cũng được nhận.
 
 ### 3 phương pháp Native mới ở `0.3.0` (`bcflow.native`)
 
@@ -203,7 +206,7 @@ Khi thực thi một cell/target, tham số huấn luyện (`train_kws`) và hi�
 1. **Mặc định của phương pháp (`MethodMeta.default_train_params` / `default_adjust_params`)**: ví dụ EQM/DQM/QDM có `nquantiles=50`, `interp="linear"`, `extrapolation="constant"`.
 2. **Mặc định cấp biến (`VariableSpec.train_params` / `adjust_params`)**: áp dụng cho phương pháp đơn biến (`min_vars == 1`). Riêng `spec.adjust_params` chỉ ghi đè khi `meta.uses_quantiles` là `True` hoặc người dùng đã thay đổi so với `DEFAULTS[spec.name].adjust_params` (tránh làm rò rỉ `interp="nearest"` của `precip` sang các phương pháp không dùng quantile). Với phương pháp đa biến (`min_vars > 1`), `VariableSpec` đơn biến không bị trộn vào `train_kws`/`adjust_kws`.
 3. **Ghi đè tường minh của người dùng (`explicit_train` / `explicit_adjust`)**: đến từ `correction.<var>.train_params` / `adjust_params` hoặc `targets[].train_params` / `adjust_params` (ưu tiên cao nhất).
-4. **Điền khóa bắt buộc còn thiếu (`registry_defaults`)**: `_inject_registry_defaults` chỉ gọi `setdefault` cho các khóa chưa có (`kind`, `thresh`, `cluster_thresh`, `crd_dim`, `base_kws_vars`).
+4. **Điền khóa bắt buộc còn thiếu (`registry_defaults`)**: `inject_registry_defaults` chỉ thêm các khóa chưa có (`kind`, `thresh`, `cluster_thresh`, `crd_dim`). Riêng `base_kws_vars` của `mbcn` được bổ sung `kind` cho từng biến, giữ nguyên phần người dùng đã đặt. Thiếu ngưỡng bắt buộc thì ném `ValueError`.
 
 ## 5. Đọc kết quả an toàn (`bcflow.results` — mới ở `0.3.0`)
 
@@ -294,6 +297,7 @@ Thay vì dùng `warnings.warn()` dễ bị mất qua stderr, mọi bước xử 
 - `all_pass(checks: list[QACheck]) -> bool`: `True` nếu không có mục `"fail"`.
 - `failures(checks: list[QACheck]) -> list[QACheck]`: danh sách các mục `"fail"`.
 - `warnings_only(checks: list[QACheck]) -> list[QACheck]`: danh sách các mục `"warn"`.
+- `describe_error(exc: BaseException) -> str`: nội dung của lỗi; nếu `xsdba` bọc một lỗi khác bên trong thì thêm phần `Cause:` nêu lỗi gốc. Dùng cho thông báo `pipeline:<label>:exception`.
 
 ### Hợp đồng thực thi 7 bước cấp cell (`bcflow.cell`)
 

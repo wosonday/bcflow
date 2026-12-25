@@ -22,7 +22,7 @@ import numpy as np
 import xarray as xr
 from scipy.spatial import KDTree
 
-from .grouping import resolve_latlon_dims
+from .grouping import drop_extra_dims, resolve_latlon_dims
 from .qa import QACheck
 
 
@@ -35,6 +35,12 @@ def _match_lon(lons: np.ndarray, grid_lon: np.ndarray) -> np.ndarray:
     if np.nanmax(grid_lon) > 180:
         return np.where(lons < 0, lons + 360.0, lons)
     return np.where(lons > 180, lons - 360.0, lons)
+
+
+def _calculate_longitude_distance(a: np.ndarray, b: np.ndarray | float) -> np.ndarray:
+    """Degrees of longitude between `a` and `b`, the short way round the globe."""
+    d = np.abs(a - b) % 360.0
+    return np.minimum(d, 360.0 - d)
 
 
 def _unit_sphere(lat_deg: np.ndarray, lon_deg: np.ndarray) -> np.ndarray:
@@ -52,25 +58,28 @@ class _Regular:
         self.dims = (da[lat].dims[0], da[lon].dims[0])
         self.glat = np.asarray(da[lat].values, float)
         self.glon = np.asarray(da[lon].values, float)
+        self.is_global = np.ptp(self.glon) + _step(self.glon) >= 359.9
 
     def nearest(self, slat: np.ndarray, slon: np.ndarray):
         """Nearest (i, j) per station, and True where the station lies outside the grid."""
-        slon = _match_lon(slon, self.glon)
         # Rounded so a station exactly between two cells always takes the lower index.
         i = np.round(np.abs(self.glat[:, None] - slat[None, :]), 9).argmin(axis=0)
-        j = np.round(np.abs(self.glon[:, None] - slon[None, :]), 9).argmin(axis=0)
-        outside = (np.abs(self.glat[i] - slat) > _step(self.glat)) | (
-            np.abs(self.glon[j] - slon) > _step(self.glon)
+        dlon = _calculate_longitude_distance(self.glon[:, None], slon[None, :])
+        j = np.round(dlon, 9).argmin(axis=0)
+        lat_step, lon_step = _find_steps(self.glat, self.glon)
+        outside = (np.abs(self.glat[i] - slat) > lat_step) | (
+            _calculate_longitude_distance(self.glon[j], slon) > lon_step
         )
         return i, j, outside
 
     def candidates(self, slat: float, slon: float, i: int, j: int, radius: int):
         """Cells within +-radius of (i, j), nearest to the station first."""
-        slon = float(_match_lon(np.array([slon]), self.glon)[0])
         ii = np.arange(max(i - radius, 0), min(i + radius, self.glat.size - 1) + 1)
-        jj = np.arange(max(j - radius, 0), min(j + radius, self.glon.size - 1) + 1)
+        jj = np.arange(j - radius, j + radius + 1)
+        n = self.glon.size
+        jj = jj % n if self.is_global else jj[(jj >= 0) & (jj < n)]
         dlat = (self.glat[ii] - slat)[:, None]
-        dlon = (self.glon[jj] - slon)[None, :] * np.cos(np.radians(slat))
+        dlon = _calculate_longitude_distance(self.glon[jj], slon)[None, :] * np.cos(np.radians(slat))
         order = np.argsort(np.round(dlat**2 + dlon**2, 12).ravel(), kind="stable")
         return [(int(ii[k // jj.size]), int(jj[k % jj.size])) for k in order]
 
@@ -89,9 +98,15 @@ class _Curvilinear:
         self.tree = KDTree(self.xyz, leafsize=16)
 
     def nearest(self, slat: np.ndarray, slon: np.ndarray):
-        _, flat = self.tree.query(_unit_sphere(slat, slon))
-        i, j = np.unravel_index(flat, self.glat.shape)
-        return np.asarray(i), np.asarray(j), np.zeros(len(slat), dtype=bool)
+        """Nearest (i, j) per station, and True where the station lies outside the grid."""
+        distance, flat = self.tree.query(_unit_sphere(slat, slon))
+        i, j = map(np.asarray, np.unravel_index(flat, self.glat.shape))
+        # One grid step there: to the farther one of the next cells along the two dims.
+        n0, n1 = self.glat.shape
+        xyz = self.xyz.reshape(n0, n1, 3)
+        beside = (np.where(i + 1 < n0, i + 1, i - 1), j), (i, np.where(j + 1 < n1, j + 1, j - 1))
+        step = np.max([np.linalg.norm(xyz[k] - xyz[i, j], axis=-1) for k in beside], axis=0)
+        return i, j, distance > step
 
     def candidates(self, slat: float, slon: float, i: int, j: int, radius: int):
         n0, n1 = self.glat.shape
@@ -110,6 +125,16 @@ class _Curvilinear:
 
 def _step(grid: np.ndarray) -> float:
     return float(np.median(np.abs(np.diff(grid)))) if grid.size > 1 else np.inf
+
+
+def _find_steps(lat: np.ndarray, lon: np.ndarray) -> tuple[float, float]:
+    """The usual step of both axes of a grid; a single row or column takes the other's."""
+    lat_step, lon_step = _step(lat), _step(lon)
+    if lat.size == 1:  # cells are roughly square
+        lat_step = lon_step
+    elif lon.size == 1:
+        lon_step = lat_step
+    return lat_step, lon_step
 
 
 def _cell(da: xr.DataArray, dims, i: int, j: int) -> xr.DataArray:
@@ -137,6 +162,7 @@ def extract_nearest(
         da, lat_name, lon_name, qa, source_label=source_label
     )
     grid = _Regular(da, lat, lon) if da[lat].ndim == 1 else _Curvilinear(da, lat, lon)
+    da = drop_extra_dims(da, ("time", *grid.dims), label=source_label)
 
     stations = [str(s) for s in ref["station"].values]
     slat = np.asarray(ref["lat"].values, float)

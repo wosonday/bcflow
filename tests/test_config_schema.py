@@ -443,6 +443,15 @@ def test_target_config_rejections(toy_config):
                 group=grp,
             )
 
+    # extreme_values fails on joint data, or empties a station if its threshold has no unit.
+    with pytest.raises(ValidationError, match="one variable at a time"):
+        TargetConfig(
+            name="joint",
+            variables=["tmax", "precip"],
+            method="npdf_transform",
+            post=[{"method": "extreme_values"}],
+        )
+
     with pytest.raises(ValidationError):
         TargetConfig(name="extra", variables=["tmax"], unknown_key=1)
 
@@ -481,3 +490,34 @@ def test_pipeline_targets_partition_validation(toy_config):
     bad_uncovered["targets"] = [{"name": "t1", "variables": ["tmax"]}]
     with pytest.raises(ValidationError, match="not covered"):
         load_config(bad_uncovered)
+
+
+@pytest.mark.parametrize(
+    ("regrid", "params", "message"),
+    [
+        ("idw", {"neighbors": 1}, "no parameter.*neighbors"),
+        ("idw", {"neighbours": 0}, "neighbours"),
+        ("idw", {"neighbours": 17}, "neighbours"),
+        ("idw", {"neighbours": "four"}, "neighbours"),
+        ("idw", {"neighbours": 4.5}, "neighbours"),
+        ("idw", {"neighbours": None}, "neighbours"),
+        ("idw", {"power": 0}, "power"),
+        ("idw", {"power": "two"}, "power"),
+        ("bilinear", {"power": 2}, "only 'idw'"),
+        (None, {"power": 2}, "only 'idw'"),
+    ],
+)
+def test_regrid_params_that_would_be_ignored_are_refused(
+    toy_config, regrid, params, message
+):
+    toy_config["correction"]["tmax"].update(regrid=regrid, regrid_params=params)
+    with pytest.raises(ValidationError, match=f"correction.tmax.*{message}"):
+        load_config(toy_config)
+
+
+@pytest.mark.parametrize(
+    "params", [{"neighbours": 8, "power": 1.5}, {"neighbours": "4.0", "power": "2"}]
+)
+def test_idw_params_are_accepted(toy_config, params):
+    toy_config["correction"]["tmax"].update(regrid="idw", regrid_params=params)
+    assert load_config(toy_config).spec("tmax").regrid_params == params

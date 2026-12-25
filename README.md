@@ -148,7 +148,7 @@ The catalog below comes from `bcflow.discovery.list_methods()` (and
 - **`post`:** runs after primary adjustment (before dry-day restoration and
   physical bounds clipping) via `correction.<var>.post` or `targets[].post`.
 - **Parameter precedence:** method defaults -> variable defaults -> explicit
-  user overrides (`train_params` / `adjust_params` merge recursively at top level).
+  user overrides (`train_params` / `adjust_params` merge key by key; a nested value is replaced whole).
 
 ## Configuration & Examples
 

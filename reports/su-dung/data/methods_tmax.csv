@@ -1,0 +1,8 @@
+method,mean_bias,qq_rmse
+chưa sửa,0.58,1.03
+QDM,0.27,0.46
+EQM,0.15,0.33
+DQM,0.29,0.44
+scaling,0.27,0.6
+variance,0.13,0.4
+PQM,0.13,0.4

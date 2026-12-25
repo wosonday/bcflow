@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from streamlit.testing.v1 import AppTest
 
 from app import runtime
 from app.services.config import config_digest
+from app.ui.components import escape_markdown
 from bcflow.discovery import list_methods
 
 pytestmark = pytest.mark.usefixtures("web_component_discovery_cache")
@@ -131,6 +133,11 @@ def _open(app, path):
     return app
 
 
+def _render_markdown_text(markdown):
+    """The text a browser shows: Markdown drops a backslash before punctuation."""
+    return re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", markdown)
+
+
 def _resolved(app):
     return json.loads(app.json[0].value)
 
@@ -191,10 +198,16 @@ def test_open_absolute_config_preserves_text_and_base_directory(manager, config_
     assert app.session_state["editor_buffer"] == _CONFIG_TEXT
     assert app.text_area(key="config_editor").value == _CONFIG_TEXT
     assert _resolved(app) == _expected_config(config_path)
-    assert any(str(config_path.parent) in item.value for item in app.caption)
+    assert any(f"`{config_path.parent}`" in item.value for item in app.caption)
     assert not app.button(key="validate_config").disabled
     assert app.button(key="run_config").disabled
     assert not manager.starts
+
+
+def test_open_missing_config_shows_its_path(manager, tmp_path):
+    missing = tmp_path / "_draft" / ".toy.yaml"
+    app = _open(_app(), missing)
+    assert any(str(missing) in _render_markdown_text(item.value) for item in app.error)
 
 
 @pytest.mark.parametrize("draft", ["variables: [unterminated", "[]", "null"])
@@ -479,6 +492,53 @@ def test_monitor_renders_structured_progress_and_refreshes_snapshot(manager):
     assert any(item.value == "New diagnostic output" for item in app.code)
     assert not app.get("progress")
     assert not manager.starts
+
+
+@pytest.mark.parametrize(
+    ("text", "markdown"),
+    [
+        (r"\\server\data\_new", r"\\\\server\\data\\\_new"),
+        ("no '*.nc' or '*.csv'", r"no '\*.nc' or '\*.csv'"),
+        ("50 % of 3 station(s): 1.5 mm/d", "50 % of 3 station(s): 1.5 mm/d"),
+    ],
+)
+def test_escape_markdown_keeps_text_as_it_is(text, markdown):
+    assert escape_markdown(text) == markdown
+    assert _render_markdown_text(markdown) == text
+
+
+def test_monitor_shows_paths_in_messages_as_they_are(manager):
+    message = r"Path not found: \\server\data\_new\.toy.nc"
+    error = {"loc": ["model", "sim"], "message": message}
+    job = manager.add_job(
+        "validate",
+        status="failed",
+        returncode=1,
+        error=message,
+        summary={"valid": False, "errors": [error], "warnings": [error]},
+    )
+    app = _app().switch_page("app_pages/monitor.py").run()
+    _no_exceptions(app)
+    assert [_render_markdown_text(item.value) for item in app.error] == [
+        message,
+        f"model.sim: {message}",
+    ]
+    assert [_render_markdown_text(item.value) for item in app.warning] == [message]
+    # A path of its own stands in a code span, where Markdown changes nothing.
+    assert any(item.value == f"Job artifacts: `{job['job_dir']}`" for item in app.caption)
+
+
+def test_monitor_job_list_shows_the_new_status(manager):
+    job = manager.add_job()
+    app = _app().switch_page("app_pages/monitor.py").run()
+    assert "running" in app.selectbox(key="job_choice").proto.raw_value
+    job.update(status="ok", active=False, returncode=0)
+    app.run()
+    _no_exceptions(app)
+    # Without set_value the browser keeps the label it already shows.
+    choice = app.selectbox(key="job_choice").proto
+    assert choice.set_value
+    assert choice.raw_value.startswith("run · ok")
 
 
 def test_monitor_warns_when_final_response_is_missing(manager):

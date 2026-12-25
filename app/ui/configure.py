@@ -11,6 +11,7 @@ from app.runtime import SessionKeys
 from app.services._io import resolve_local_path
 from app.services.config import list_example_configs, load_document, save_copy
 from app.ui.components import (
+    escape_markdown,
     render_json_download,
     render_methods_table,
     render_validation_messages,
@@ -35,7 +36,7 @@ def _start_and_monitor(manager, kind: str, **kwargs) -> None:
         st.session_state[SessionKeys.TRACKED_JOB_ID] = manager.start(kind, **kwargs)
         st.switch_page("app_pages/monitor.py")
     except (ValueError, OSError, RuntimeError) as exc:
-        st.error(str(exc))
+        st.error(escape_markdown(str(exc)))
 
 
 @st.cache_data(ttl=5, show_spinner=False)
@@ -93,12 +94,12 @@ def render() -> None:
             st.session_state[SessionKeys.EDITOR_BUFFER] = document["text"]
             st.session_state[SessionKeys.CONFIG_EDITOR] = document["text"]
         except (ValueError, OSError) as exc:
-            st.error(str(exc))
+            st.error(escape_markdown(str(exc)))
     if document is None:
         st.info("Choose a configuration file and select Open config to begin.")
         return
 
-    st.caption(f"Paths resolve relative to: {document['base_dir']}")
+    st.caption(f"Paths resolve relative to: `{document['base_dir']}`")
     st.session_state.setdefault(
         SessionKeys.CONFIG_EDITOR, st.session_state[SessionKeys.EDITOR_BUFFER]
     )
@@ -110,7 +111,7 @@ def render() -> None:
     )
     config, digest, error = runtime.current_config_with_digest()
     if error:
-        st.error(error, title="Cannot parse this draft")
+        st.error(escape_markdown(error), title="Cannot parse this draft")
     busy = runtime.active_job() is not None
     validation = runtime.matching_validation(digest) if digest else None
     validated = bool(
@@ -175,9 +176,9 @@ def render() -> None:
                         source_path=document["path"],
                         create_parents=True,
                     )
-                    st.success(f"Saved {saved}")
+                    st.success(f"Saved `{saved}`")
                 except (ValueError, OSError) as exc:
-                    st.error(str(exc))
+                    st.error(escape_markdown(str(exc)))
 
     with st.expander("Inspect an input dataset"):
         input_path = st.text_input(

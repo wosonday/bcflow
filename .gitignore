@@ -31,3 +31,5 @@ outputs/
 
 # Toy data (regenerate with scripts/make_toy_data.py)
 data/
+# ... but the reports keep the CSV files behind their figures
+!reports/*/data/

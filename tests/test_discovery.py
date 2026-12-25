@@ -160,7 +160,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "dotc",
-        "class": "dOTC",
+        "class": "DynamicalOTC",
         "summary": "Dynamical Optimal Transport Correction.",
         "family": "adjust_only",
         "min_vars": 2,

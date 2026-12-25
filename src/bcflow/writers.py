@@ -434,7 +434,7 @@ def write_run(
     if config is not None:
         try:  # boundary: orchestration
             text = dump_config_json(config)
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, RecursionError) as exc:
             out["qa"].append(
                 QACheck(
                     name="writers:config:skipped",

@@ -1,0 +1,7 @@
+stage,precip,tmax,tmin
+quét lưới,4.5,4.1,4.9
+đọc lưới,2.0,1.8,2.1
+nạp mô hình,2.1,2.6,2.7
+học và sửa,18.5,15.5,17.0
+gom khối,0.8,0.8,0.7
+ghi tệp,2.5,2.6,

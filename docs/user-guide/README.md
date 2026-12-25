@@ -14,7 +14,7 @@
 | Xem chi tiết kỹ thuật vận hành & kiến trúc giao diện web (English) | [app/README.md](../../app/README.md) | Vòng đời tiến trình nền, giới hạn 1 tác vụ đồng thời, snapshot tại `outputs/.web-jobs/`, kiểm thử web |
 | Xem tổng quan repo chuẩn GitHub/PyPI (English) | [README.md](../../README.md) | Kiến trúc thiết kế, bảng 14 phương pháp, lệnh phát triển và đóng gói |
 
-## Điểm mới nổi bật trong dòng `bcflow 0.3.x`
+## Tính năng chính (có từ dòng `0.3.x`)
 
 - **14 phương pháp hiệu chỉnh:** 11 phương pháp từ `xsdba` cộng thêm 3 phương pháp native trong `bcflow.native` (`variance_scaling`, `parametric_quantile_mapping`, `power_transformation`).
 - **Đọc kết quả an toàn với `bcflow.results`:** nạp `manifest.json`, `qa.json`, `evaluation.csv`, `change_signal.csv` (`read_change_signal()`, giới hạn xem trước cấu hình được) và phân giải đường dẫn đầu ra an toàn chống path traversal / symlink thoát thư mục.

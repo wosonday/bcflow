@@ -8,7 +8,11 @@ from app import runtime
 from app.runtime import SessionKeys
 from app.services.results import qa_checks_frame
 from app.services.runner import latest_cell_progress
-from app.ui.components import render_validation_messages, render_variable_status_table
+from app.ui.components import (
+    escape_markdown,
+    render_validation_messages,
+    render_variable_status_table,
+)
 
 
 def _show_summary(job: dict) -> None:
@@ -46,7 +50,7 @@ def _show_summary(job: dict) -> None:
                     alt="Run quality-assurance checks",
                 )
         if summary.get("error"):
-            st.error(summary["error"])
+            st.error(escape_markdown(summary["error"]))
 
 
 def _render_monitor_body(manager, history: list[dict]) -> None:
@@ -54,12 +58,14 @@ def _render_monitor_body(manager, history: list[dict]) -> None:
         st.info("No jobs yet. Open Configure, load a config, and validate it first.")
         return
     ids = [job["id"] for job in history]
+    choice = st.session_state.get(SessionKeys.JOB_CHOICE)
     tracked = st.session_state.get(SessionKeys.TRACKED_JOB_ID)
     if tracked in ids and st.session_state.get(SessionKeys.MONITOR_TRACKING) != tracked:
-        st.session_state[SessionKeys.JOB_CHOICE] = tracked
+        choice = tracked
         st.session_state[SessionKeys.MONITOR_TRACKING] = tracked
-    if st.session_state.get(SessionKeys.JOB_CHOICE) not in ids:
-        st.session_state[SessionKeys.JOB_CHOICE] = ids[0]
+    # Set on every run: a label holds the job's status, and the browser keeps the
+    # label it shows until the value is sent again.
+    st.session_state[SessionKeys.JOB_CHOICE] = choice if choice in ids else ids[0]
     labels = {
         job["id"]: f"{job['kind']} · {job['status']} · {job['created_at']}"
         for job in history
@@ -92,7 +98,9 @@ def _render_monitor_body(manager, history: list[dict]) -> None:
                 manager.request_cancel(selected)
                 st.rerun()
             except (OSError, KeyError) as exc:
-                st.error(f"Cannot request cancellation: {str(exc)[:500]}")
+                st.error(
+                    f"Cannot request cancellation: {escape_markdown(str(exc)[:500])}"
+                )
     elif job["status"] == "ok":
         st.success("Job completed successfully.")
     elif job["status"] == "cancelled":
@@ -100,7 +108,11 @@ def _render_monitor_body(manager, history: list[dict]) -> None:
             "Job cancelled. Only completed work confirmed by the backend is available."
         )
     else:
-        st.error(job.get("error") or "The job did not complete successfully.")
+        st.error(
+            escape_markdown(
+                job.get("error") or "The job did not complete successfully."
+            )
+        )
 
     progress = job.get("progress") or {}
     if progress:
@@ -129,7 +141,7 @@ def _render_monitor_body(manager, history: list[dict]) -> None:
                 text=f"{completed:,}/{total:,} {progress.get('unit', '')}",
             )
     _show_summary(job)
-    st.caption(f"Job artifacts: {job['job_dir']}")
+    st.caption(f"Job artifacts: `{job['job_dir']}`")
     with st.expander("Diagnostic log", expanded=bool(job.get("error"))):
         st.code(
             job.get("logs") or "No diagnostic output.", language=None, wrap_lines=True

@@ -1,0 +1,29 @@
+{
+  "report_inputs": {
+    "data/cost.csv": "a0095df28f8b8574235e9c38adbe484ef1fc0e9d3c50aed7b5eb4e5ca7cd96b1",
+    "data/cycle.csv": "4aea6ca73c9c7926f4d12e277248490847f2c1e5a529273ddb2a546d3dbf2388",
+    "data/interp.csv": "3a83edf8151202b8392a07371e7e545fe4ed63e3d4dfabefea91a084000df0f0",
+    "data/inverted.csv": "350c6e7f41efe293131816fe51793afcc259cf17172182532f741feebbacab92",
+    "data/link.csv": "c6580be3a9003b820e390ce9d2952b98c020213ec809c49e4e5aa895fcbe1d56",
+    "data/long.csv": "2cc51e35e83b48f6ccf75f2d20a4c00709ad890fa44e1797312e2e1affaeeedc",
+    "data/methods_rain.csv": "84d03506b79101a3f8506f9a6edf6043925f386bf1e04950d003f8c97c78956a",
+    "data/methods_tmax.csv": "9d3c615722a1b09c42a1b1be0f7f8f5078bd97c643db8fb72759b78358eac5f0",
+    "data/month_precip.csv": "46606bbebaa9f3d7aaca867ad22fa8cbb52c4f38c511fbe052336ea60b30aea8",
+    "data/month_tmax.csv": "0fd6df0f9668ad419744065b98b10d0f3e974b5fb6514d23c975d3b9ecc7ad1a",
+    "data/month_tmin.csv": "e02bbe294ecaa14dc421a1bffe66eacc41bac7a8f139dce3907be055a5ca72e3",
+    "data/multi.csv": "f5ed8201c62cd841d6d1599c9f45540fab571eb90399a0e93bbee309c5276982",
+    "data/post.csv": "a66dedb09be32cf6b4e737ded2fc5d34ac2963e85362f2fde2ebb67fe42df035",
+    "data/quantile_precip.csv": "7f3d4c4a37a80bce927dd7928a9cdfb4be133060583d6ddb930f232e7cd4ef1e",
+    "data/ram.csv": "531a889e35c1aeb650ea7b443fa71e255eaaff9ecf0cd3daaecf059412ee4948",
+    "data/rank.csv": "c29af6c828b87f21be71dd761da226395894e431ce9085e8096386493b7bda7b",
+    "data/real.csv": "a90b5b83930a642c0519da51e2dff8ae46a904ada46d6c716065ca50b7916dc3",
+    "data/seconds.csv": "e6fdad46beeae7b28da21c6812a41f4d7e561e848b2d7a70ace6ec6a48f6dfb3",
+    "data/signal.csv": "f0552c8b22ca3e2edafb84d3863bca57e1f700fe7d9013ea241b26afdd2693b9",
+    "data/toy.csv": "9ddaf10c8d267b8530dda076ee043a9e60eb6e2c2a36562aa6c0b5f1067355e8",
+    "data/validation.csv": "e9e5fe3c677d0db1c7d3dbfd3398d8ded05475080cf2096031e93f1cc1b4b5b6",
+    "data/wet_share.csv": "c7046b6b8752397c4d7cdc50bdc706ce1ec7b6294406876c6212b8bf0803574e",
+    "data/worse.csv": "c096eaa88629fe6f94a88657dc95e2e28abade4daaa8032499142727501e31dc",
+    "data/years_rain.csv": "dd8752da2d783ebc99da9a658ee0f02cd0e5639c9041f2e043014e1874ec1abb",
+    "data/years_tmax.csv": "13e2dbe6abbb8ab241594e554ecd0db80e2e9ba727cb1bd70ad972805bc363c1"
+  }
+}

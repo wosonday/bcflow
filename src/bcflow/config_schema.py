@@ -36,6 +36,8 @@ from pydantic import (
     ConfigDict,
     Field,
     FiniteFloat,
+    TypeAdapter,
+    ValidationError,
     field_validator,
     model_validator,
 )
@@ -69,7 +71,7 @@ def _validate_json_value(value: Any) -> Any:
     """
     try:  # boundary: parse
         dump_config_json(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, RecursionError) as exc:
         raise ValueError(
             f"not valid in JSON ({exc}); use a finite number, or quote a date used as a key."
         ) from exc
@@ -104,6 +106,35 @@ class StationsConfig(BaseModel):
 
 # Must list the same names as regrid.METHODS (guarded by a test).
 RegridMethod = Literal["nearest", "idw", "bilinear", "bicubic", "conservative", "patch"]
+
+
+# What 'idw' takes. A number written as text counts, as everywhere in the config.
+_IDW_PARAMS = {
+    "neighbours": (
+        TypeAdapter(Annotated[int, Field(ge=1, le=16)]),
+        "a whole number from 1 to 16",
+    ),
+    "power": (TypeAdapter(Annotated[FiniteFloat, Field(gt=0)]), "a number above 0"),
+}
+
+
+def _validate_regrid_params(place: str, regrid: str, params: dict[str, Any]) -> None:
+    """Refuse parameters that regridding would ignore or could not use."""
+    allowed = _IDW_PARAMS if regrid == "idw" else {}
+    unknown = sorted(params.keys() - allowed.keys())
+    if unknown:
+        hint = "use 'neighbours' and 'power'" if allowed else "only 'idw' takes any"
+        raise ValueError(
+            f"{place}.regrid_params: regrid '{regrid}' has no parameter {unknown}; {hint}."
+        )
+    for name, value in params.items():
+        adapter, expected = allowed[name]
+        try:  # boundary: parse
+            adapter.validate_python(value)
+        except ValidationError:
+            raise ValueError(
+                f"{place}.regrid_params.{name} must be {expected}, got {value!r}."
+            ) from None
 
 
 class RegionConfig(BaseModel):
@@ -203,6 +234,11 @@ class TargetConfig(BaseModel):
         if self.window > 1 and self.group == "none":
             raise ValueError(
                 "window > 1 cannot be used with group='none' (single whole-year group)."
+            )
+        if self.post and len(self.variables) > 1:
+            raise ValueError(
+                f"target {self.name!r}: 'post' steps correct one variable at a time, "
+                f"got {self.variables}."
             )
         if self.method == "mbcn" and self.group != "none":
             raise ValueError(
@@ -425,6 +461,7 @@ class PipelineConfig(BaseModel):
                 raise ValueError(
                     f"correction.{v}: window > 1 cannot be used with group='none'."
                 )
+            _validate_regrid_params(f"correction.{v}", spec.regrid, spec.regrid_params)
         if self.targets is not None:
             if not self.targets:
                 raise ValueError(

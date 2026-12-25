@@ -10,6 +10,7 @@ into stderr, which warnings.warn() cannot guarantee behind a user interface.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from textwrap import shorten
 from typing import Any, Literal
 
 Status = Literal["pass", "warn", "fail"]
@@ -50,3 +51,19 @@ def warnings_only(checks: list[QACheck]) -> list[QACheck]:
 def all_pass(checks: list[QACheck]) -> bool:
     """True if no check has status 'fail'."""
     return not failures(checks)
+
+
+def describe_error(exc: BaseException) -> str:
+    """Text of `exc`; if another error is behind it, its first line and that cause.
+
+    xsdba only says "... failed on block with coords ..." and keeps the real error in
+    __cause__, where a report would not show it.
+    """
+    root = exc
+    while root.__cause__ is not None:
+        root = root.__cause__
+    text, cause = str(exc), str(root)
+    if root is exc or (cause and cause in text):
+        return text
+    first_line = text.split("\n", 1)[0]
+    return f"{first_line} Cause: {type(root).__name__}: {shorten(cause, 500)}"

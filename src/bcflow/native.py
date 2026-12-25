@@ -1,11 +1,13 @@
-"""Grouped univariate adjustments implemented by bcflow."""
+"""Grouped univariate adjustments implemented by bcflow, and dOTC for any length."""
 
 from __future__ import annotations
+
+import functools
 
 import numpy as np
 import xarray as xr
 from scipy import optimize, stats
-from xsdba.adjustment import TrainAdjust
+from xsdba.adjustment import TrainAdjust, dOTC
 from xsdba.base import Grouper, map_blocks, map_groups
 from xsdba.units import convert_units_to
 from xsdba.utils import broadcast
@@ -206,3 +208,44 @@ class PowerTransformation(_NativeGrouped):
         if kind != "*":
             raise ValueError("power_transformation requires kind='*' for precipitation.")
         return cls._fit(ref, hist, group=group, kind=kind)
+
+
+def _select_group(da: xr.DataArray, group: Grouper, label: int) -> xr.DataArray:
+    """The days of one group, with the days that its window adds around them."""
+    main = (group.get_index(da) == label).astype(float)
+    near = main.rolling(time=group.window, center=True, min_periods=1).max()
+    return da.isel(time=near.values > 0)
+
+
+class DynamicalOTC(dOTC):
+    """Dynamical Optimal Transport Correction.
+
+    dOTC of xsdba for a sim of any length, that leaves empty what it cannot transport.
+    xsdba only takes a sim as long as ref, because it puts the dates of ref on it. Each
+    group of days also needs two different values of every variable in all three series:
+    otherwise xsdba raises for all stations, or POT gets NaN, which ends Python itself.
+    """
+
+    _allow_diff_time_sizes = True
+
+    @classmethod
+    @functools.wraps(dOTC._adjust.__func__)  # its signature lists the parameters
+    def _adjust(cls, ref, hist, sim, *, group, pts_dim="multivar", **kwargs):
+        whole = Grouper("time", add_dims=group.add_dims)
+        # Frequency adaptation divides by zero as well, but without harm.
+        zero_division = "warn" if kwargs.get("adapt_freq_thresh") else "raise"
+        scen = xr.full_like(sim, np.nan)
+        for label in np.unique(group.get_index(sim)):
+            days = [_select_group(da, group, label) for da in (ref, hist, sim)]
+            if not all(da.sizes["time"] for da in days):
+                continue
+            complete = [da.where(da.notnull().all(pts_dim)) for da in days]
+            varies = [(da.max("time") > da.min("time")).all(pts_dim) for da in complete]
+            usable = varies[0] & varies[1] & varies[2]
+            if not usable.any():
+                continue
+            days = [da.where(usable, drop=True) for da in days]
+            with np.errstate(divide=zero_division, invalid=zero_division):
+                part = super()._adjust(*days, group=whole, pts_dim=pts_dim, **kwargs)
+            scen = scen.fillna(part.isel(time=(group.get_index(part) == label).values))
+        return scen

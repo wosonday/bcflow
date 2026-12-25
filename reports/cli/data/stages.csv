@@ -1,0 +1,13 @@
+stage,precip,tmax,tmin
+loading_reference,0.7,0.4,0.5
+scanning_reference,4.5,4.1,4.9
+reading_reference,2.0,1.8,2.1
+loading_model,2.1,2.6,2.7
+worker_selection,0.0,0.0,0.0
+block_started,0.0,0.0,0.0
+extracting,0.0,0.0,0.0
+regridding,0.1,0.1,0.1
+training_and_adjusting,18.5,15.5,17.0
+block_finished,0.8,0.8,0.7
+combining,0.2,0.2,0.2
+writing,2.5,2.6,

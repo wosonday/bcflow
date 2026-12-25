@@ -42,7 +42,7 @@ def load_document(path: str | Path) -> dict:
     suffix = _format(source.suffix)
     raw = read_bounded_bytes(source, _MAX_DOCUMENT_BYTES, label="Config document")
     try:  # boundary: parse
-        text = raw.decode("utf-8")
+        text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise ValueError(f"Config document is not valid UTF-8: {source}") from exc
     resolve_document(text, suffix, source.parent)

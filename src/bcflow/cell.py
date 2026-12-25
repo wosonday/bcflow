@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 from time import monotonic
 from typing import Any
@@ -9,9 +10,15 @@ from typing import Any
 import numpy as np
 import xarray as xr
 import xsdba.processing
+import xsdba.utils
 from xsdba.base import Grouper
 
-from .grouping import build_grouper, sample_size_qa
+from .grouping import (
+    build_grouper,
+    count_quantiles,
+    find_quantile_settings,
+    sample_size_qa,
+)
 from .methods import MethodSpec, check_available, get_method
 from .preprocess import (
     SEED,
@@ -159,7 +166,7 @@ def _to_tensor(
     return sub[variables[0]]
 
 
-def _inject_registry_defaults(
+def inject_registry_defaults(
     method: MethodSpec,
     variables: tuple[str, ...],
     specs: dict[str, VariableSpec],
@@ -171,29 +178,21 @@ def _inject_registry_defaults(
     for key in method.registry_defaults:
         if key == "kind":
             train_kws.setdefault("kind", primary_spec.kind)
-        elif key == "thresh":
+        elif key in ("thresh", "cluster_thresh"):
             if primary_spec.adapt_freq_thresh:
-                train_kws.setdefault("thresh", primary_spec.adapt_freq_thresh)
-            elif "thresh" not in train_kws:
+                train_kws.setdefault(key, primary_spec.adapt_freq_thresh)
+            elif key not in train_kws:
                 raise ValueError(
-                    f"Method '{method.name}' requires 'thresh' via train_params "
-                    f"or spec.adapt_freq_thresh for '{primary_spec.name}'."
-                )
-        elif key == "cluster_thresh":
-            if primary_spec.adapt_freq_thresh:
-                train_kws.setdefault("cluster_thresh", primary_spec.adapt_freq_thresh)
-            elif "cluster_thresh" not in train_kws:
-                raise ValueError(
-                    f"Method '{method.name}' requires 'cluster_thresh' via train_params "
-                    f"or spec.adapt_freq_thresh for '{primary_spec.name}'."
+                    f"Method '{method.name}' needs a threshold: set '{key}' in "
+                    f"train_params, or 'adapt_freq_thresh' of '{primary_spec.name}'."
                 )
         elif key == "crd_dim":
             train_kws.setdefault("crd_dim", STACK_DIM)
         elif key == "base_kws_vars":
-            adjust_kws.setdefault(
-                "base_kws_vars",
-                {v: {"kind": specs[v].kind} for v in variables},
-            )
+            given = adjust_kws.get("base_kws_vars") or {}
+            adjust_kws["base_kws_vars"] = {
+                v: {"kind": specs[v].kind, **given.get(v, {})} for v in variables
+            }
 
 
 def _fill_registry_defaults(
@@ -219,25 +218,29 @@ def _fill_registry_defaults(
             explicit_train=dict(plan.train_params),
             explicit_adjust=dict(plan.adjust_params),
         )
-    _inject_registry_defaults(method, plan.variables, specs, train_kws, adjust_kws)
+    inject_registry_defaults(method, plan.variables, specs, train_kws, adjust_kws)
+    train_kws, adjust_kws = copy.deepcopy((train_kws, adjust_kws))  # keep the plan as it is
+    for kws in (*find_quantile_settings(train_kws), *find_quantile_settings(adjust_kws)):
+        if "nquantiles" in kws:
+            count_quantiles(kws["nquantiles"])  # ValueError for one that xsdba cannot use
+            if isinstance(kws["nquantiles"], (list, tuple)):  # it wants an array
+                kws["nquantiles"] = np.asarray(kws["nquantiles"], dtype=float)
 
     grouper = build_grouper(plan.group, window=plan.window, pool_dims=plan.pool_dims)
 
-    if emit_sample_size_qa and "nquantiles" in train_kws:
-        nq_val = train_kws["nquantiles"]
-        nquantiles = (
-            int(nq_val) if isinstance(nq_val, (int, np.integer)) else len(nq_val)
-        )
-        n_years = max(0, round(ref_t.sizes["time"] / 365.25))
-        qa.append(
-            sample_size_qa(
-                plan.group,
-                plan.window,
-                n_years,
-                nquantiles,
-                variable=plan.target_name,
+    if "nquantiles" in train_kws:
+        nquantiles = count_quantiles(train_kws["nquantiles"])
+        if emit_sample_size_qa:
+            n_years = max(0, round(ref_t.sizes["time"] / 365.25))
+            qa.append(
+                sample_size_qa(
+                    plan.group,
+                    plan.window,
+                    n_years,
+                    nquantiles,
+                    variable=plan.target_name,
+                )
             )
-        )
 
     return train_kws, adjust_kws, grouper
 
@@ -330,6 +333,15 @@ def _preprocess(
     return ref_t, hist_t, zeros
 
 
+def _blank_constant_groups(da: xr.DataArray, group: str | Grouper) -> xr.DataArray:
+    """da without the groups of days, at each station, where a variable never changes."""
+    group = group if isinstance(group, Grouper) else Grouper(group)
+    varies = group.apply(lambda x, dim: (x.max(dim) > x.min(dim)).all(STACK_DIM), da)
+    if varies.all():
+        return da
+    return da.where(xsdba.utils.broadcast(varies, da, group=group))
+
+
 def _train(
     method: MethodSpec,
     ref_t: xr.DataArray,
@@ -340,6 +352,9 @@ def _train(
 ) -> tuple[Any | None, xr.Dataset | None]:
     """Step 5: fit train_adjust methods; return (None, None) for adjust_only."""
     if method.family == "train_adjust":
+        if method.name == "principal_components":
+            # xsdba inverts a matrix of hist, and one that is singular stops all stations.
+            hist_t = _blank_constant_groups(hist_t, train_kws["group"])
         # Random rotations (mbcn) and native adapt_freq draw from NumPy's global generator.
         np.random.seed(seed)
         trained = method.cls.train(ref_t, hist_t, **train_kws)
@@ -353,6 +368,84 @@ def _has_string_non_time_coord(da: xr.DataArray) -> bool:
         name != "time" and coord.dtype.kind in ("U", "S", "O", "T")
         for name, coord in da.coords.items()
     )
+
+
+def _adjust_by_position(
+    trained: Any, sim_t: xr.DataArray, adjust_kws: dict[str, Any]
+) -> xr.DataArray:
+    """trained.adjust() with the text ids of a dimension replaced by their position.
+
+    Unless interp is "nearest", xsdba.utils.broadcast interpolates the trained factors
+    along every dimension they share with sim, and xarray cannot interpolate along text.
+    """
+    ids = {
+        d: sim_t[d]
+        for d in sim_t.dims
+        if d in trained.ds.dims and sim_t[d].dtype.kind in ("U", "S", "O", "T")
+    }
+    positions = {d: np.arange(sim_t.sizes[d]) for d in ids}
+    numbered = copy.copy(trained)  # shallow: `trained` keeps its ids for adj.nc
+    numbered.ds = trained.ds.sel(ids).assign_coords(positions)
+    scen_t = numbered.adjust(sim_t.assign_coords(positions), **adjust_kws)
+    return scen_t.assign_coords(ids)
+
+
+def _find_usable_days(
+    group: Grouper, ref_t: xr.DataArray, hist_t: xr.DataArray, sim_t: xr.DataArray
+) -> xr.DataArray:
+    """True on the days of sim, at each station, whose block MBCn can put in order.
+
+    It divides by the spread of each variable in a block of days. Where a variable has no
+    data or one single value, xsdba raises for all stations, or sorts the days by size.
+    """
+    usable = xr.zeros_like(sim_t.isel({STACK_DIM: 0}, drop=True), dtype=bool)
+    # Positions in ref, as in MBCn: the three series are equally long here.
+    blocks, windows = xsdba.processing.grouped_time_indexes(ref_t["time"], group)
+    for block, window in zip(blocks.values, windows.values, strict=True):
+        near = {"time": window[window >= 0].astype(int)}
+        varies = xr.ones_like(usable.isel(time=0, drop=True))
+        for da in (ref_t, hist_t, sim_t):
+            days = da.isel(near)
+            varies &= (days.max("time") > days.min("time")).all(STACK_DIM)
+        usable[{"time": block[block >= 0].astype(int)}] = varies
+    return usable
+
+
+def _adjust_mbcn(
+    trained: Any,
+    ref_t: xr.DataArray,
+    hist_t: xr.DataArray,
+    sim_t: xr.DataArray,
+    adjust_kws: dict[str, Any],
+) -> xr.DataArray:
+    """trained.adjust() for a sim of any length; a station it cannot rank stays empty.
+
+    xsdba 0.7 picks the days of sim by their position in ref: a longer sim came back
+    as 0 after that many days, a shorter one raised IndexError. Empty days at the end
+    of the shorter series make the lengths equal, and every step of MBCn skips them.
+    """
+    # Without all its variables a day has no rank, and would get the largest values.
+    sim_t = sim_t.where(sim_t.notnull().all(STACK_DIM))
+    dates = sim_t["time"]
+    n_ref, n_sim = ref_t.sizes["time"], sim_t.sizes["time"]
+    if trained.group.name == "time":
+        longest = max(ref_t["time"].values, dates.values, key=len)
+        sim_t, ref_t, hist_t = (
+            da.drop_vars("time")
+            .pad(time=(0, longest.size - da.sizes["time"]))
+            .assign_coords(time=longest)
+            for da in (sim_t, ref_t, hist_t)
+        )
+    elif n_ref != n_sim:
+        raise ValueError(
+            f"mbcn grouped by {trained.group.name!r} needs as many days in 'sim' ({n_sim}) "
+            f"as in the calibration period ({n_ref}); remove 'group' from base_kws."
+        )
+    usable = _find_usable_days(trained.group, ref_t, hist_t, sim_t)
+    trained = copy.copy(trained)  # shallow: `trained` keeps its factors for adj.nc
+    trained.ds = trained.ds.assign(af_q=trained.ds["af_q"].fillna(0))  # NaN raises
+    scen_t = trained.adjust(sim_t, ref_t, hist_t, **adjust_kws).where(usable)
+    return scen_t.isel(time=slice(n_sim)).assign_coords(time=dates)
 
 
 def _adjust(
@@ -370,8 +463,8 @@ def _adjust(
     if zeros is not None:
         sim_t = zeros.jitter(sim_t)
 
-    # xsdba's LOCI defaults interp="linear", which raises UFuncTypeError in
-    # xsdba.utils.broadcast on string station coordinates unless overridden.
+    # xsdba's LOCI defaults to interp="linear"; "nearest" is kept for text ids so
+    # results stay the same as in earlier versions. Ask for "linear" to get it.
     if (
         method.name == "loci"
         and "interp" not in adjust_kws
@@ -382,13 +475,16 @@ def _adjust(
     np.random.seed(seed)
     if method.family == "train_adjust":
         if method.name == "mbcn":
-            scen_t = trained.adjust(sim_t, ref_t, hist_t, **adjust_kws)
+            scen_t = _adjust_mbcn(trained, ref_t, hist_t, sim_t, adjust_kws)
+        elif adjust_kws.get("interp", "nearest") != "nearest":
+            scen_t = _adjust_by_position(trained, sim_t, adjust_kws)
         else:
             scen_t = trained.adjust(sim_t, **adjust_kws)
     elif method.supports_projection:
         scen_t = method.cls.adjust(ref_t, hist_t, sim_t, **adjust_kws)
-    else:
-        scen_t = method.cls.adjust(ref_t, hist_t, **adjust_kws)
+    else:  # otc: 0/0, as for a variable that never changes, ends Python inside POT
+        with np.errstate(divide="raise", invalid="raise"):
+            scen_t = method.cls.adjust(ref_t, hist_t, **adjust_kws)
 
     if isinstance(scen_t, xr.Dataset) and "scen" in scen_t:
         scen_t = scen_t["scen"]
@@ -463,7 +559,7 @@ def _finalize(
                 **dict(post_spec.default_adjust_params),
                 **dict(step.adjust_params),
             }
-            _inject_registry_defaults(
+            inject_registry_defaults(
                 post_spec, plan.variables, specs, post_train, post_adjust
             )
 

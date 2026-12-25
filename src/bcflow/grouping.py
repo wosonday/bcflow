@@ -17,8 +17,10 @@ fewer than ~3*nquantiles samples is mostly interpolation noise).
 
 from __future__ import annotations
 
-from collections.abc import Hashable
+from collections.abc import Collection, Hashable
+from typing import Any
 
+import numpy as np
 import xarray as xr
 from xsdba.base import Grouper
 
@@ -102,6 +104,35 @@ def effective_samples(group: str, window: int, n_years: int) -> int:
     return max(0, round(samples))
 
 
+def count_quantiles(nquantiles: Any) -> int:
+    """How many quantiles `nquantiles` asks for: a whole number, or a list of levels."""
+    values = np.asarray(nquantiles)
+    is_level_list = values.ndim == 1 and values.size > 0 and values.dtype.kind in "fiu"
+    # xsdba takes the first and last level for the tails, so they must be in order.
+    if is_level_list and values.min() >= 0 and values.max() <= 1 and (np.diff(values) > 0).all():
+        return values.size
+    if values.ndim == 0 and values.dtype.kind in "iu" and values >= 1:
+        return int(values)
+    raise ValueError(
+        "nquantiles must be a whole number of at least 1, or a rising list of quantiles "
+        f"between 0 and 1; got {nquantiles!r}."
+    )
+
+
+def find_quantile_settings(params: dict[str, Any]) -> list[dict[str, Any]]:
+    """The dicts within train or adjustment parameters that may hold `nquantiles`.
+
+    Besides `params` itself these are `base_kws`, for the method that npdf_transform and
+    mbcn repeat, and in `base_kws_vars` of mbcn one dict per variable.
+    """
+    by_variable = params.get("base_kws_vars")
+    nested = [
+        params.get("base_kws"),
+        *(by_variable.values() if isinstance(by_variable, dict) else ()),
+    ]
+    return [params, *(kws for kws in nested if isinstance(kws, dict))]
+
+
 def sample_size_qa(
     group: str,
     window: int,
@@ -145,7 +176,7 @@ def sample_size_qa(
             message=(
                 f"{variable}: only ~{samples} samples per {group!r} group over "
                 f"{n_years} year(s), but nquantiles={nquantiles} "
-                f"(need samples // 3 = {samples // 3} or more). Widen the "
+                f"(at most samples // 3 = {samples // 3} is advised). Widen the "
                 "calibration period, coarsen the group, or lower nquantiles."
             ),
             context=context,
@@ -189,6 +220,7 @@ def resolve_latlon_dims(
 
     if lat is None or lon is None:
         found = sorted(str(n) for n in available.values())
+        section = "grid" if source_label.endswith(":ref") else "model"
         qa.append(
             QACheck(
                 name=f"grid:{source_label}:latlon_not_found",
@@ -196,12 +228,34 @@ def resolve_latlon_dims(
                 message=(
                     f"Could not find latitude/longitude in {source_label} "
                     f"(lat_name={lat_name!r}, lon_name={lon_name!r}). Found: {found}. "
-                    "Set model.lat_name / model.lon_name in the config."
+                    f"Set {section}.lat_name / {section}.lon_name in the config."
                 ),
-                context={"variable": source_label.split(":")[0], "available": found},
+                context={
+                    "variable": source_label.split(":")[0],
+                    "available": found,
+                    "not_found": [
+                        name
+                        for name, coord in (("lat_name", lat), ("lon_name", lon))
+                        if coord is None
+                    ],
+                },
             )
         )
         raise ValueError(
             f"Could not find lat/lon in {source_label} -- see QACheck 'grid:{source_label}:latlon_not_found'."
         )
     return lat, lon
+
+
+def drop_extra_dims(
+    da: xr.DataArray, dims: Collection[Hashable], *, label: str
+) -> xr.DataArray:
+    """`da` without the dimensions outside `dims` that have one level (e.g. height)."""
+    extra = [d for d in da.dims if d not in dims]
+    larger = {str(d): da.sizes[d] for d in extra if da.sizes[d] > 1}
+    if larger:
+        raise ValueError(
+            f"{label} has extra dimension(s) {larger}; keep one level of each in the "
+            "file first, e.g. ds.isel(height=0)."
+        )
+    return da.squeeze(extra, drop=True)

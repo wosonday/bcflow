@@ -129,6 +129,8 @@ def test_missing_and_invalid_manual_manifests_are_useful_warnings(runtime, tmp_p
         "Cannot open this manifest" in item.value and "missing.json" in item.value
         for item in app.warning
     )
+    app.text_input(key="results_manual_manifest").set_value(r"a\_b.json").run()
+    assert any(r"a\\\_b.json" in item.value for item in app.warning)
     bad = tmp_path / "bad.json"
     bad.write_text("{invalid", encoding="utf-8")
     app.text_input(key="results_manual_manifest").set_value(str(bad)).run()

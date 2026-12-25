@@ -23,6 +23,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import signal
 import sys
@@ -360,7 +361,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
-    json_help = "machine-readable JSON on stdout (for the desktop app)"
+    json_help = "machine-readable JSON on stdout (for the web app and scripts)"
     run = sub.add_parser("run", help="run the pipeline and write the outputs")
     run.add_argument("config", type=Path, help="path to a YAML or JSON config file")
     run.add_argument("--json", action="store_true", help=json_help)
@@ -394,6 +395,9 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        # As Python does for stderr: a path the code page lacks must not stop the command.
+        sys.stdout.reconfigure(errors="backslashreplace")
     return _COMMANDS[args.command](args)
 
 
