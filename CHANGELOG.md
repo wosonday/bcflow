@@ -4,6 +4,8 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
 ### Fixed
 
 - **`mbcn` returned 0 for every day after the length of the calibration period.** With 25
