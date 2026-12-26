@@ -32,6 +32,10 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 - **`conservative` lost the rain on one side of the globe** when a global reference and the
   model start at different longitudes: with a model in 0..360 and a reference in -180..180,
   about half of the cells got 0.0.
+- **Any `adjust_params` for `precip` removed its default `interp: nearest`.** Even an empty
+  `{}` silently changed the interpolation of the quantile methods to `linear`. What you set
+  is now added key by key to the defaults of the variable, as documented. Results of such a
+  config change unless it names `interp`; write `interp: linear` for the earlier ones.
 - With a model file of only one or two rows or columns of cells, `patch` returned values that
   were too small, e.g. 289 for 300 K. On the centre of a single row `bilinear` returned no
   data and `bicubic` 0. Stations and cells far from such a model are now reported.
@@ -91,10 +95,8 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
   same; xsdba alone would take about 60 times the size of the scenario. With `pool_dims` the
   ranks are shared by the pooled stations.
 - For the results of 0.4.0 with such a window, and a faster run, set
-  `adjust_params: {rank_window: false}`. For `precip` write
-  `{rank_window: false, interp: nearest}`, because `adjust_params` replaces the defaults of
-  the variable. When `adj.nc` is used with xsdba directly, `adjust()` now needs
-  `rank_window=True` to give the values of `scen.nc`.
+  `adjust_params: {rank_window: false}`. When `adj.nc` is used with xsdba directly,
+  `adjust()` now needs `rank_window=True` to give the values of `scen.nc`.
 - `validate` also refuses what would only fail in a run: unknown names in `train_params` and
   `adjust_params`, a bad `nquantiles`, units or thresholds that cannot be converted, `loci`
   and `extreme_values` without a threshold, and a method for one variable in a target of

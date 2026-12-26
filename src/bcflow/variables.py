@@ -102,7 +102,7 @@ def resolve_method_params(
     explicit_train: dict[str, Any] | None = None,
     explicit_adjust: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Resolve method-owned defaults with variable-level and explicit overrides."""
+    """Merge the parameters key by key: method, variable, `spec`, then the explicit ones."""
     train = {
         **dict(meta.default_train_params),
         **spec.train_params,
@@ -111,7 +111,9 @@ def resolve_method_params(
     adjust = dict(meta.default_adjust_params)
     default_spec = DEFAULTS.get(spec.name)
     default_adjust = default_spec.adjust_params if default_spec is not None else {}
-    if meta.uses_quantiles or spec.adjust_params != default_adjust:
+    if meta.uses_quantiles:  # interp of precip is not meant for the other methods
+        adjust.update(default_adjust)
+    if spec.adjust_params != default_adjust:
         adjust.update(spec.adjust_params)
     if explicit_adjust:
         adjust.update(explicit_adjust)
