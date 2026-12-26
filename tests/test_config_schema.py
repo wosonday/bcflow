@@ -229,6 +229,43 @@ def test_resolve_method_params_explicit_adjust_on_scaling_passes_through():
     assert explicit_adjust == {"interp": "nearest"}
 
 
+@pytest.mark.parametrize(
+    ("method", "correction", "target", "expected"),
+    [
+        (
+            "quantile_delta_mapping",
+            {},
+            {},
+            {"interp": "nearest", "extrapolation": "constant"},
+        ),
+        (
+            "quantile_delta_mapping",
+            {"rank_window": False},
+            {"extrapolation": "nan"},
+            {"interp": "nearest", "extrapolation": "nan", "rank_window": False},
+        ),
+        (
+            "quantile_delta_mapping",
+            {"interp": "linear"},
+            {},
+            {"interp": "linear", "extrapolation": "constant"},
+        ),
+        # loci interpolates linearly by itself: the default of precip is not meant for it
+        ("loci", {"skip_input_checks": True}, {}, {"skip_input_checks": True}),
+    ],
+)
+def test_adjust_params_keep_the_defaults_they_do_not_name(
+    toy_config, method, correction, target, expected
+):
+    """precip has interp: nearest, and any other parameter used to remove it."""
+    toy_config["correction"]["precip"] = {"method": method, "adjust_params": correction}
+    spec = load_config(toy_config).spec("precip")
+    _, adjust = resolve_method_params(
+        spec, get_method_meta(method), explicit_adjust=target
+    )
+    assert adjust == expected
+
+
 def test_season_group_accepted(toy_config):
     raw = copy.deepcopy(toy_config)
     raw["correction"]["tmax"] = {"group": "season"}

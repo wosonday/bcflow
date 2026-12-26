@@ -1,6 +1,6 @@
 # Hướng dẫn Python API của bcflow
 
-Tài liệu này mô tả giao diện lập trình Python của **bcflow 0.4.0**, từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
+Tài liệu này mô tả giao diện lập trình Python của **bcflow 0.5.0**, từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
 
 > **Tài liệu liên quan:** [Cổng tài liệu người dùng](README.md) | [Quy ước dữ liệu và cấu hình](input-data-and-conventions.md) | [Hướng dẫn CLI](cli.md) | [Ứng dụng Web (Streamlit)](web-app.md)
 
@@ -36,7 +36,7 @@ from bcflow._version import bcflow_version
 # Hoặc thông qua tầng service:
 from bcflow.service import bcflow_version as service_version
 
-print(bcflow_version())  # Ví dụ: "0.4.0" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
+print(bcflow_version())  # Ví dụ: "0.5.0" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
 ```
 
 Hàm này đọc metadata gói cài đặt qua `importlib.metadata.version("bcflow")` và trả về `"unknown"` nếu gói đang chạy trực tiếp từ cây mã nguồn chưa được cài đặt.
@@ -204,7 +204,7 @@ Từ `0.3.0`, `bcflow` bổ sung 3 thuật toán đơn biến theo nhóm cài đ
 Khi thực thi một cell/target, tham số huấn luyện (`train_kws`) và hiệu chỉnh (`adjust_kws`) được hợp nhất theo thứ tự từ thấp đến cao qua `resolve_method_params(spec, meta, *, explicit_train=None, explicit_adjust=None)` trong [`src/bcflow/variables.py`](../../src/bcflow/variables.py) và `_fill_registry_defaults(...)` trong [`src/bcflow/cell.py`](../../src/bcflow/cell.py):
 
 1. **Mặc định của phương pháp (`MethodMeta.default_train_params` / `default_adjust_params`)**: ví dụ EQM/DQM/QDM có `nquantiles=50`, `interp="linear"`, `extrapolation="constant"`.
-2. **Mặc định cấp biến (`VariableSpec.train_params` / `adjust_params`)**: áp dụng cho phương pháp đơn biến (`min_vars == 1`). Riêng `spec.adjust_params` chỉ ghi đè khi `meta.uses_quantiles` là `True` hoặc người dùng đã thay đổi so với `DEFAULTS[spec.name].adjust_params` (tránh làm rò rỉ `interp="nearest"` của `precip` sang các phương pháp không dùng quantile). Với phương pháp đa biến (`min_vars > 1`), `VariableSpec` đơn biến không bị trộn vào `train_kws`/`adjust_kws`.
+2. **Mặc định cấp biến**: áp dụng cho phương pháp đơn biến (`min_vars == 1`). Trước hết là `DEFAULTS[<biến>].adjust_params`, chỉ cho phương pháp dùng quantile (`meta.uses_quantiles`); hiện chỉ `precip` có, là `interp="nearest"`. Sau đó là `VariableSpec.train_params` / `adjust_params`. Mọi lớp đều gộp từng khóa, nên khóa nào không ghi thì giữ nguyên. Với phương pháp đa biến (`min_vars > 1`), `VariableSpec` đơn biến không bị trộn vào `train_kws`/`adjust_kws`.
 3. **Ghi đè tường minh của người dùng (`explicit_train` / `explicit_adjust`)**: đến từ `correction.<var>.train_params` / `adjust_params` hoặc `targets[].train_params` / `adjust_params` (ưu tiên cao nhất).
 4. **Điền khóa bắt buộc còn thiếu (`registry_defaults`)**: `inject_registry_defaults` chỉ thêm các khóa chưa có (`kind`, `thresh`, `cluster_thresh`, `crd_dim`). Riêng `base_kws_vars` của `mbcn` được bổ sung `kind` cho từng biến, giữ nguyên phần người dùng đã đặt. Thiếu ngưỡng bắt buộc thì ném `ValueError`.
 5. **Mặc định phụ thuộc cửa sổ**: khi `quantile_delta_mapping` được huấn luyện với `window > 1` mà chưa đặt `rank_window`, bước hiệu chỉnh dùng `rank_window=True`; mặc định của xsdba là `False`. Thuộc tính `bias_adjustment` của `scen` trong bộ nhớ, và của `scen.nc` ở chế độ trạm, ghi lại lệnh gọi thật.

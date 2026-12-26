@@ -40,7 +40,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </style></head><body>
 <p class="pages">Bộ báo cáo bcflow: <a href="../su-dung/report.html">Sử dụng</a> · <a href="../cli/report.html">Dòng lệnh</a> · <strong>Python API</strong> · <a href="../ham-phat-trien/report.html">Hàm phát triển</a></p>
 <h1>bcflow: dùng trong Python, kèm ví dụ đã chạy</h1>
-<p class="meta">Viết ngày 25/12/2026, cập nhật ngày 26/12/2026, theo bcflow 0.4.0 cộng các thay đổi chưa phát hành tính đến ngày cập nhật (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật. Thư mục chạy thử được ghi gọn là <code class=k>D:\thu-bcflow</code>.</p>
+<p class="meta">Viết ngày 25/12/2026, cập nhật ngày 26/12/2026, theo bcflow 0.5.0 (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật. Thư mục chạy thử được ghi gọn là <code class=k>D:\thu-bcflow</code>.</p>
 <div class="answer">
 <p><strong>Kết luận.</strong> Chọn một trong ba cách. <code class=k>bcflow.service</code> khi đã có tệp cấu hình và muốn kết quả ghi ra đĩa. <code class=k>load_config</code> rồi <code class=k>run_pipeline</code> khi muốn giữ kết quả trong bộ nhớ. <code class=k>run_cell</code> khi đã có sẵn mảng <code class=k>xarray</code> và không muốn viết cấu hình.</p>
 <p><strong>Dễ sai nhất.</strong> Script chạy lưới bằng nhiều tiến trình phải đặt lời gọi trong <code>if __name__ == "__main__":</code>.</p>
@@ -494,7 +494,7 @@ for label, relative in declared_artifacts(manifest):
         with xr.open_dataset(artifact_path(latest, relative)) as ds:
             print(label, dict(ds.sizes))</pre>
 <p class="lead">Kết quả thật:</p>
-<pre class="out">ok 0.4.0 ['precip', 'tmax']
+<pre class="out">ok 0.5.0 ['precip', 'tmax']
 mục QA: 25
 period             calibration  validation
 metric                                    

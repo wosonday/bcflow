@@ -1,6 +1,6 @@
 # Dữ liệu đầu vào và quy ước cấu hình `bcflow`
 
-Tài liệu này mô tả đầy đủ các quy tắc cấu hình, định dạng dữ liệu quan trắc (trạm và lưới), dữ liệu mô hình khí hậu (GCM/RCM), quy ước đơn vị, trục thời gian, phân nhóm mùa, tiền xử lý, đa biến và hệ thống kiểm tra chất lượng (QA) của **bcflow 0.4.0**.
+Tài liệu này mô tả đầy đủ các quy tắc cấu hình, định dạng dữ liệu quan trắc (trạm và lưới), dữ liệu mô hình khí hậu (GCM/RCM), quy ước đơn vị, trục thời gian, phân nhóm mùa, tiền xử lý, đa biến và hệ thống kiểm tra chất lượng (QA) của **bcflow 0.5.0**.
 
 > **Tài liệu liên quan:** [Cổng tài liệu người dùng](README.md) | [Quick-Start](../../HUONG_DAN_SU_DUNG.md) | [Hướng dẫn CLI](cli.md) | [Python API](python-api.md) | [Ứng dụng Web](web-app.md)
 
@@ -59,7 +59,7 @@ Các mốc thời gian trong `periods.calibration` và `periods.validation` sử
 | `solar` | `MJ m-2 d-1` | `*` | `(0.0, None)` | `false` / `None` | `None` | `bilinear` | `{}` |
 | `humidity` | `1` | `+` | `(0.0, 1.0)` | `false` / `None` | `None` | `bilinear` | `{}` |
 
-Mọi biến đều có mặc định chung: `method: quantile_delta_mapping`, `group: month`, `window: 1`. Với các phương pháp ánh xạ phân vị (`empirical_quantile_mapping`, `detrended_quantile_mapping`, `quantile_delta_mapping`), mặc định cấp phương pháp là `train_params: {nquantiles: 50}` và `adjust_params: {interp: linear, extrapolation: constant}` (riêng `precip` ghi đè `interp: nearest` cho các phương pháp dùng phân vị).
+Mọi biến đều có mặc định chung: `method: quantile_delta_mapping`, `group: month`, `window: 1`. Với các phương pháp ánh xạ phân vị (`empirical_quantile_mapping`, `detrended_quantile_mapping`, `quantile_delta_mapping`), mặc định cấp phương pháp là `train_params: {nquantiles: 50}` và `adjust_params: {interp: linear, extrapolation: constant}` (riêng `precip` ghi đè `interp: nearest` cho các phương pháp dùng phân vị). Giá trị bạn ghi trong `train_params` và `adjust_params` được gộp từng khóa lên các mặc định này: khóa không ghi thì giữ nguyên.
 
 ### 2.2. Khai báo biến tùy chỉnh (`custom_variables`)
 
@@ -235,8 +235,8 @@ Các quy tắc an toàn khi regrid:
   - **Cấm** đặt `window > 1` khi `group: none` (lỗi schema).
   - Nếu đặt `window > 1` với `group: month` hoặc `group: season`, `sample_size_qa()` phát cảnh báo `warn` (`grouping:<var>:window_units`) vì `window` tính bằng ngày chứ không phải tháng/mùa.
   - Khi hiệu chỉnh bằng `quantile_delta_mapping` với `window > 1`, `bcflow` xếp hạng mỗi ngày của kịch bản trong cả cửa sổ, giống lúc huấn luyện. Nếu có `pool_dims` thì xếp hạng chung cho các trạm được gộp. Với mưa, tổng lượng và các trận mưa lớn sát quan trắc hơn rõ rệt, nhưng đợt mưa dài nhất trong năm lại lệch nhiều hơn; với nhiệt độ, thay đổi nhỏ hơn và không theo một chiều.
-  - Đến bản 0.4.0, `bcflow` theo mặc định của xsdba (bản 0.7 đến 0.9): chỉ xếp hạng giữa các giá trị của đúng ngày đó trong năm. Muốn có lại kết quả cũ, đặt `adjust_params: {rank_window: false}`; cách này chạy nhanh hơn. Riêng `precip` phải ghi `adjust_params: {rank_window: false, interp: nearest}`, vì `adjust_params` thay thế trọn bộ mặc định của biến.
-  - Với `group: dayofyear`, `interp: linear` (mặc định của mọi biến trừ `precip`) nội suy trên cả ngày lẫn phân vị nên rất chậm: khoảng 3 đến 4 giây mỗi ô cho kịch bản 86 năm. Đặt `adjust_params: {interp: nearest}` nhanh hơn vài lần, còn sai số gần như không đổi.
+  - Đến bản 0.4.0, `bcflow` theo mặc định của xsdba (bản 0.7 đến 0.9): chỉ xếp hạng giữa các giá trị của đúng ngày đó trong năm. Muốn có lại kết quả cũ, đặt `adjust_params: {rank_window: false}`; cách này chạy nhanh hơn.
+  - Với `group: dayofyear`, `interp: linear` (mặc định của mọi biến trừ `precip`) nội suy trên cả ngày lẫn phân vị nên chậm: khoảng 2 đến 4 giây mỗi ô, tùy máy, cho kịch bản 86 năm. Đặt `adjust_params: {interp: nearest}` nhanh hơn khoảng 3 lần, còn sai số gần như không đổi.
 - `pool_dims` (danh sách chiều, ví dụ `["station"]`): chuyển thành `add_dims` của `xsdba.Grouper` để gộp mẫu qua nhiều trạm/ô.
 - `nquantiles` là số nguyên `>= 1`, hoặc danh sách các mức phân vị tăng dần trong `0..1`, ví dụ `[0.05, 0.5, 0.95]`.
 - Kiểm tra cỡ mẫu (`sample_size_qa`): với phương pháp có `nquantiles`, nếu số phân vị `> effective_samples // 3` sẽ phát `warn` (`grouping:<var>:sample_size`).
