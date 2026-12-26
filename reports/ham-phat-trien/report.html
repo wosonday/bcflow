@@ -42,7 +42,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <h1>bcflow: mã nguồn, từng hàm và cách mở rộng</h1>
 <p class="meta">Viết ngày 25/12/2026, cập nhật ngày 26/12/2026, theo bcflow 0.4.0 cộng các thay đổi chưa phát hành tính đến ngày cập nhật (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật.</p>
 <div class="answer">
-<p><strong>Kết luận.</strong> Mã nguồn chia thành 28 module với 349 hàm và lớp. Mọi phép sửa đều đi qua một cửa, <code class=k>cell.run_cell</code>, gồm bảy bước cố định. Hiểu hàm này và <code class=k>adjust._run_grid</code> là hiểu phần khó nhất.</p>
+<p><strong>Kết luận.</strong> Mã nguồn chia thành 28 module với 352 hàm và lớp. Mọi phép sửa đều đi qua một cửa, <code class=k>cell.run_cell</code>, gồm bảy bước cố định. Hiểu hàm này và <code class=k>adjust._run_grid</code> là hiểu phần khó nhất.</p>
 <p><strong>Thuận lợi.</strong> Các module chỉ gọi xuống, không vòng. Thêm phương pháp, chỉ số, mục kiểm tra hay lệnh đều chỉ cần sửa một hoặc hai tệp; năm cách <a href="#recipes">mở rộng</a> đã được làm thử trên bản sao.</p>
 <p><strong>Chưa chắc.</strong> Số giây và tỷ lệ thời gian đo trên một máy, có gắn bộ đếm lời gọi nên chậm hơn bình thường. Chỉ dùng để so các phần với nhau.</p>
 </div>
@@ -80,8 +80,8 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <rect class="f1" x="143.3" y="146.4" width="42.0" height="93.6"/>
 <text x="164" y="142" text-anchor="middle">867</text>
 <text x="232" y="258" text-anchor="middle">cell</text>
-<rect class="f1" x="211.5" y="158.2" width="42.0" height="81.8"/>
-<text x="232" y="154" text-anchor="middle">757</text>
+<rect class="f1" x="211.5" y="157.3" width="42.0" height="82.7"/>
+<text x="232" y="153" text-anchor="middle">766</text>
 <text x="301" y="258" text-anchor="middle">loaders</text>
 <rect class="f1" x="279.7" y="170.8" width="42.0" height="69.2"/>
 <text x="301" y="167" text-anchor="middle">641</text>
@@ -107,7 +107,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </svg>
 <!-- /chart -->
 <figcaption>Mười module dài nhất, tính cả chú thích. <code class=k>adjust</code> chứa cả nhánh trạm, nhánh lưới và phần gom kết quả.</figcaption></figure>
-<p>Cả gói có 9371 dòng. Cột <strong>sâu</strong> là chuỗi nạp dài nhất nằm dưới module đó: số 0 nghĩa là không cần module nào khác của bcflow. Đọc mã theo thứ tự số tăng dần là dễ nhất.</p>
+<p>Cả gói có 9401 dòng. Cột <strong>sâu</strong> là chuỗi nạp dài nhất nằm dưới module đó: số 0 nghĩa là không cần module nào khác của bcflow. Đọc mã theo thứ tự số tăng dần là dễ nhất.</p>
 <h3>Cửa vào</h3>
 <div class="wide"><table class="t"><tr><th>Module</th><th>Việc</th><th>Dòng</th><th>Sâu</th><th>Thư viện ngoài</th></tr>
 <tr><td><a href="#m-service"><code class=k>service</code></a></td><td>Kiểm tra, chạy, xem tệp cho chương trình khác; chỉ trả kiểu JSON</td><td>867</td><td>8</td><td><code class=k>numpy</code>, <code class=k>pandas</code>, <code class=k>pydantic</code>, <code class=k>xarray</code></td></tr>
@@ -139,8 +139,8 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </table></div>
 <h3>Thuật toán</h3>
 <div class="wide"><table class="t"><tr><th>Module</th><th>Việc</th><th>Dòng</th><th>Sâu</th><th>Thư viện ngoài</th></tr>
-<tr><td><a href="#m-cell"><code class=k>cell</code></a></td><td>Hợp đồng bảy bước cho một khối số liệu</td><td>757</td><td>3</td><td><code class=k>numpy</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
-<tr><td><a href="#m-grouping"><code class=k>grouping</code></a></td><td>Chia nhóm tháng, mùa, ngày trong năm; tìm trục vĩ độ, kinh độ</td><td>261</td><td>2</td><td><code class=k>numpy</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
+<tr><td><a href="#m-cell"><code class=k>cell</code></a></td><td>Hợp đồng bảy bước cho một khối số liệu</td><td>766</td><td>3</td><td><code class=k>numpy</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
+<tr><td><a href="#m-grouping"><code class=k>grouping</code></a></td><td>Chia nhóm tháng, mùa, ngày trong năm; tìm trục vĩ độ, kinh độ</td><td>282</td><td>2</td><td><code class=k>numpy</code>, <code class=k>xarray</code>, <code class=k>xsdba</code></td></tr>
 <tr><td><a href="#m-preprocess"><code class=k>preprocess</code></a></td><td>Ngày không mưa, tần suất ngày mưa, giới hạn vật lý</td><td>168</td><td>2</td><td><code class=k>numpy</code>, <code class=k>xarray</code></td></tr>
 <tr><td><a href="#m-methods"><code class=k>methods</code></a></td><td>Nối tên phương pháp với lớp thực thi</td><td>105</td><td>1</td><td></td></tr>
 <tr><td><a href="#m-discovery"><code class=k>discovery</code></a></td><td>Danh mục 14 phương pháp, chỉ dùng thư viện chuẩn</td><td>270</td><td>0</td><td></td></tr>
@@ -303,7 +303,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <h4><code class=k>cell._adjust</code></h4>
 <div class="wide"><table class="t"><tr><th></th><th></th></tr>
 <tr><td><strong>Vào</strong></td><td>Đối tượng đã học, ba mảng, <code class=k>adjust_kws</code>.</td></tr>
-<tr><td><strong>Làm</strong></td><td>Đặt hạt giống, rồi gọi phương pháp theo họ. Hai trường hợp riêng: <code class=k>mbcn</code> đi qua <code class=k>_adjust_mbcn</code>; nội suy khác <code class=k>nearest</code> đi qua <code class=k>_adjust_by_position</code>.</td></tr>
+<tr><td><strong>Làm</strong></td><td>Đặt hạt giống, rồi gọi phương pháp theo họ. Ba trường hợp riêng: <code class=k>mbcn</code> đi qua <code class=k>_adjust_mbcn</code>; nội suy khác <code class=k>nearest</code> đi qua <code class=k>_adjust_by_position</code>; QDM học với <code>window &gt; 1</code> thì xếp hạng trên cả cửa sổ, qua <code class=k>MiddleDayGrouper</code> để không tốn thêm RAM.</td></tr>
 <tr><td><strong>Ra</strong></td><td><code>(scen, sim đã dùng)</code>. <code class=k>sim</code> trả về có thể đã được thêm nhiễu cho ngày không mưa.</td></tr>
 <tr><td><strong>Dễ sai</strong></td><td>xsdba 0.7 chọn ngày của <code class=k>mbcn</code> theo vị trí trong <code class=k>ref</code>; <code class=k>_adjust_mbcn</code> nối thêm ngày trống để tránh các năm toàn số 0. xarray không nội suy được dọc theo chữ, nên mã trạm được thay tạm bằng số thứ tự.</td></tr>
 <tr><td><strong>Dễ sai</strong></td><td>Một biến không đổi ở một trạm làm hỏng phương pháp nhiều biến: <code class=k>mbcn</code> xếp kịch bản theo độ lớn, <code class=k>principal_components</code> dừng cả lượt, POT làm tắt Python. <code class=k>_find_usable_days</code>, <code class=k>_blank_constant_groups</code> và <code class=k>DynamicalOTC</code> để trống đúng chỗ đó. Phương pháp nhiều biến mới cũng phải thử với một trạm như vậy.</td></tr>
@@ -695,7 +695,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </table></div>
 </div></details>
 <h3>Thuật toán</h3>
-<details><summary><code>cell.py</code> · 18 hàm và lớp, 757 dòng</summary>
+<details><summary><code>cell.py</code> · 18 hàm và lớp, 766 dòng</summary>
 <div id="m-cell">
 <p>Hợp đồng bảy bước cho một khối số liệu.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
@@ -728,11 +728,14 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 <tr><td><code>list_methods</code><span class="sig">() -&gt; list[dict[str, Any]]</span><span class="sig">dùng ở: cli._cmd_methods</span></td><td>Liệt kê 14 phương pháp cho <code>bcflow methods</code> và ứng dụng web.</td><td>Danh sách dict chín khóa.</td></tr>
 </table></div>
 </div></details>
-<details><summary><code>grouping.py</code> · 8 hàm và lớp, 261 dòng</summary>
+<details><summary><code>grouping.py</code> · 11 hàm và lớp, 282 dòng</summary>
 <div id="m-grouping">
 <p>Chia nhóm tháng, mùa, ngày trong năm; tìm trục vĩ độ, kinh độ.</p>
 <div class="wide"><table class="t f"><tr><th>Hàm hoặc lớp</th><th>Làm gì</th><th>Trả về, lỗi, mục QA</th></tr>
 <tr><td><code>build_grouper</code><span class="sig">(spec: VariableSpec | str, *, window: int | None = None, pool_dims: tuple[str, ...] = ()) -&gt; Grouper</span><span class="sig">dùng ở: cell._fill_registry_defaults</span></td><td>Tạo bộ chia nhóm của xsdba từ tên nhóm, cửa sổ ngày và các chiều gộp.</td><td>Grouper.</td></tr>
+<tr><td><code>MiddleDayGrouper</code><span class="sig">class(Grouper)</span><span class="sig">dùng ở: cell._adjust</span></td><td>Bộ chia nhóm cho bước xếp hạng của QDM: chỉ giữ ngày giữa của mỗi cửa sổ. xsdba giữ cả cửa sổ đến nhóm cuối cùng, với cửa sổ 31 ngày là khoảng 60 lần dung lượng <code class=k>sim</code>.</td><td>Kết quả giống hệt <code class=k>Grouper</code>.</td></tr>
+<tr><td><code>MiddleDayGrouper.apply</code><span class="sig">(self, func, da, main_only=False, **kwargs)</span></td><td>Chạy hàm trên từng nhóm rồi chép riêng ngày giữa. Phải chép, vì một lát cắt vẫn giữ cả mảng gốc trong RAM.</td><td>Như <code class=k>Grouper.apply</code>.</td></tr>
+<tr><td><code>MiddleDayGrouper.__repr__</code><span class="sig">(self) -&gt; str</span></td><td>In ra như <code class=k>Grouper</code>, để thuộc tính <code class=k>bias_adjustment</code> của kết quả vẫn là một lệnh gọi xsdba.</td><td>Chuỗi.</td></tr>
 <tr><td><code>effective_samples</code><span class="sig">(group: str, window: int, n_years: int) -&gt; int</span><span class="sig">dùng ở: sample_size_qa</span></td><td>Ước lượng số mẫu trong một nhóm từ số năm và cửa sổ.</td><td>Số nguyên.</td></tr>
 <tr><td><code>count_quantiles</code><span class="sig">(nquantiles: Any) -&gt; int</span><span class="sig">dùng ở: adjust._quantile_count, cell._fill_registry_defaults, service._check_param</span></td><td>Đọc <code class=k>nquantiles</code>: số nguyên từ 1 trở lên hoặc danh sách mức tăng dần trong 0 đến 1.</td><td>Số phân vị; ValueError nếu giá trị khác.</td></tr>
 <tr><td><code>find_quantile_settings</code><span class="sig">(params: dict[str, Any]) -&gt; list[dict[str, Any]]</span><span class="sig">dùng ở: adjust._quantile_count, cell._fill_registry_defaults, service._check_param</span></td><td>Tìm mọi chỗ có thể đặt <code class=k>nquantiles</code> trong tham số: ngay ở ngoài, trong <code class=k>base_kws</code>, trong từng biến của <code class=k>base_kws_vars</code>.</td><td>Danh sách dict.</td></tr>
@@ -1241,8 +1244,8 @@ def test_runs_lists_a_finished_run(tmp_path, capsys):
 <path class="grid" d="M62.0,24.0L744.0,24.0"/><text x="56" y="28" text-anchor="end">300</text>
 <text x="4" y="12" text-anchor="start">phép thử</text>
 <text x="111" y="258" text-anchor="middle">thuật toán</text>
-<rect class="f1" x="89.7" y="118.3" width="42.0" height="121.7"/>
-<text x="111" y="114" text-anchor="middle">169</text>
+<rect class="f1" x="89.7" y="114.7" width="42.0" height="125.3"/>
+<text x="111" y="111" text-anchor="middle">174</text>
 <text x="208" y="258" text-anchor="middle">số liệu</text>
 <rect class="f1" x="187.1" y="119.8" width="42.0" height="120.2"/>
 <text x="208" y="116" text-anchor="middle">167</text>
@@ -1265,7 +1268,7 @@ def test_runs_lists_a_finished_run(tmp_path, capsys):
 </svg>
 <!-- /chart -->
 <figcaption>Một phép thử chạy với nhiều bộ tham số thì đếm mỗi bộ một lần. Cột cuối canh tài liệu và quy trình làm việc, không kiểm phần tính toán.</figcaption></figure>
-<p>Lần chạy đầy đủ gần nhất: 1087 đạt, 1 bỏ qua, 0 không đạt. Phép thử bị bỏ qua chỉ dành cho Linux.</p>
+<p>Lần chạy đầy đủ gần nhất: 1092 đạt, 1 bỏ qua, 0 không đạt. Phép thử bị bỏ qua chỉ dành cho Linux.</p>
 <p class="lead">Ba lệnh phải qua trước khi nộp:</p>
 <pre># Windows, trong thư mục dự án
 $env:PYTHONPATH = 'src'
@@ -1275,7 +1278,7 @@ uvx ruff check src app tests scripts
 <ul><li>Trong git worktree, thiếu <code class=k>PYTHONPATH=src</code> thì phép thử nạp bản bcflow ở nhánh chính, không phải bản bạn vừa sửa.</li><li>Chạy cả bộ bằng một tiến trình khá lâu. Chia theo tệp và chạy song song thì còn khoảng 4 đến 7 phút.</li><li>9 phép thử của <code class=k>dotc</code> và <code class=k>otc</code> cần gói <code class=k>POT</code>. Gói này thuộc nhóm <code class=k>dev</code> nên <code class=k>uv sync</code> cài sẵn. Môi trường cũ chưa có thì 9 phép thử đó bị bỏ qua.</li></ul>
 <details><summary>Mở danh sách 35 tệp kiểm thử của phần lõi và ứng dụng web</summary>
 <div class="wide"><table class="t"><tr><th>Tệp <code class=k>tests/test_….py</code></th><th>Số phép thử</th><th>Kiểm điều gì</th></tr>
-<tr><td><code class=k>cell_contract</code></td><td>96</td><td>Bảy bước của <code class=k>run_cell</code>, từng họ phương pháp, <code class=k>sim</code> dài ngắn khác nhau</td></tr>
+<tr><td><code class=k>cell_contract</code></td><td>101</td><td>Bảy bước của <code class=k>run_cell</code>, từng họ phương pháp, <code class=k>sim</code> dài ngắn khác nhau</td></tr>
 <tr><td><code class=k>cli_progress_bar</code></td><td>12</td><td>Thanh tiến độ trong cửa sổ lệnh</td></tr>
 <tr><td><code class=k>config_schema</code></td><td>50</td><td>Cấu hình sai bị từ chối trước khi mở số liệu</td></tr>
 <tr><td><code class=k>coverage</code></td><td>8</td><td>Cảnh báo trạm thiếu ngày, kỳ hiệu chỉnh ngắn</td></tr>

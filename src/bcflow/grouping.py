@@ -85,6 +85,27 @@ def build_grouper(
     )
 
 
+class MiddleDayGrouper(Grouper):
+    """A Grouper whose apply() keeps only the middle day of each window in memory.
+
+    xsdba keeps all days until the last group is done. With window=31 the ranks of
+    quantile_delta_mapping then take about 60 times the memory of sim.
+    """
+
+    def apply(self, func, da, main_only=False, **kwargs):
+        def apply_to_middle_day(x, dim, **func_kwargs):
+            out = func(x, dim=dim, **func_kwargs)
+            if "window" in out.dims:  # copied, as a view keeps all days in memory
+                out = out.isel(window=self.window // 2, drop=True).copy()
+            return out
+
+        return super().apply(apply_to_middle_day, da, main_only=main_only, **kwargs)
+
+    def __repr__(self) -> str:
+        """The call of the parent, which xsdba writes into the attributes of a result."""
+        return super().__repr__().replace(type(self).__name__, "Grouper", 1)
+
+
 def effective_samples(group: str, window: int, n_years: int) -> int:
     """Approximate number of samples in one group.
 

@@ -234,8 +234,9 @@ Các quy tắc an toàn khi regrid:
 - `window` (số nguyên `>= 1`, mặc định `1`): số ngày gộp quanh mỗi ngày trong năm.
   - **Cấm** đặt `window > 1` khi `group: none` (lỗi schema).
   - Nếu đặt `window > 1` với `group: month` hoặc `group: season`, `sample_size_qa()` phát cảnh báo `warn` (`grouping:<var>:window_units`) vì `window` tính bằng ngày chứ không phải tháng/mùa.
-  - Khi hiệu chỉnh bằng `quantile_delta_mapping`, xsdba 0.7 mặc định chỉ xếp hạng các giá trị của đúng ngày đó trong năm, dù lúc huấn luyện có gộp cả cửa sổ. Đặt thêm `adjust_params: {rank_window: true}` để xếp hạng trên cả cửa sổ: với mưa, kết quả sát quan trắc hơn rõ rệt, đổi lại chạy chậm hơn. xsdba 0.8 sẽ luôn làm như vậy.
-  - Với `group: dayofyear`, `interp: linear` (mặc định của mọi biến trừ `precip`) nội suy trên cả ngày lẫn phân vị nên rất chậm: khoảng 4 giây mỗi ô cho kịch bản 86 năm. Đặt `adjust_params: {interp: nearest}` nhanh hơn khoảng 12 lần, còn sai số gần như không đổi.
+  - Khi hiệu chỉnh bằng `quantile_delta_mapping` với `window > 1`, `bcflow` xếp hạng mỗi ngày của kịch bản trong cả cửa sổ, giống lúc huấn luyện. Nếu có `pool_dims` thì xếp hạng chung cho các trạm được gộp. Với mưa, tổng lượng và các trận mưa lớn sát quan trắc hơn rõ rệt, nhưng đợt mưa dài nhất trong năm lại lệch nhiều hơn; với nhiệt độ, thay đổi nhỏ hơn và không theo một chiều.
+  - Đến bản 0.4.0, `bcflow` theo mặc định của xsdba (bản 0.7 đến 0.9): chỉ xếp hạng giữa các giá trị của đúng ngày đó trong năm. Muốn có lại kết quả cũ, đặt `adjust_params: {rank_window: false}`; cách này chạy nhanh hơn. Riêng `precip` phải ghi `adjust_params: {rank_window: false, interp: nearest}`, vì `adjust_params` thay thế trọn bộ mặc định của biến.
+  - Với `group: dayofyear`, `interp: linear` (mặc định của mọi biến trừ `precip`) nội suy trên cả ngày lẫn phân vị nên rất chậm: khoảng 3 đến 4 giây mỗi ô cho kịch bản 86 năm. Đặt `adjust_params: {interp: nearest}` nhanh hơn vài lần, còn sai số gần như không đổi.
 - `pool_dims` (danh sách chiều, ví dụ `["station"]`): chuyển thành `add_dims` của `xsdba.Grouper` để gộp mẫu qua nhiều trạm/ô.
 - `nquantiles` là số nguyên `>= 1`, hoặc danh sách các mức phân vị tăng dần trong `0..1`, ví dụ `[0.05, 0.5, 0.95]`.
 - Kiểm tra cỡ mẫu (`sample_size_qa`): với phương pháp có `nquantiles`, nếu số phân vị `> effective_samples // 3` sẽ phát `warn` (`grouping:<var>:sample_size`).
