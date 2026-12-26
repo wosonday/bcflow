@@ -207,6 +207,7 @@ Khi thực thi một cell/target, tham số huấn luyện (`train_kws`) và hi�
 2. **Mặc định cấp biến (`VariableSpec.train_params` / `adjust_params`)**: áp dụng cho phương pháp đơn biến (`min_vars == 1`). Riêng `spec.adjust_params` chỉ ghi đè khi `meta.uses_quantiles` là `True` hoặc người dùng đã thay đổi so với `DEFAULTS[spec.name].adjust_params` (tránh làm rò rỉ `interp="nearest"` của `precip` sang các phương pháp không dùng quantile). Với phương pháp đa biến (`min_vars > 1`), `VariableSpec` đơn biến không bị trộn vào `train_kws`/`adjust_kws`.
 3. **Ghi đè tường minh của người dùng (`explicit_train` / `explicit_adjust`)**: đến từ `correction.<var>.train_params` / `adjust_params` hoặc `targets[].train_params` / `adjust_params` (ưu tiên cao nhất).
 4. **Điền khóa bắt buộc còn thiếu (`registry_defaults`)**: `inject_registry_defaults` chỉ thêm các khóa chưa có (`kind`, `thresh`, `cluster_thresh`, `crd_dim`). Riêng `base_kws_vars` của `mbcn` được bổ sung `kind` cho từng biến, giữ nguyên phần người dùng đã đặt. Thiếu ngưỡng bắt buộc thì ném `ValueError`.
+5. **Mặc định phụ thuộc cửa sổ**: khi `quantile_delta_mapping` được huấn luyện với `window > 1` mà chưa đặt `rank_window`, bước hiệu chỉnh dùng `rank_window=True`; mặc định của xsdba là `False`. Thuộc tính `bias_adjustment` của `scen` trong bộ nhớ, và của `scen.nc` ở chế độ trạm, ghi lại lệnh gọi thật.
 
 ## 5. Đọc kết quả an toàn (`bcflow.results` — mới ở `0.3.0`)
 
@@ -334,12 +335,13 @@ print(adj_ds)
 #    nếu pipeline có ZeroHandling, adapt_freq, post: extreme_values hoặc cắt biên,
 #    hãy dùng bcflow.cell.adjust_trained với post_trained/zeros tương ứng)
 trained = QuantileDeltaMapping.from_dataset(adj_ds)
-# new_scen = trained.adjust(new_sim, interp="linear", extrapolation="constant")
+# new_scen = trained.adjust(new_sim, rank_window=True, interp="linear", extrapolation="constant")
 ```
 
 > **Lưu ý:**
 > - Với các phương pháp `adjust_only` (`npdf_transform`, `otc`, `dotc`), không có bước huấn luyện nên `adj` là `None` và không có tệp `adj.nc`.
 > - `adj.nc` chỉ lưu trạng thái bước chính (`trained.ds`), không lưu trạng thái bước hậu xử lý `post:` (ví dụ `extreme_values` nằm trong `post_trained` trên bộ nhớ của `CellResult`).
+> - `quantile_delta_mapping` với `window > 1` cần `rank_window=True` như trên mới ra đúng `scen.nc`, vì mặc định của `xsdba` khác với `bcflow`. `adjust_trained` tự lo việc này.
 
 ## 8. Các ví dụ Python hoàn chỉnh
 

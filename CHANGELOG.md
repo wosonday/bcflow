@@ -81,6 +81,20 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ### Changed
 
+- **`quantile_delta_mapping` with `window` above 1 now ranks each day of the scenario within
+  the whole window**, as it is trained. Before, it ranked a day among the same days of the
+  other years only, which xsdba still does by default (`rank_window`). With a 31-day window
+  by day of year, on 287 cells of OBS.Vietnam and CNRM-ESM2-1, these errors in the validation
+  years change, after 10 and after 25 years of calibration: mean rain from 1.13 to 0.49 and
+  from 0.60 to 0.45 mm/day, longest wet spell of a year from 4.3 to 6.1 and from 3.3 to 3.9
+  days, mean `tmax` from 0.10 to 0.15 and from 0.33 to 0.26 degC. The memory needed stays the
+  same; xsdba alone would take about 60 times the size of the scenario. With `pool_dims` the
+  ranks are shared by the pooled stations.
+- For the results of 0.4.0 with such a window, and a faster run, set
+  `adjust_params: {rank_window: false}`. For `precip` write
+  `{rank_window: false, interp: nearest}`, because `adjust_params` replaces the defaults of
+  the variable. When `adj.nc` is used with xsdba directly, `adjust()` now needs
+  `rank_window=True` to give the values of `scen.nc`.
 - `validate` also refuses what would only fail in a run: unknown names in `train_params` and
   `adjust_params`, a bad `nquantiles`, units or thresholds that cannot be converted, `loci`
   and `extreme_values` without a threshold, and a method for one variable in a target of

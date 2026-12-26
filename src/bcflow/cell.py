@@ -14,6 +14,7 @@ import xsdba.utils
 from xsdba.base import Grouper
 
 from .grouping import (
+    MiddleDayGrouper,
     build_grouper,
     count_quantiles,
     find_quantile_settings,
@@ -471,6 +472,14 @@ def _adjust(
         and _has_string_non_time_coord(sim_t)
     ):
         adjust_kws = {**adjust_kws, "interp": "nearest"}
+
+    # QDM learns its factors from a whole window of days, so sim is ranked over it as well.
+    # xsdba (0.7 to 0.9) advises this too, but by default ranks each day of the year alone.
+    if method.name == "quantile_delta_mapping" and trained.group.window > 1:
+        adjust_kws = {"rank_window": True, **adjust_kws}
+        group = trained.group
+        trained = copy.copy(trained)  # shallow: the caller keeps its group
+        trained["group"] = MiddleDayGrouper(group.name, group.window, group.add_dims)
 
     np.random.seed(seed)
     if method.family == "train_adjust":

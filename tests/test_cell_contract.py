@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import pickle
+import tracemalloc
 import warnings
 from dataclasses import replace
 from pathlib import Path
@@ -325,6 +326,63 @@ def test_linear_interpolation_is_the_same_with_text_and_numeric_ids(method, grou
     assert text.scen["station"].values.tolist() == ["ST02", "ST01"]
     assert text.trained_ds["station"].values.tolist() == ["ST02", "ST01"]
     assert text_again["station"].values.tolist() == ["ST02", "ST01"]
+
+
+@pytest.mark.parametrize(
+    ("plan_kwargs", "add_dims", "rank_window"),
+    [
+        ({"window": 15}, None, True),
+        ({"window": 15, "adjust_params": (("rank_window", False),)}, None, False),
+        ({"train_params": (("group", "time.month"), ("window", 15))}, None, True),
+        ({"window": 15, "pool_dims": ("station",)}, ["station"], True),
+    ],
+    ids=["default", "switched_off", "window_in_train_params", "pooled_stations"],
+)
+def test_qdm_ranks_sim_over_the_window_it_is_trained_on(plan_kwargs, add_dims, rank_window):
+    ref, hist = (_make_dataset(years=2, seed=seed) for seed in (71, 72))
+    sim = _make_dataset(years=3, start="2030-01-01", seed=73)
+    specs = _specs("tmax")
+    specs["tmax"] = replace(specs["tmax"], adjust_params={"interp": "nearest"})
+
+    result = run_cell(
+        CellPlan("tmax", ("tmax",), "quantile_delta_mapping", **plan_kwargs),
+        ref=ref, hist=hist, sim=sim, specs=specs, units=_units("tmax"),
+    )
+
+    group = Grouper("time.month", window=15, add_dims=add_dims)
+    trained = xsdba_adj.QuantileDeltaMapping.train(
+        ref["tmax"], hist["tmax"], nquantiles=50, kind="+", group=group
+    )
+    expected = trained.adjust(
+        sim["tmax"], rank_window=rank_window, interp="nearest", extrapolation="constant"
+    )
+    scen = result.scen["tmax"]
+    xr.testing.assert_equal(scen, expected.transpose(*scen.dims))
+    # The result names the call that made it, which must be one of xsdba.
+    assert "group=Grouper(" in scen.attrs["bias_adjustment"]
+
+
+def test_qdm_ranks_over_a_window_without_keeping_all_its_days_in_memory():
+    """xsdba keeps the ranks of all 31 days, which took 69 times the memory of sim."""
+
+    def widen(ds: xr.Dataset) -> xr.Dataset:  # so that the values outweigh the dates
+        return ds.isel(station=[0, 1] * 10).assign_coords(station=range(20))
+
+    ref, hist = (widen(_make_dataset(years=2, seed=seed)) for seed in (74, 75))
+    sim = widen(_make_dataset(years=10, start="2030-01-01", seed=76))
+    plan = CellPlan(
+        "tmax", ("tmax",), "quantile_delta_mapping",
+        window=31, adjust_params=(("interp", "nearest"),),
+    )
+    inputs = {"ref": ref, "hist": hist, "sim": sim, "specs": _specs("tmax"), "units": _units("tmax")}
+
+    run_cell(plan, **inputs)  # loads compiled code, which is not to be counted
+    tracemalloc.start()
+    run_cell(plan, **inputs)
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    assert peak < 35 * sim["tmax"].nbytes
 
 
 def test_adjust_trained_matches_run_cell_without_duplicate_sample_size_qa():
