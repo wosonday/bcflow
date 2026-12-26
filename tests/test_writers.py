@@ -370,12 +370,15 @@ def test_saved_config_reloads_to_the_same_config(toy_config, tmp_path):
     assert load_config(saved) == load_config(toy_config)
 
 
-def _nest_deeply() -> list:
-    """A list too deep for the JSON encoder."""
-    value: list = []
-    for _ in range(100_000):
-        value = [value]
-    return value
+class _Endless:
+    """An object whose text contains itself: str() ends in RecursionError.
+
+    So does a list with too many levels, but on Linux its indented JSON takes
+    many gigabytes before that.
+    """
+
+    def __str__(self):
+        return f"{self}"
 
 
 @pytest.mark.parametrize(
@@ -383,7 +386,7 @@ def _nest_deeply() -> list:
     [
         pytest.param({"share": float("nan")}, id="nan"),
         pytest.param({date(2000, 1, 1): 1}, id="date_key"),
-        pytest.param({"deep": _nest_deeply()}, id="too_deep"),
+        pytest.param({"note": _Endless()}, id="endless_text"),
     ],
 )
 def test_config_json_cannot_hold_does_not_cost_the_results(tmp_path, config):
