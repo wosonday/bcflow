@@ -34,6 +34,19 @@ def _json_lines(text: str) -> list[dict]:
     return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 
+@pytest.fixture
+def hide_pot(monkeypatch):
+    """Make the optional POT package look absent, whether it is installed or not."""
+    real_find_spec = importlib.util.find_spec
+    monkeypatch.setattr(
+        importlib.util,
+        "find_spec",
+        lambda name, *args, **kwargs: (
+            None if name == "ot" else real_find_spec(name, *args, **kwargs)
+        ),
+    )
+
+
 def test_methods_json_lists_the_registry(capsys):
     assert main(["methods", "--json"]) == 0
     names = {m["name"] for m in json.loads(capsys.readouterr().out)}
@@ -137,10 +150,7 @@ def test_validate_reports_train_params_on_adjust_only_method(
     assert ("tmax", ("correction", "tmax", "method")) in messages
 
 
-@pytest.mark.skipif(
-    importlib.util.find_spec("ot") is not None,
-    reason="the optional POT package is installed",
-)
+@pytest.mark.usefixtures("hide_pot")
 def test_validate_reports_missing_pot_with_the_other_input_errors(
     toy_config, tmp_path, capsys
 ):
@@ -397,8 +407,9 @@ def test_validate_reports_target_semantic_errors(toy_config, tmp_path, capsys):
     assert "not registered" in unknown_msgs[(None, ("targets", 0, "method"))]
 
 
+@pytest.mark.usefixtures("hide_pot")
 def test_validate_reports_otc_non_projection_and_missing_pot_on_targets(
-    toy_config, tmp_path, capsys, monkeypatch
+    toy_config, tmp_path, capsys
 ):
     bad = copy.deepcopy(toy_config)
     bad.pop("correction", None)
@@ -410,15 +421,6 @@ def test_validate_reports_otc_non_projection_and_missing_pot_on_targets(
             "group": "none",
         }
     ]
-
-    real_find_spec = importlib.util.find_spec
-    monkeypatch.setattr(
-        importlib.util,
-        "find_spec",
-        lambda name, *args, **kwargs: (
-            None if name == "ot" else real_find_spec(name, *args, **kwargs)
-        ),
-    )
 
     assert main(["validate", str(_write_config(tmp_path, bad)), "--json"]) == 1
     result = json.loads(capsys.readouterr().out)

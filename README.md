@@ -60,7 +60,8 @@ uv sync
 # Optional Streamlit web interface
 uv sync --extra web
 
-# Optional dependency required only for optimal-transport methods (otc / dotc)
+# The optimal-transport methods (otc / dotc) need POT. `uv sync` installs it with
+# the default dev group; run this only after `uv sync --no-dev`
 uv pip install POT
 ```
 

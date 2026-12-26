@@ -40,7 +40,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </style></head><body>
 <p class="pages">Bộ báo cáo bcflow: <a href="../su-dung/report.html">Sử dụng</a> · <a href="../cli/report.html">Dòng lệnh</a> · <a href="../python-api/report.html">Python API</a> · <strong>Hàm phát triển</strong></p>
 <h1>bcflow: mã nguồn, từng hàm và cách mở rộng</h1>
-<p class="meta">Viết ngày 25/12/2026, theo bcflow 0.4.0 cộng các thay đổi chưa phát hành tính đến ngày đó (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật.</p>
+<p class="meta">Viết ngày 25/12/2026, cập nhật ngày 26/12/2026, theo bcflow 0.4.0 cộng các thay đổi chưa phát hành tính đến ngày cập nhật (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật.</p>
 <div class="answer">
 <p><strong>Kết luận.</strong> Mã nguồn chia thành 28 module với 349 hàm và lớp. Mọi phép sửa đều đi qua một cửa, <code class=k>cell.run_cell</code>, gồm bảy bước cố định. Hiểu hàm này và <code class=k>adjust._run_grid</code> là hiểu phần khó nhất.</p>
 <p><strong>Thuận lợi.</strong> Các module chỉ gọi xuống, không vòng. Thêm phương pháp, chỉ số, mục kiểm tra hay lệnh đều chỉ cần sửa một hoặc hai tệp; năm cách <a href="#recipes">mở rộng</a> đã được làm thử trên bản sao.</p>
@@ -1265,14 +1265,14 @@ def test_runs_lists_a_finished_run(tmp_path, capsys):
 </svg>
 <!-- /chart -->
 <figcaption>Một phép thử chạy với nhiều bộ tham số thì đếm mỗi bộ một lần. Cột cuối canh tài liệu và quy trình làm việc, không kiểm phần tính toán.</figcaption></figure>
-<p>Lần chạy đầy đủ gần nhất: 1078 đạt, 10 bỏ qua, 0 không đạt. Bỏ qua gồm một phép thử chỉ dành cho Linux và 9 phép thử của <code class=k>dotc</code>, <code class=k>otc</code> cần gói <code class=k>POT</code>.</p>
+<p>Lần chạy đầy đủ gần nhất: 1087 đạt, 1 bỏ qua, 0 không đạt. Phép thử bị bỏ qua chỉ dành cho Linux.</p>
 <p class="lead">Ba lệnh phải qua trước khi nộp:</p>
 <pre># Windows, trong thư mục dự án
 $env:PYTHONPATH = 'src'
 .venv-windows\Scripts\python.exe -m pytest -q -p no:cacheprovider
 uvx ruff check src app tests scripts
 .venv-windows\Scripts\python.exe -B scripts/lint_harness.py</pre>
-<ul><li>Trong git worktree, thiếu <code class=k>PYTHONPATH=src</code> thì phép thử nạp bản bcflow ở nhánh chính, không phải bản bạn vừa sửa.</li><li>Chạy cả bộ bằng một tiến trình khá lâu. Chia theo tệp và chạy song song thì còn khoảng 4 đến 7 phút.</li><li>Muốn chạy 9 phép thử của <code class=k>dotc</code> và <code class=k>otc</code>: cài thêm <code class=k>POT</code> vào môi trường đó.</li></ul>
+<ul><li>Trong git worktree, thiếu <code class=k>PYTHONPATH=src</code> thì phép thử nạp bản bcflow ở nhánh chính, không phải bản bạn vừa sửa.</li><li>Chạy cả bộ bằng một tiến trình khá lâu. Chia theo tệp và chạy song song thì còn khoảng 4 đến 7 phút.</li><li>9 phép thử của <code class=k>dotc</code> và <code class=k>otc</code> cần gói <code class=k>POT</code>. Gói này thuộc nhóm <code class=k>dev</code> nên <code class=k>uv sync</code> cài sẵn. Môi trường cũ chưa có thì 9 phép thử đó bị bỏ qua.</li></ul>
 <details><summary>Mở danh sách 35 tệp kiểm thử của phần lõi và ứng dụng web</summary>
 <div class="wide"><table class="t"><tr><th>Tệp <code class=k>tests/test_….py</code></th><th>Số phép thử</th><th>Kiểm điều gì</th></tr>
 <tr><td><code class=k>cell_contract</code></td><td>96</td><td>Bảy bước của <code class=k>run_cell</code>, từng họ phương pháp, <code class=k>sim</code> dài ngắn khác nhau</td></tr>

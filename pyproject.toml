@@ -32,7 +32,8 @@ web = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=9.2.0"]
+# POT: without it the tests of otc and dotc are skipped.
+dev = ["pytest>=9.2.0", "POT>=0.9.7"]
 
 [build-system]
 requires = ["uv_build>=0.13.5,<0.14.0"]

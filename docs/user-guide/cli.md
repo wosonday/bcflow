@@ -15,7 +15,8 @@ uv sync
 # Cài đặt kèm giao diện web Streamlit (optional extra "web")
 uv sync --extra web
 
-# Nếu sử dụng phương pháp optimal transport (otc / dotc), cài thêm gói POT
+# Phương pháp optimal transport (otc / dotc) cần gói POT. `uv sync` đã cài sẵn gói này
+# cùng nhóm dev mặc định; chỉ cần lệnh dưới đây nếu cài bằng `uv sync --no-dev`
 uv pip install POT
 ```
 
