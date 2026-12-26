@@ -1,7 +1,7 @@
 module,lines,items,depth
 adjust,1675,42,6
 service,867,25,8
-cell,757,18,3
+cell,766,18,3
 loaders,641,22,5
 config_schema,549,27,2
 regrid,510,31,4
@@ -11,7 +11,7 @@ cli,405,19,1
 results,320,13,1
 discovery,270,3,0
 resources,269,15,0
-grouping,261,8,2
+grouping,282,11,2
 extract,260,17,3
 native,251,20,0
 coverage,203,7,3

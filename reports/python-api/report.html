@@ -40,7 +40,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </style></head><body>
 <p class="pages">Bộ báo cáo bcflow: <a href="../su-dung/report.html">Sử dụng</a> · <a href="../cli/report.html">Dòng lệnh</a> · <strong>Python API</strong> · <a href="../ham-phat-trien/report.html">Hàm phát triển</a></p>
 <h1>bcflow: dùng trong Python, kèm ví dụ đã chạy</h1>
-<p class="meta">Viết ngày 25/12/2026, theo bcflow 0.4.0 cộng các thay đổi chưa phát hành tính đến ngày đó (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật. Thư mục chạy thử được ghi gọn là <code class=k>D:\thu-bcflow</code>.</p>
+<p class="meta">Viết ngày 25/12/2026, cập nhật ngày 26/12/2026, theo bcflow 0.4.0 cộng các thay đổi chưa phát hành tính đến ngày cập nhật (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật. Thư mục chạy thử được ghi gọn là <code class=k>D:\thu-bcflow</code>.</p>
 <div class="answer">
 <p><strong>Kết luận.</strong> Chọn một trong ba cách. <code class=k>bcflow.service</code> khi đã có tệp cấu hình và muốn kết quả ghi ra đĩa. <code class=k>load_config</code> rồi <code class=k>run_pipeline</code> khi muốn giữ kết quả trong bộ nhớ. <code class=k>run_cell</code> khi đã có sẵn mảng <code class=k>xarray</code> và không muốn viết cấu hình.</p>
 <p><strong>Dễ sai nhất.</strong> Script chạy lưới bằng nhiều tiến trình phải đặt lời gọi trong <code>if __name__ == "__main__":</code>.</p>
@@ -250,8 +250,8 @@ month
 7        37.0  34.8  32.9
 station  raw  corrected  improved
    ST01 1.76      -0.08      True
-   ST02 3.81       0.03      True
-   ST03 5.75      -0.00      True
+   ST02 3.81       0.02      True
+   ST03 5.75       0.01      True
 cảnh báo: ['coverage:tmax:short_period']
 manifest.json ['adj.nc', 'change_signal.csv', 'evaluation.csv', 'hist_eval.csv', 'hist_eval.nc', 'scen.csv', 'scen.nc']</pre>
 <p><code class=k>load_config_file</code> đọc tệp và đổi đường dẫn tương đối theo thư mục của tệp. <code class=k>load_config</code> kiểm tra một <code class=k>dict</code>; khi tự viết <code class=k>dict</code> thì đường dẫn tương đối tính từ thư mục hiện tại.</p>
@@ -502,9 +502,9 @@ mean_bias                0.007      -0.027
 qq_rmse                  0.080       0.466
 wet_day_freq_diff        0.000       0.002
 station kind  raw  corrected  difference
-   ST01    + 0.28       0.28         0.0
+   ST01    + 0.28       0.28        -0.0
    ST02    + 0.33       0.33        -0.0
-   ST03    + 0.34       0.34         0.0
+   ST03    + 0.34       0.34        -0.0
 tmax / scen / netcdf {'time': 7665, 'station': 3}</pre>
 <div class="wide"><table class="t"><tr><th>Hàm trong <code class=k>bcflow.results</code></th><th>Làm gì</th><th>Giới hạn và bảo vệ</th></tr>
 <tr><td><code class=k>list_manifests</code></td><td>Tìm các lượt chạy trong một thư mục, mới nhất đứng đầu</td><td>Bỏ qua tệp hỏng và liên kết tượng trưng</td></tr>
@@ -537,10 +537,11 @@ meta = [(21.03, 105.85), (16.05, 108.21), (10.78, 106.70)]
 sim = xr.concat([field.sel(lat=a, lon=b, method="nearest", drop=True) for a, b in meta],
                 dim=xr.DataArray(scen.station.values, dims="station", name="station")).transpose("time", ...)
 sim = sim.assign_coords(time=sim.indexes["time"].floor("D"))
-again = trained.adjust(sim, interp="linear", extrapolation="constant")
+again = trained.adjust(sim, rank_window=True, interp="linear", extrapolation="constant")
 print("sai khác lớn nhất so với scen.nc:", float(np.abs(again - scen).max()))</pre>
 <p class="lead">Kết quả thật:</p>
 <pre class="out">sai khác lớn nhất so với scen.nc: 0.0</pre>
+<p>Cấu hình này có <code>window: 15</code>, nên phải ghi <code>rank_window=True</code>: bcflow xếp hạng trên cả cửa sổ, còn xsdba mặc định thì không. Khi chạy trạm, lệnh gọi thật nằm trong thuộc tính <code class=k>bias_adjustment</code> của <code class=k>scen.nc</code>.</p>
 <div class="note"><p><code class=k>adj.nc</code> chỉ chứa bước sửa chính. Nó không có bước <code class=k>post</code>, phần xử lý ngày không mưa và giới hạn vật lý. Vì vậy với <code class=k>precip</code>, cách này cho kết quả khác <code class=k>scen.nc</code>. Muốn đủ mọi bước thì giữ <code class=k>CellResult</code> và gọi <code class=k>adjust_trained</code>, hoặc chạy lại với <code class=k>model.sim</code> mới.</p></div>
 </section>
 <section id="scores"><h2>8. Chấm điểm bằng <code class=k>bcflow.evaluate</code></h2>

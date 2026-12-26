@@ -83,7 +83,7 @@ uv run bcflow run configs/example_toy.yaml        # tính và ghi kết quả</p
 <pre class="out">[WARN] coverage:precip:short_period: The calibration period for 'precip' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).
 [PASS] evaluation:precip:validation: Validation 2013..2020 for 'precip', all 3 station(s): |mean bias| 0.743 -&gt; 0.158, qq_rmse 2.36 -&gt; 0.466, rmse 9.25 -&gt; 10.5.
 [WARN] coverage:tmax:short_period: The calibration period for 'tmax' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).
-[PASS] evaluation:tmax:validation: Validation 2013..2020 for 'tmax', all 3 station(s): |mean bias| 3.78 -&gt; 0.0389, qq_rmse 3.78 -&gt; 0.113, rmse 4.2 -&gt; 1.71.
+[PASS] evaluation:tmax:validation: Validation 2013..2020 for 'tmax', all 3 station(s): |mean bias| 3.78 -&gt; 0.0371, qq_rmse 3.78 -&gt; 0.116, rmse 4.2 -&gt; 1.7.
 precip: OK
 tmax: OK
 Total: 0 fail, 2 warn, 2/2 variables succeeded.
@@ -501,11 +501,11 @@ model:
 <!-- /chart -->
 <figcaption>Sai số trung bình của tmax ở kỳ kiểm chứng. Học 5 năm thì không hơn mô hình gốc. Học 10 đến 15 năm thì giảm rõ. Lên 25 năm sai số lại tăng nhẹ, có lẽ vì những năm xa hơn kém giống giai đoạn kiểm chứng. Ba cách chia nhóm cho kết quả gần trùng nhau, vì chúng chỉ khác nhau ở chu kỳ năm. Với mưa, số năm ảnh hưởng ít hơn.</figcaption></figure>
 <p>bcflow cảnh báo khi kỳ hiệu chỉnh ngắn hơn 30 năm, theo chuẩn khí hậu của WMO. Đó là lời nhắc, không phải lỗi.</p>
-<h3>Dùng <code class=k>dayofyear</code> với QDM thì nên thêm <code>rank_window: true</code></h3>
+<h3>Theo <code class=k>dayofyear</code>, QDM xếp hạng trên cả cửa sổ nên mưa sát quan trắc hơn bản 0.4.0</h3>
 <figure>
-<!-- chart bar src=data/rank.csv x=case y=without,with labels="mặc định,có rank_window" unit="mm/ngày" -->
-<p class="key"><span><i class="bar k1"></i>mặc định</span><span><i class="bar k2"></i>có rank_window</span></p>
-<svg viewBox="0 0 760 284" role="img" aria-label="mặc định, có rank_window theo case">
+<!-- chart bar src=data/rank.csv x=case y=without,with labels="trong đúng một ngày (bản 0.4.0),trên cả cửa sổ (hiện nay)" unit="mm/ngày" -->
+<p class="key"><span><i class="bar k1"></i>trong đúng một ngày (bản 0.4.0)</span><span><i class="bar k2"></i>trên cả cửa sổ (hiện nay)</span></p>
+<svg viewBox="0 0 760 284" role="img" aria-label="trong đúng một ngày (bản 0.4.0), trên cả cửa sổ (hiện nay) theo case">
 <path class="grid" d="M62.0,240.0L744.0,240.0"/><text x="56" y="244" text-anchor="end">0</text>
 <path class="grid" d="M62.0,168.0L744.0,168.0"/><text x="56" y="172" text-anchor="end">0,5</text>
 <path class="grid" d="M62.0,96.0L744.0,96.0"/><text x="56" y="100" text-anchor="end">1</text>
@@ -529,20 +529,21 @@ model:
 <text x="659" y="258" text-anchor="middle">25 năm, kiểm chứng</text>
 <rect class="f1" x="615.8" y="153.6" width="42.0" height="86.4"/>
 <text x="637" y="150" text-anchor="middle">0,6</text>
-<rect class="f2" x="659.8" y="173.8" width="42.0" height="66.2"/>
-<text x="681" y="170" text-anchor="middle">0,46</text>
+<rect class="f2" x="659.8" y="175.2" width="42.0" height="64.8"/>
+<text x="681" y="171" text-anchor="middle">0,45</text>
 <path class="axis" d="M62.0,240.0L744.0,240.0"/>
 </svg>
 <!-- /chart -->
-<figcaption>Sai số trung bình của mưa khi chia theo ngày trong năm, cửa sổ 31 ngày. Mặc định của thư viện xsdba chỉ xếp hạng trong đúng một ngày, nên kỳ hiệu chỉnh cũng còn sai. Bật <code class=k>rank_window</code> thì sai số giảm nhiều, đổi lại chạy lâu hơn.</figcaption></figure>
+<figcaption>Sai số trung bình của mưa khi chia theo ngày trong năm, cửa sổ 31 ngày. Bản 0.4.0 theo mặc định của thư viện xsdba: học trên cả cửa sổ nhưng chỉ xếp hạng trong đúng một ngày, nên kỳ hiệu chỉnh cũng còn sai. Hiện nay bcflow xếp hạng trên cả cửa sổ. Với tmax, thay đổi nhỏ hơn và không theo một chiều: ở kỳ kiểm chứng, từ <span data-src="data/rank_tmax.csv" data-row="1" data-col="without">0,10</span> thành <span data-src="data/rank_tmax.csv" data-row="1" data-col="with">0,15</span> °C khi học 10 năm, từ <span data-src="data/rank_tmax.csv" data-row="2" data-col="without">0,33</span> thành <span data-src="data/rank_tmax.csv" data-row="2" data-col="with">0,26</span> °C khi học 25 năm.</figcaption></figure>
 <pre>correction:
   precip:
     group: dayofyear
-    window: 31
-    adjust_params: {rank_window: true}</pre>
+    window: 31</pre>
+<p>Không phải chỉ số nào cũng tốt lên. Ở kỳ kiểm chứng, sai số của đợt mưa dài nhất trong năm tăng từ <span data-src="data/rank_worse.csv" data-row="1" data-col="without">4,3</span> lên <span data-src="data/rank_worse.csv" data-row="1" data-col="with">6,1</span> ngày khi học 10 năm, và từ <span data-src="data/rank_worse.csv" data-row="2" data-col="without">3,3</span> lên <span data-src="data/rank_worse.csv" data-row="2" data-col="with">3,9</span> ngày khi học 25 năm. Sai số của trung vị cũng tăng: <span data-src="data/rank_worse.csv" data-row="3" data-col="without">0,07</span> lên <span data-src="data/rank_worse.csv" data-row="3" data-col="with">0,18</span> và <span data-src="data/rank_worse.csv" data-row="4" data-col="without">0,06</span> lên <span data-src="data/rank_worse.csv" data-row="4" data-col="with">0,08</span> mm/ngày. Nếu nghiên cứu của bạn dựa vào độ dài đợt mưa thì nên thử cả hai cách.</p>
+<p>Muốn có lại kết quả của bản 0.4.0, thêm <code>adjust_params: {rank_window: false, interp: nearest}</code>. Phải ghi cả <code>interp: nearest</code>, vì <code class=k>adjust_params</code> thay thế trọn bộ mặc định của biến. Với các biến khác mưa, chỉ cần <code>rank_window: false</code>. Cách cũ chạy nhanh hơn.</p>
 <p>Trong lần thử này, <code>group: month</code> nhanh hơn mà sai số không lớn hơn (<span data-src="data/methods_rain.csv" data-row="2" data-col="mean_bias">0,42</span> mm/ngày ở kỳ kiểm chứng, học 25 năm). Vì vậy nó vẫn là lựa chọn nên thử đầu tiên.</p>
 <h3>Nhiệt độ theo <code class=k>dayofyear</code>: thêm <code>interp: nearest</code> để khỏi chờ lâu</h3>
-<p>Trừ mưa, biến nào cũng mặc định <code>interp: linear</code>. Với 366 nhóm, cách này rất chậm: tmax ở 50 ô, cửa sổ 31 ngày, mất <span data-src="data/interp.csv" data-row="1" data-col="seconds">204</span> giây, còn <code class=k>nearest</code> mất <span data-src="data/interp.csv" data-row="2" data-col="seconds">17</span> giây. Sai số trung bình ở kỳ kiểm chứng gần như nhau: <span data-src="data/interp.csv" data-row="1" data-col="mean_bias">0,594</span> và <span data-src="data/interp.csv" data-row="2" data-col="mean_bias">0,595</span> °C.</p>
+<p>Trừ mưa, biến nào cũng mặc định <code>interp: linear</code>. Với 366 nhóm, cách này rất chậm: tmax ở 50 ô, cửa sổ 31 ngày, mất <span data-src="data/interp.csv" data-row="1" data-col="seconds">128</span> giây, còn <code class=k>nearest</code> mất <span data-src="data/interp.csv" data-row="2" data-col="seconds">39</span> giây. Con số thay đổi theo máy, nhưng lần đo nào <code class=k>nearest</code> cũng nhanh hơn nhiều. Sai số trung bình ở kỳ kiểm chứng gần như nhau: <span data-src="data/interp.csv" data-row="1" data-col="mean_bias">0,477</span> và <span data-src="data/interp.csv" data-row="2" data-col="mean_bias">0,475</span> °C.</p>
 </section>
 <section id="result"><h2>7. Đọc kết quả</h2>
 <p>Ví dụ là lượt chạy thật: quan trắc lưới <code class=k>OBS.Vietnam</code>, mô hình CNRM-ESM2-1, vùng 20 đến 21,5° Bắc và 105 đến 107° Đông, 287 ô. Học trên 1980 đến 2004, kiểm chứng trên 2005 đến 2010, mọi thứ để mặc định.</p>
