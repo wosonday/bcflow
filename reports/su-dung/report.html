@@ -40,7 +40,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </style></head><body>
 <p class="pages">Bộ báo cáo bcflow: <strong>Sử dụng</strong> · <a href="../cli/report.html">Dòng lệnh</a> · <a href="../python-api/report.html">Python API</a> · <a href="../ham-phat-trien/report.html">Hàm phát triển</a></p>
 <h1>bcflow: hướng dẫn sử dụng, kèm kết quả trên số liệu thật</h1>
-<p class="meta">Viết ngày 25/12/2026, theo bcflow 0.4.0 cộng các thay đổi chưa phát hành tính đến ngày đó (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật. Thư mục chạy thử được ghi gọn là <code class=k>D:\thu-bcflow</code>.</p>
+<p class="meta">Viết ngày 25/12/2026, cập nhật ngày 26/12/2026, theo bcflow 0.4.0 cộng các thay đổi chưa phát hành tính đến ngày cập nhật (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật. Thư mục chạy thử được ghi gọn là <code class=k>D:\thu-bcflow</code>.</p>
 <div class="answer">
 <p><strong>Kết luận.</strong> Ba lệnh là đủ cho hầu hết việc: <code class=k>inspect</code> xem tệp, <code class=k>validate</code> kiểm tra cấu hình, <code class=k>run</code> tính và ghi kết quả.</p>
 <p>Thử trên 287 ô ở đồng bằng sông Hồng, trong sáu năm không dùng để học, sai số trung bình của mưa giảm từ <span data-src="data/real.csv" data-row="17" data-col="raw">2,01</span> xuống <span data-src="data/real.csv" data-row="17" data-col="corrected">0,42</span> mm/ngày, của tmin từ <span data-src="data/real.csv" data-row="66" data-col="raw">1,73</span> xuống <span data-src="data/real.csv" data-row="66" data-col="corrected">0,35</span> °C, của tmax từ <span data-src="data/real.csv" data-row="44" data-col="raw">0,58</span> xuống <span data-src="data/real.csv" data-row="44" data-col="corrected">0,27</span> °C.</p>
@@ -74,7 +74,7 @@ uv sync
 uv run python scripts/make_toy_data.py            # tạo số liệu thử trong data/toy
 uv run bcflow validate configs/example_toy.yaml   # kiểm tra, chưa tính
 uv run bcflow run configs/example_toy.yaml        # tính và ghi kết quả</pre>
-<p>Trên Linux hoặc WSL thì bỏ dòng <code class=k>$env:...</code> và dùng môi trường <code class=k>.venv</code> riêng. Muốn dùng ứng dụng web thì cài bằng <code>uv sync --extra web</code>. Hai phương pháp <code class=k>otc</code> và <code class=k>dotc</code> cần thêm <code>uv pip install POT</code>.</p>
+<p>Trên Linux hoặc WSL thì bỏ dòng <code class=k>$env:...</code> và dùng môi trường <code class=k>.venv</code> riêng. Muốn dùng ứng dụng web thì cài bằng <code>uv sync --extra web</code>. Hai phương pháp <code class=k>otc</code> và <code class=k>dotc</code> cần gói POT, <code>uv sync</code> đã cài sẵn.</p>
 <p class="lead"><code class=k>validate</code> in ra:</p>
 <pre class="out">[WARN] precip: The calibration period for 'precip' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).
 [WARN] tmax: The calibration period for 'tmax' spans 13.0 years; at least 30 years are recommended so the distributions represent the climate (WMO climate normals).

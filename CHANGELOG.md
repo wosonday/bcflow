@@ -94,6 +94,8 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
   `targets:<var>:correction_ignored`.
 - `nquantiles` may be a list of levels between 0 and 1 in rising order, also in `base_kws`
   and `base_kws_vars`.
+- `uv sync` also installs POT, now part of the default `dev` group, so that CI runs the tests
+  of `otc` and `dotc`. After `uv sync --no-dev` these two still need `uv pip install POT`.
 
 ## [0.4.0] - 2026-12-23
 
