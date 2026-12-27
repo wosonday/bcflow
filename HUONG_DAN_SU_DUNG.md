@@ -195,7 +195,7 @@ outputs/run_YYYYmmdd_HHMMSS/
 | Lỗi đơn vị (như `var_unit` từ CDO) | Chạy `bcflow inspect` kiểm tra file rồi khai báo đơn vị thật trong `grid.units` hoặc `model.units` |
 | Cảnh báo `calibration` và `validation` | Đặt hai khoảng thời gian tách biệt; không dùng trùng năm |
 | Trạm/ô có cảnh báo `low coverage` | Hệ thống vẫn chạy bình thường, xem `qa.json` để đánh giá độ tin cậy |
-| Thiếu RAM hoặc chậm trên lưới lớn | Thử `grid.region` nhỏ, giảm `grid.block_size`, đặt `workers: 1`, và bỏ `csv` khỏi `output.formats` |
+| Thiếu RAM hoặc chậm trên lưới lớn | Thử `grid.region` nhỏ, giảm `grid.block_size`, đặt `workers: 1`, và bỏ `csv` khỏi `output.formats`. Hai mục đầu làm đổi lượng mưa của một số ngày, còn trung bình gần như giữ nguyên |
 | Nút **Run correction** trên web bị mờ | Bấm **Validate config** lại cho đúng bản nháp mới sửa |
 | Kết quả thiếu một biến | Kiểm tra `manifest.json` (`ok`/`failed`/`cancelled`/`skipped`) và `qa.json` |
 

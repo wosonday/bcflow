@@ -252,7 +252,7 @@ Khi chạy với nguồn tham chiếu `grid:`, `bcflow` chia các ô có dữ li
 
 ### 4.1. Ba tham số điều khiển trong khối `grid:`
 
-- **`grid.block_size`** (mặc định `500`, `>= 1`): số ô lưới được hiệu chỉnh trong mỗi khối. Giảm `block_size` (ví dụ `100`–`250`) giúp giảm đỉnh RAM của mỗi worker; tăng `block_size` giúp giảm chi phí điều phối nếu RAM dồi dào.
+- **`grid.block_size`** (mặc định `500`, `>= 1`): số ô lưới được hiệu chỉnh trong mỗi khối. Giảm `block_size` (ví dụ `100`–`250`) giúp giảm đỉnh RAM của mỗi worker; tăng `block_size` giúp giảm chi phí điều phối nếu RAM dồi dào. Đổi `block_size` cũng đổi lượng mưa của một số ngày; xem mục 7.4 trong [input-data-and-conventions.md](input-data-and-conventions.md).
 - **`grid.workers`** (mặc định `"auto"`, hoặc số nguyên `>= 1`): số tiến trình worker tối đa.
 - **`grid.memory_fraction`** (mặc định `0.6`, trong `(0, 1]`): tỷ lệ RAM trống hiện có (có xét cả giới hạn cgroup v1/v2 trên Linux nếu chạy trong container) được phép phân bổ cho các worker.
 
