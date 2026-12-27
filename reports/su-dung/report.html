@@ -40,7 +40,7 @@ img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:6px}
 </style></head><body>
 <p class="pages">Bộ báo cáo bcflow: <strong>Sử dụng</strong> · <a href="../cli/report.html">Dòng lệnh</a> · <a href="../python-api/report.html">Python API</a> · <a href="../ham-phat-trien/report.html">Hàm phát triển</a></p>
 <h1>bcflow: hướng dẫn sử dụng, kèm kết quả trên số liệu thật</h1>
-<p class="meta">Viết ngày 25/12/2026, cập nhật ngày 26/12/2026, theo bcflow 0.5.0 (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật. Thư mục chạy thử được ghi gọn là <code class=k>D:\thu-bcflow</code>.</p>
+<p class="meta">Viết ngày 25/12/2026, cập nhật ngày 27/12/2026, theo bcflow 0.5.0 (xem <code class=k>CHANGELOG.md</code>). Kết quả và số liệu trong trang lấy từ các lần chạy thật. Thư mục chạy thử được ghi gọn là <code class=k>D:\thu-bcflow</code>.</p>
 <div class="answer">
 <p><strong>Kết luận.</strong> Ba lệnh là đủ cho hầu hết việc: <code class=k>inspect</code> xem tệp, <code class=k>validate</code> kiểm tra cấu hình, <code class=k>run</code> tính và ghi kết quả.</p>
 <p>Thử trên 287 ô ở đồng bằng sông Hồng, trong sáu năm không dùng để học, sai số trung bình của mưa giảm từ <span data-src="data/real.csv" data-row="17" data-col="raw">2,01</span> xuống <span data-src="data/real.csv" data-row="17" data-col="corrected">0,42</span> mm/ngày, của tmin từ <span data-src="data/real.csv" data-row="66" data-col="raw">1,73</span> xuống <span data-src="data/real.csv" data-row="66" data-col="corrected">0,35</span> °C, của tmax từ <span data-src="data/real.csv" data-row="44" data-col="raw">0,58</span> xuống <span data-src="data/real.csv" data-row="44" data-col="corrected">0,27</span> °C.</p>
@@ -701,6 +701,7 @@ model:
 </section>
 <section id="grid"><h2>9. Chạy lưới lớn và kịch bản dài</h2>
 <ol><li>Chạy thử một vùng nhỏ bằng <code class=k>grid.region</code> trước khi chạy cả nước.</li><li>Giữ <code>workers: auto</code>. bcflow chừa lại một nhân CPU và chỉ dùng phần RAM trống theo <code class=k>memory_fraction</code>.</li><li>Thiếu RAM thì giảm <code class=k>block_size</code> (ví dụ 500 xuống 200) trước khi giảm <code class=k>workers</code>.</li><li>Chỉ ghi <code class=k>netcdf</code>. Bảng CSV của lưới lớn rất nặng.</li></ol>
+<p>Với mưa, đổi <code class=k>region</code> hay <code class=k>block_size</code> sẽ làm lượng mưa của một số ngày khác đi, có ngày tới hàng chục mm. Lý do: bước bù ngày mưa dùng số ngẫu nhiên rút chung cho cả khối ô. Trung bình và tỷ lệ ngày mưa gần như không đổi. Khi so sánh các lần chạy, hãy giữ nguyên hai mục này.</p>
 <h3>Mưa cần gấp đôi RAM của nhiệt độ</h3>
 <figure>
 <!-- chart bar src=data/ram.csv x=case y=measured,estimated labels="đo thật,bcflow ước tính" unit="GiB" -->
