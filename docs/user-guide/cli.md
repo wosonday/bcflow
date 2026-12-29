@@ -302,7 +302,7 @@ Mỗi lần chạy tạo một thư mục mới không ghi đè `<output.path>/r
 
 ### 5.1. Các tệp cấp lần chạy
 
-- **`manifest.json`** (`"schema_version": 1`): chứa `status` (`"ok"`, `"failed"`, `"cancelled"`), `schema_version`, `bcflow_version`, `created` (ISO 8601 kèm múi giờ), `qa` (`"qa.json"`), `config` (`"config.json"` hoặc `null`), và `variables`. Mọi đường dẫn trong manifest đều ở dạng tương đối chuẩn POSIX (`/`) theo thư mục chạy để có thể nén hoặc di chuyển sang máy khác.
+- **`manifest.json`** (`"schema_version": 1`): chứa `status` (`"ok"`, `"failed"`, `"cancelled"`), `schema_version`, `bcflow_version`, `xsdba_version` (bản `xsdba` đã tính lần chạy này), `created` (ISO 8601 kèm múi giờ), `qa` (`"qa.json"`), `config` (`"config.json"` hoặc `null`), và `variables`. Mọi đường dẫn trong manifest đều ở dạng tương đối chuẩn POSIX (`/`) theo thư mục chạy để có thể nén hoặc di chuyển sang máy khác.
   - Biến thành công có cấu trúc `{"status": "ok", "scen": {...}, "adj": "<var>/adj.nc" | null, "evaluation": "<var>/evaluation.csv" | null, "change_signal": "<var>/change_signal.csv" | null, "hist_eval": {...} | null}`.
   - **Lưu ý với phương pháp họ `adjust_only`** (`npdf_transform`, `otc`, `dotc`): không có đối tượng huấn luyện nên không ghi `adj.nc` và trường `"adj"` trong `manifest.json` có giá trị `null`.
   - Biến lỗi/hủy/bỏ qua có mục chỉ gồm `{"status": "failed" | "cancelled" | "skipped"}`.

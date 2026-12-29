@@ -11,9 +11,11 @@ import numpy as np
 import pandas as pd
 import pytest
 import xarray as xr
+import xsdba
 import yaml
 
 from bcflow import adjust
+from bcflow._version import get_installed_version
 from bcflow.cli import main
 from bcflow.config_schema import OutputConfig, OutputFormat, load_config
 from bcflow.pipeline import run_pipeline
@@ -29,6 +31,17 @@ def _read_json(path):
 def test_output_formats_in_schema_match_registered_writers():
     """Otherwise a format could pass config validation but have no writer."""
     assert set(get_args(OutputFormat)) == set(_WRITERS)
+
+
+def test_manifest_records_the_version_of_xsdba(tmp_path):
+    """Rain on single days can differ between two versions of xsdba."""
+    manifest_path = write_run({"results": {}, "qa": []}, OutputConfig(path=str(tmp_path)))
+    assert _read_json(manifest_path)["xsdba_version"] == xsdba.__version__
+
+
+def test_version_of_a_package_that_is_not_installed_is_unknown():
+    """Reading it must not cost a finished run its manifest."""
+    assert get_installed_version("bcflow-not-installed") == "unknown"
 
 
 def test_netcdf_sanitizes_multivariate_metadata_without_mutating_source(tmp_path):

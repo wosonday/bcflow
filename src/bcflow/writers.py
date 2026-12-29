@@ -32,8 +32,8 @@ the checks of every variable into ONE shared list, so a per-variable copy
 would repeat the other variables' checks in each folder.
 
 manifest.json (schema_version 1), all paths relative to the run folder:
-    {"schema_version": 1, "bcflow_version": "0.1.0", "created": "<ISO 8601>",
-     "qa": "qa.json", "config": "config.json" | null,
+    {"schema_version": 1, "bcflow_version": "0.1.0", "xsdba_version": "0.7.0",
+     "created": "<ISO 8601>", "qa": "qa.json", "config": "config.json" | null,
      "variables": {"<var>": {"status": "ok", "scen": {"netcdf": "<var>/scen.nc"},
                              "adj": "<var>/adj.nc", "evaluation": "<var>/evaluation.csv" | null,
                              "change_signal": "<var>/change_signal.csv" | null,
@@ -54,7 +54,7 @@ import pandas as pd
 import xarray as xr
 from xarray.coding.times import encode_cf_datetime
 
-from ._version import bcflow_version
+from ._version import bcflow_version, get_installed_version
 from .config_schema import OutputConfig, dump_config_json
 from .progress import RunControl, sanitize_json
 from .qa import QACheck
@@ -384,6 +384,8 @@ def write_manifest(
         ),
         "schema_version": MANIFEST_SCHEMA_VERSION,
         "bcflow_version": bcflow_version(),
+        # Rain on single days can differ between two versions of xsdba.
+        "xsdba_version": get_installed_version("xsdba"),
         "created": datetime.now().astimezone().isoformat(timespec="seconds"),
         "qa": "qa.json",
         "config": rel(config_path),
