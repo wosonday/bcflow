@@ -4,6 +4,12 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+
+- `manifest.json` records the version of xsdba that computed the run, as `xsdba_version`.
+  Rain on single days can differ between versions of xsdba, as between 0.7.0 and 0.9.0,
+  while the mean, the share of wet days and the 99th percentile hardly change.
+
 ## [0.5.0] - 2026-12-26
 
 ### Fixed
