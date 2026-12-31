@@ -1,6 +1,6 @@
 # Hướng dẫn Python API của bcflow
 
-Tài liệu này mô tả giao diện lập trình Python của **bcflow 0.5.0**, từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
+Tài liệu này mô tả giao diện lập trình Python của **bcflow 0.6.0**, từ tầng dịch vụ mức cao (`bcflow.service`) dùng cho tự động hóa và giao diện người dùng, đến tầng pipeline (`bcflow.pipeline`, `bcflow.adjust`), registry thuật toán (`bcflow.discovery`, `bcflow.methods`, `bcflow.native`), đọc kết quả an toàn (`bcflow.results`), đánh giá mô hình (`bcflow.evaluate`) và API mức thấp (`bcflow.qa`, `bcflow.cell`).
 
 > **Tài liệu liên quan:** [Cổng tài liệu người dùng](README.md) | [Quy ước dữ liệu và cấu hình](input-data-and-conventions.md) | [Hướng dẫn CLI](cli.md) | [Ứng dụng Web (Streamlit)](web-app.md)
 
@@ -8,7 +8,7 @@ Tài liệu này mô tả giao diện lập trình Python của **bcflow 0.5.0**
 
 Module gốc [`src/bcflow/__init__.py`](../../src/bcflow/__init__.py) áp dụng cơ chế **lazy import** thông qua `__getattr__` và bảng ánh xạ `_EXPORT_MODULES`. Khi bạn chỉ chạy `import bcflow` hoặc nhập các module khám phá nhẹ như `bcflow.discovery`, `bcflow._version`, gói **không** nạp ngay `xarray`, `xsdba`, `pandas` hay `dask`. Các thư viện khoa học nặng chỉ được nạp khi bạn truy cập vào một symbol thực sự cần chúng.
 
-### Danh sách 14 symbol công khai trong `bcflow.__all__`
+### Danh sách 17 symbol công khai trong `bcflow.__all__`
 
 | Symbol | Module nguồn | Vai trò chính |
 | :--- | :--- | :--- |
@@ -25,7 +25,10 @@ Module gốc [`src/bcflow/__init__.py`](../../src/bcflow/__init__.py) áp dụng
 | `run_pipeline` | `bcflow.pipeline` | Điều phối chạy tất cả target/biến trong cấu hình |
 | `run_variable` | `bcflow.adjust` | Chạy hiệu chỉnh cho một biến đơn lẻ |
 | `warnings_only` | `bcflow.qa` | Lọc các `QACheck` có `status == "warn"` |
-| `write_run` | `bcflow.writers` | Ghi toàn bộ kết quả lượt chạy ra thư mục `run_YYYYmmdd_HHMMSS/` |
+| `write_run` | `bcflow.writers` | Ghi toàn bộ kết quả lượt chạy theo `OutputConfig` (`layout="flat"` mặc định hoặc `"run_dir"`) |
+| `write_station_csv` | `bcflow.writers` | Helper Mức B: ghi `DataArray (time, station)` thẳng ra một tệp CSV (tự tạo thư mục cha) |
+| `write_evaluation_csv` | `bcflow.writers` | Helper Mức B: ghi bảng `evaluation` thẳng ra một tệp CSV (tự tạo thư mục cha) |
+| `write_hist_eval_csv` | `bcflow.writers` | Helper Mức B: ghi `hist_eval` dạng bảng dài thẳng ra một tệp CSV (tự tạo thư mục cha) |
 
 ### Cách lấy phiên bản `bcflow`
 
@@ -36,7 +39,7 @@ from bcflow._version import bcflow_version
 # Hoặc thông qua tầng service:
 from bcflow.service import bcflow_version as service_version
 
-print(bcflow_version())  # Ví dụ: "0.5.0" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
+print(bcflow_version())  # Ví dụ: "0.6.0" (hoặc "unknown" nếu chạy từ mã nguồn chưa cài đặt)
 ```
 
 Hàm này đọc metadata gói cài đặt qua `importlib.metadata.version("bcflow")` và trả về `"unknown"` nếu gói đang chạy trực tiếp từ cây mã nguồn chưa được cài đặt.
@@ -106,7 +109,7 @@ Khảo sát nhanh một tệp hoặc thư mục đầu vào để hỗ trợ đi
 
 ### `list_methods()` và `config_json_schema()`
 
-- `list_methods()` (được re-export từ `bcflow.discovery`) trả về danh sách 14 phương pháp đã đăng ký, mỗi phần tử gồm: `name`, `class`, `summary`, `family`, `min_vars`, `supports_projection`, `native_adapt_freq`, `uses_quantiles`, `extra`.
+- `list_methods()` (được re-export từ `bcflow.discovery`) trả về danh sách 14 phương pháp đã đăng ký, mỗi phần tử gồm: `name`, `short_name`, `class`, `summary`, `family`, `min_vars`, `supports_projection`, `native_adapt_freq`, `uses_quantiles`, `extra`. `bcflow.discovery.method_output_stem(method, post=())` ghép `short_name` bằng `_` (ví dụ `qdm_ev`).
 - `config_json_schema()` trả về `PipelineConfig.model_json_schema()`, hữu ích để sinh biểu mẫu hoặc kiểm tra JSON Schema phía frontend.
 
 ## 3. Pipeline và Config API
@@ -123,6 +126,8 @@ Có hai cách tạo `PipelineConfig`:
 
 Hai phương thức quan trọng trên `PipelineConfig`:
 
+- `cfg.resolved_output_formats() -> list[OutputFormat]`: trả về `cfg.output.formats` nếu đặt tường minh, ngược lại trả về `["netcdf"]` cho `grid:` và `["csv"]` cho `stations:`.
+- `cfg.output.resolved_artifacts() -> list[OutputArtifact]`: trả về đủ 6 artifact phụ khi `artifacts == "all"`, hoặc bản sao danh sách đã chọn (mặc định `["evaluation"]`).
 - `cfg.resolved_targets() -> list[TargetConfig]`: trả về danh sách `cfg.targets` nếu cấu hình có khai báo `targets:`, ngược lại tự động suy ra một `TargetConfig` đơn biến cho từng biến trong `cfg.variables` (kết hợp `cfg.spec(v)` và ghi đè từ `cfg.correction[v]`).
 - `cfg.spec(variable: str) -> VariableSpec`: hợp nhất `DEFAULTS[variable]` (hoặc định nghĩa trong `cfg.custom_variables[variable]`) với các ghi đè tương ứng trong `cfg.correction`.
 
@@ -152,9 +157,9 @@ Các sự kiện truyền tới `on_event(event: dict)` (luôn kèm `elapsed_sec
 
 #### `write_run(out, output_cfg, *, config=None, control=None) -> Path`
 
-Ghi toàn bộ `out` (do `run_pipeline` trả về) vào thư mục mới `<output_cfg.path>/run_YYYYmmdd_HHMMSS/` (tự thêm hậu tố `_2`, `_3` nếu trùng giây) và trả về `Path` tới tệp `manifest.json`.
+Ghi toàn bộ `out` (do `run_pipeline` trả về) theo `output_cfg`: mặc định `layout="flat"` ghi thẳng vào `output_cfg.path` và ghi đè tại chỗ (không gọi `shutil.rmtree`), hoặc `layout="run_dir"` tạo thư mục mới `run_YYYYmmdd_HHMMSS/` (tự thêm hậu tố `_2`, `_3` nếu trùng giây), và trả về `Path` tới tệp `manifest.json`. Tên tệp dữ liệu đã hiệu chỉnh dùng `method_output_stem(method, post)` (ví dụ `qdm.csv`, `qdm_ev.csv`, `qdm.nc`); chỉ ghi các artifact nằm trong `output_cfg.resolved_artifacts()`.
 
-- Nếu truyền `config: dict`, tệp `config.json` được lưu kèm để tái lập lượt chạy. Nếu JSON không lưu được cấu hình đó (ví dụ chứa `NaN`), kết quả vẫn được ghi đủ, không có `config.json`, và `out["qa"]` có thêm `writers:config:skipped` (`warn`).
+- Nếu truyền `config: dict` và `"config"` có trong `output_cfg.artifacts`, tệp `config.json` được lưu kèm để tái lập lượt chạy. Nếu JSON không lưu được cấu hình đó (ví dụ chứa `NaN`), kết quả vẫn được ghi đủ, không có `config.json`, và `out["qa"]` có thêm `writers:config:skipped` (`warn`).
 - Lỗi khi ghi một biến được cô lập giống `run_pipeline`: ghi thêm một `QACheck(status="fail")` vào `out["qa"]` và đánh dấu biến đó là `"failed"` trong `manifest.json`.
 - Khi `control.cancelled` là `True`, các biến đã hoàn tất vẫn được lưu đầy đủ; biến bị hủy hoặc bỏ qua chỉ ghi trạng thái trong `manifest.json`.
 
@@ -207,7 +212,7 @@ Khi thực thi một cell/target, tham số huấn luyện (`train_kws`) và hi�
 2. **Mặc định cấp biến**: áp dụng cho phương pháp đơn biến (`min_vars == 1`). Trước hết là `DEFAULTS[<biến>].adjust_params`, chỉ cho phương pháp dùng quantile (`meta.uses_quantiles`); hiện chỉ `precip` có, là `interp="nearest"`. Sau đó là `VariableSpec.train_params` / `adjust_params`. Mọi lớp đều gộp từng khóa, nên khóa nào không ghi thì giữ nguyên. Với phương pháp đa biến (`min_vars > 1`), `VariableSpec` đơn biến không bị trộn vào `train_kws`/`adjust_kws`.
 3. **Ghi đè tường minh của người dùng (`explicit_train` / `explicit_adjust`)**: đến từ `correction.<var>.train_params` / `adjust_params` hoặc `targets[].train_params` / `adjust_params` (ưu tiên cao nhất).
 4. **Điền khóa bắt buộc còn thiếu (`registry_defaults`)**: `inject_registry_defaults` chỉ thêm các khóa chưa có (`kind`, `thresh`, `cluster_thresh`, `crd_dim`). Riêng `base_kws_vars` của `mbcn` được bổ sung `kind` cho từng biến, giữ nguyên phần người dùng đã đặt. Thiếu ngưỡng bắt buộc thì ném `ValueError`.
-5. **Mặc định phụ thuộc cửa sổ**: khi `quantile_delta_mapping` được huấn luyện với `window > 1` mà chưa đặt `rank_window`, bước hiệu chỉnh dùng `rank_window=True`; mặc định của xsdba là `False`. Thuộc tính `bias_adjustment` của `scen` trong bộ nhớ, và của `scen.nc` ở chế độ trạm, ghi lại lệnh gọi thật.
+5. **Mặc định phụ thuộc cửa sổ**: khi `quantile_delta_mapping` được huấn luyện với `window > 1` mà chưa đặt `rank_window`, bước hiệu chỉnh dùng `rank_window=True`; mặc định của xsdba là `False`. Thuộc tính `bias_adjustment` của `scen` trong bộ nhớ, và của `<stem>.nc` ở chế độ trạm, ghi lại lệnh gọi thật.
 
 ## 5. Đọc kết quả an toàn (`bcflow.results` — mới ở `0.3.0`)
 
@@ -341,7 +346,7 @@ trained = QuantileDeltaMapping.from_dataset(adj_ds)
 > **Lưu ý:**
 > - Với các phương pháp `adjust_only` (`npdf_transform`, `otc`, `dotc`), không có bước huấn luyện nên `adj` là `None` và không có tệp `adj.nc`.
 > - `adj.nc` chỉ lưu trạng thái bước chính (`trained.ds`), không lưu trạng thái bước hậu xử lý `post:` (ví dụ `extreme_values` nằm trong `post_trained` trên bộ nhớ của `CellResult`).
-> - `quantile_delta_mapping` với `window > 1` cần `rank_window=True` như trên mới ra đúng `scen.nc`, vì mặc định của `xsdba` khác với `bcflow`. `adjust_trained` tự lo việc này.
+> - `quantile_delta_mapping` với `window > 1` cần `rank_window=True` như trên mới ra đúng `<stem>.nc`, vì mặc định của `xsdba` khác với `bcflow`. `adjust_trained` tự lo việc này.
 
 ## 8. Các ví dụ Python hoàn chỉnh
 
@@ -431,7 +436,7 @@ for var_name, record in manifest["variables"].items():
         print(df.groupby("metric")[["raw", "corrected"]].mean().head())
         break
 
-# Phân giải an toàn đường dẫn scen.nc trước khi mở bằng xarray
+# Phân giải an toàn đường dẫn <stem>.nc (khóa scen) trước khi mở bằng xarray
 for label, rel_path in declared_artifacts(manifest):
     if label.endswith("/ scen / netcdf"):
         safe_nc = artifact_path(latest_path, rel_path)

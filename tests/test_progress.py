@@ -22,7 +22,8 @@ from bcflow.writers import write_run
 
 
 def _write_config(tmp_path, config):
-    config = {**config, "output": {"path": str(tmp_path / "outputs")}}
+    output = {"path": str(tmp_path / "outputs"), **(config.get("output") or {})}
+    config = {**config, "output": output}
     path = tmp_path / "config.yaml"
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
     return path
@@ -297,6 +298,7 @@ def test_service_preserves_completed_variable_after_interrupt(
 
     monkeypatch.setattr(pipeline, "run_variable", run_variable)
     events = []
+    toy_config["output"] = {"formats": ["netcdf"], "artifacts": "all"}
     summary = service.run_config_file(
         _write_config(tmp_path, toy_config), events.append
     )
@@ -339,7 +341,7 @@ def test_writer_preserves_all_four_variable_statuses(tmp_path):
     }
     control = RunControl()
     control.request_cancel()
-    path = write_run(out, OutputConfig(path=str(tmp_path)), control=control)
+    path = write_run(out, OutputConfig(path=str(tmp_path), formats=["netcdf"]), control=control)
     manifest = json.loads(path.read_text(encoding="utf-8"))
     assert manifest["status"] == "cancelled"
     assert {
@@ -372,6 +374,7 @@ def test_cli_progress_summary_and_completed_outputs(
         return _small_result()
 
     monkeypatch.setattr(pipeline, "run_variable", run_variable)
+    toy_config["output"] = {"formats": ["netcdf"]}
     config_path = _write_config(tmp_path, toy_config)
     args = ["run", str(config_path)] + (["--json"] if json_mode else [])
     assert cli.main(args) == (130 if cancel else 0)
@@ -402,8 +405,8 @@ def test_cli_progress_summary_and_completed_outputs(
             if cancel
             else "Outputs written to:" in captured.out
         )
-        paths = list((tmp_path / "outputs").glob("*/manifest.json"))
-        assert len(paths) == 1
+        paths = [tmp_path / "outputs" / "manifest.json"]
+        assert paths[0].is_file()
         run_dir = paths[0].parent
         manifest = json.loads(paths[0].read_text(encoding="utf-8"))
     assert manifest["status"] == ("cancelled" if cancel else "ok")
@@ -498,6 +501,7 @@ def test_cancellation_during_saving_keeps_exit_130(
             return original(*args, **kwargs)
 
         monkeypatch.setattr(writers, "write_manifest", cancel_manifest)
+    toy_config["output"] = {"artifacts": ["qa"]}
     summary = service.run_config_file(
         _write_config(tmp_path, toy_config), control=control
     )
@@ -529,6 +533,7 @@ def test_direct_interrupt_while_saving_retries_completed_results(
         return original(*args, **kwargs)
 
     monkeypatch.setattr(writers, "write_result", interrupt_once)
+    toy_config["output"] = {"formats": ["netcdf"]}
     summary = service.run_config_file(_write_config(tmp_path, toy_config))
     assert calls == ["tmax", "tmax", "precip"]
     assert summary["exit_code"] == 130

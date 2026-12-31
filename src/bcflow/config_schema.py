@@ -358,6 +358,18 @@ class PeriodsConfig(BaseModel):
 # test_writers.py); kept as a Literal here so this module stays free of
 # xarray and can still validate a frontend form on its own.
 OutputFormat = Literal["netcdf", "csv"]
+OutputArtifact = Literal[
+    "adj", "evaluation", "change_signal", "hist_eval", "qa", "config"
+]
+OutputLayout = Literal["flat", "run_dir"]
+_ALL_OUTPUT_ARTIFACTS: tuple[OutputArtifact, ...] = (
+    "adj",
+    "evaluation",
+    "change_signal",
+    "hist_eval",
+    "qa",
+    "config",
+)
 
 
 class OutputConfig(BaseModel):
@@ -371,9 +383,41 @@ class OutputConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     path: str = "outputs"
-    formats: list[OutputFormat] = Field(
-        default_factory=lambda: ["netcdf"], min_length=1
+    formats: list[OutputFormat] | None = Field(default=None, min_length=1)
+    artifacts: list[OutputArtifact] | Literal["all"] = Field(
+        default_factory=lambda: ["evaluation"]
     )
+    layout: OutputLayout = "flat"
+
+    @field_validator("formats")
+    @classmethod
+    def _validate_formats(
+        cls, value: list[OutputFormat] | None
+    ) -> list[OutputFormat] | None:
+        if value is not None:
+            duplicated = sorted({fmt for fmt in value if value.count(fmt) > 1})
+            if duplicated:
+                raise ValueError(f"output.formats: listed more than once: {duplicated}.")
+        return value
+
+    @field_validator("artifacts")
+    @classmethod
+    def _validate_artifacts(
+        cls, value: list[OutputArtifact] | Literal["all"]
+    ) -> list[OutputArtifact] | Literal["all"]:
+        if isinstance(value, list):
+            duplicated = sorted({item for item in value if value.count(item) > 1})
+            if duplicated:
+                raise ValueError(
+                    f"output.artifacts: listed more than once: {duplicated}."
+                )
+        return value
+
+    def resolved_artifacts(self) -> list[OutputArtifact]:
+        """Return the resolved list of optional artifacts to write."""
+        if self.artifacts == "all":
+            return list(_ALL_OUTPUT_ARTIFACTS)
+        return list(self.artifacts)
 
 
 class PipelineConfig(BaseModel):
@@ -496,6 +540,12 @@ class PipelineConfig(BaseModel):
                     f"targets: variable(s) {missing_target_vars} in variables are not covered by any target."
                 )
         return self
+
+    def resolved_output_formats(self) -> list[OutputFormat]:
+        """Return explicit output formats, or ['csv'] for stations / ['netcdf'] for grid."""
+        if self.output.formats is not None:
+            return list(self.output.formats)
+        return ["netcdf"] if self.grid is not None else ["csv"]
 
     def resolved_targets(self) -> list[TargetConfig]:
         """Return configured targets, or derive one univariate target per variable."""

@@ -10,13 +10,21 @@ if TYPE_CHECKING:
     from .pipeline import run_pipeline
     from .qa import QACheck, all_pass, failures, warnings_only
     from .variables import DEFAULTS, VARIABLES, VariableSpec
-    from .writers import write_run
+    from .writers import (
+        write_evaluation_csv,
+        write_hist_eval_csv,
+        write_run,
+        write_station_csv,
+    )
 
 _EXPORT_MODULES = {
     "main": ".cli",
     "run_pipeline": ".pipeline",
     "run_variable": ".adjust",
     "write_run": ".writers",
+    "write_station_csv": ".writers",
+    "write_evaluation_csv": ".writers",
+    "write_hist_eval_csv": ".writers",
     "load_config": ".config_schema",
     "OutputConfig": ".config_schema",
     "PipelineConfig": ".config_schema",
@@ -43,7 +51,10 @@ __all__ = [
     "run_pipeline",
     "run_variable",
     "warnings_only",
+    "write_evaluation_csv",
+    "write_hist_eval_csv",
     "write_run",
+    "write_station_csv",
 ]
 
 

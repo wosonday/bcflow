@@ -9,7 +9,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from bcflow.config_schema import TargetConfig, VariableName, load_config
+from bcflow.config_schema import OutputConfig, TargetConfig, VariableName, load_config
 from bcflow.discovery import get_method_meta
 from bcflow.variables import (
     DEFAULTS,
@@ -396,6 +396,47 @@ def test_config_schema_does_not_import_xsdba():
         check=True,
         env=env,
     )
+
+
+def test_output_config_defaults_and_resolved_values(toy_config, grid_config):
+    default_out = OutputConfig()
+    assert default_out.formats is None
+    assert default_out.artifacts == ["evaluation"]
+    assert default_out.layout == "flat"
+    assert default_out.resolved_artifacts() == ["evaluation"]
+
+    all_out = OutputConfig(artifacts="all")
+    assert all_out.resolved_artifacts() == [
+        "adj",
+        "evaluation",
+        "change_signal",
+        "hist_eval",
+        "qa",
+        "config",
+    ]
+    assert OutputConfig(artifacts=[]).resolved_artifacts() == []
+
+    assert load_config(toy_config).resolved_output_formats() == ["csv"]
+    assert load_config(grid_config).resolved_output_formats() == ["netcdf"]
+    explicit = copy.deepcopy(toy_config)
+    explicit["output"] = {"formats": ["netcdf", "csv"]}
+    assert load_config(explicit).resolved_output_formats() == ["netcdf", "csv"]
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        {"formats": []},
+        {"formats": ["csv", "csv"]},
+        {"formats": ["excel"]},
+        {"artifacts": ["qa", "qa"]},
+        {"artifacts": ["unknown"]},
+        {"layout": "nested"},
+    ],
+)
+def test_output_config_rejects_invalid_and_duplicate_values(output):
+    with pytest.raises(ValidationError):
+        OutputConfig.model_validate(output)
 
 
 def test_target_config_valid_univariate_and_multivariate(toy_config):

@@ -17,11 +17,17 @@ import yaml
 from bcflow import adjust
 from bcflow._version import get_installed_version
 from bcflow.cli import main
-from bcflow.config_schema import OutputConfig, OutputFormat, load_config
+from bcflow.config_schema import OutputArtifact, OutputConfig, OutputFormat, load_config
 from bcflow.pipeline import run_pipeline
 from bcflow.regrid import TargetGrid
 from bcflow.results import read_change_signal
-from bcflow.writers import _WRITERS, _write_netcdf, write_run
+from bcflow.writers import (
+    _OPTIONAL_ARTIFACTS,
+    _WRITERS,
+    _write_netcdf,
+    write_manifest,
+    write_run,
+)
 
 
 def _read_json(path):
@@ -31,6 +37,10 @@ def _read_json(path):
 def test_output_formats_in_schema_match_registered_writers():
     """Otherwise a format could pass config validation but have no writer."""
     assert set(get_args(OutputFormat)) == set(_WRITERS)
+
+
+def test_output_artifacts_in_schema_match_writers():
+    assert set(get_args(OutputArtifact)) == set(_OPTIONAL_ARTIFACTS)
 
 
 def test_manifest_records_the_version_of_xsdba(tmp_path):
@@ -80,7 +90,12 @@ def test_write_run_writes_every_variable_qa_and_manifest(toy_config, tmp_path):
     out = run_pipeline(toy_config)
     manifest_path = write_run(
         out,
-        OutputConfig(path=str(tmp_path), formats=["netcdf", "csv"]),
+        OutputConfig(
+            path=str(tmp_path),
+            formats=["netcdf", "csv"],
+            artifacts="all",
+            layout="run_dir",
+        ),
         config=toy_config,
     )
     run_dir = manifest_path.parent
@@ -90,6 +105,7 @@ def test_write_run_writes_every_variable_qa_and_manifest(toy_config, tmp_path):
         manifest["schema_version"] == 1
         and manifest["qa"] == "qa.json"
         and manifest["config"] == "config.json"
+        and manifest["artifacts"] == list(_OPTIONAL_ARTIFACTS)
     )
     variables = manifest["variables"]
     assert {name: v["status"] for name, v in variables.items()} == {
@@ -97,10 +113,12 @@ def test_write_run_writes_every_variable_qa_and_manifest(toy_config, tmp_path):
         "precip": "ok",
     }
     # Relative paths: the run folder stays valid when moved or shared.
+    assert variables["tmax"]["method"] == "empirical_quantile_mapping"
     assert variables["tmax"]["scen"] == {
-        "netcdf": "tmax/scen.nc",
-        "csv": "tmax/scen.csv",
+        "netcdf": "tmax/eqm.nc",
+        "csv": "tmax/eqm.csv",
     }
+    assert variables["precip"]["method"] == "empirical_quantile_mapping"
     assert variables["precip"]["adj"] == "precip/adj.nc"
     assert variables["precip"]["evaluation"] == "precip/evaluation.csv"
     assert variables["precip"]["hist_eval"] == {
@@ -122,11 +140,11 @@ def test_write_run_writes_every_variable_qa_and_manifest(toy_config, tmp_path):
         np.testing.assert_allclose(signal["difference"], signal["corrected"] - signal["raw"])
         pd.testing.assert_frame_equal(read_change_signal(manifest_path, name), signal)
 
-    with xr.open_dataset(run_dir / "tmax" / "scen.nc") as ds:
+    with xr.open_dataset(run_dir / "tmax" / "eqm.nc") as ds:
         assert "tmax" in ds.data_vars
         assert ds.sizes["station"] == out["results"]["tmax"]["scen"].sizes["station"]
 
-    csv = pd.read_csv(run_dir / "precip" / "scen.csv", index_col="time")
+    csv = pd.read_csv(run_dir / "precip" / "eqm.csv", index_col="time")
     assert len(csv) == out["results"]["precip"]["scen"].sizes["time"]
 
     evaluation = pd.read_csv(run_dir / "precip" / "evaluation.csv")
@@ -181,7 +199,7 @@ def test_failed_variable_is_listed_in_manifest_and_others_still_written(
     assert variables["tmax"] == {"status": "failed"}
     assert variables["precip"]["status"] == "ok"
     assert not (manifest_path.parent / "tmax").exists()
-    assert (manifest_path.parent / "precip" / "scen.nc").is_file()
+    assert (manifest_path.parent / "precip" / "eqm.csv").is_file()
 
 
 def test_write_failure_is_isolated_and_reported_in_qa(toy_config, tmp_path):
@@ -204,10 +222,77 @@ def test_write_failure_is_isolated_and_reported_in_qa(toy_config, tmp_path):
 
 def test_runs_never_overwrite_each_other(tmp_path):
     empty = {"results": {}, "qa": []}
-    cfg = OutputConfig(path=str(tmp_path))
+    cfg = OutputConfig(path=str(tmp_path), layout="run_dir")
     first, second = write_run(empty, cfg), write_run(empty, cfg)  # same second
     assert first.parent != second.parent
     assert first.is_file() and second.is_file()
+
+
+def test_flat_layout_overwrites_in_place_without_deleting_siblings(tmp_path):
+    out_dir = tmp_path / "out"
+    sibling = out_dir / ".web-jobs" / "keep.txt"
+    sibling.parent.mkdir(parents=True)
+    sibling.write_text("keep", encoding="utf-8")
+
+    times = pd.date_range("2020-01-01", periods=2, freq="D")
+    scen_v1 = xr.DataArray(
+        [[1.0], [2.0]],
+        dims=("time", "station"),
+        coords={"time": times, "station": ["S1"]},
+    )
+    scen_v2 = xr.DataArray(
+        [[10.0], [20.0]],
+        dims=("time", "station"),
+        coords={"time": times, "station": ["S1"]},
+    )
+    eval_df = pd.DataFrame(
+        {
+            "period": ["validation"],
+            "station": ["S1"],
+            "metric": ["mean_bias"],
+            "raw": [1.0],
+            "corrected": [0.1],
+        }
+    )
+    out_v1 = {
+        "results": {
+            "tmax": {
+                "scen": scen_v1,
+                "adj": None,
+                "evaluation": eval_df,
+                "method": "quantile_delta_mapping",
+                "post": [],
+            }
+        },
+        "qa": [],
+    }
+    out_v2 = {
+        "results": {
+            "tmax": {
+                "scen": scen_v2,
+                "adj": None,
+                "evaluation": eval_df,
+                "method": "quantile_delta_mapping",
+                "post": [],
+            }
+        },
+        "qa": [],
+    }
+    first = write_run(out_v1, OutputConfig(path=str(out_dir), artifacts=["evaluation"]))
+    assert pd.read_csv(out_dir / "tmax" / "qdm.csv")["S1"].tolist() == [1.0, 2.0]
+    assert (out_dir / "tmax" / "evaluation.csv").is_file()
+
+    second = write_run(out_v2, OutputConfig(path=str(out_dir), artifacts=[]))
+    assert first == second == out_dir / "manifest.json"
+    assert pd.read_csv(out_dir / "tmax" / "qdm.csv")["S1"].tolist() == [10.0, 20.0]
+    assert _read_json(second)["artifacts"] == []
+    assert _read_json(second)["variables"]["tmax"]["evaluation"] is None
+    assert sibling.read_text(encoding="utf-8") == "keep"
+
+    regular_file = tmp_path / "not_a_dir"
+    regular_file.write_text("x", encoding="utf-8")
+    with pytest.raises(FileExistsError, match="not a directory"):
+        write_run({"results": {}, "qa": []}, OutputConfig(path=str(regular_file)))
 
 
 def test_cli_writes_outputs_relative_to_config_file(toy_config, tmp_path):
@@ -224,11 +309,9 @@ def test_cli_writes_outputs_relative_to_config_file(toy_config, tmp_path):
     assert main(["run", str(config_file)]) == 0
 
     # ../results is resolved from configs/, not from the current directory.
-    run_dirs = list((tmp_path / "results").iterdir())
-    assert len(run_dirs) == 1
-    assert (
-        _read_json(run_dirs[0] / "manifest.json")["variables"]["tmax"]["status"] == "ok"
-    )
+    manifest_path = tmp_path / "results" / "manifest.json"
+    assert manifest_path.is_file()
+    assert _read_json(manifest_path)["variables"]["tmax"]["status"] == "ok"
 
 
 def test_cli_rejects_invalid_output_section_before_running(
@@ -376,7 +459,7 @@ def test_saved_config_reloads_to_the_same_config(toy_config, tmp_path):
     toy_config["periods"] = {"calibration": [date(2000, 1, 1), 2005]}
     manifest_path = write_run(
         {"results": {}, "qa": []},
-        OutputConfig(path=str(tmp_path / "out")),
+        OutputConfig(path=str(tmp_path / "out"), artifacts=["config"]),
         config=toy_config,
     )
     saved = _read_json(manifest_path.parent / "config.json")
@@ -412,12 +495,126 @@ def test_config_json_cannot_hold_does_not_cost_the_results(tmp_path, config):
     )
     out = {"results": {"tmax": {"scen": scen, "adj": None}}, "qa": []}
 
-    manifest_path = write_run(out, OutputConfig(path=str(tmp_path)), config=config)
+    manifest_path = write_run(
+        out,
+        OutputConfig(path=str(tmp_path), artifacts=["config", "qa"]),
+        config=config,
+    )
 
     run_dir, manifest = manifest_path.parent, _read_json(manifest_path)
     assert manifest["status"] == "ok" and manifest["config"] is None
-    assert (run_dir / "tmax" / "scen.nc").is_file()
+    assert (run_dir / "tmax" / "scen.csv").is_file()
     assert not (run_dir / "config.json").exists()
     assert [(c["name"], c["status"]) for c in _read_json(run_dir / "qa.json")] == [
         ("writers:config:skipped", "warn")
+    ]
+
+
+def test_default_station_and_grid_runs_write_minimal_flat_outputs(
+    toy_config, grid_config, tmp_path
+):
+    station_cfg = copy.deepcopy(toy_config)
+    station_cfg["correction"] = {
+        "precip": {
+            "method": "quantile_delta_mapping",
+            "train_params": {"nquantiles": 15},
+            "post": [{"method": "extreme_values"}],
+        },
+        "tmax": {"method": "detrended_quantile_mapping", "train_params": {"nquantiles": 15}},
+    }
+    station_out = run_pipeline(station_cfg)
+    station_dir = tmp_path / "stations"
+    manifest_path = write_run(station_out, OutputConfig(path=str(station_dir)))
+    assert manifest_path == station_dir / "manifest.json"
+    files = sorted(
+        p.relative_to(station_dir).as_posix()
+        for p in station_dir.rglob("*")
+        if p.is_file()
+    )
+    assert files == [
+        "manifest.json",
+        "precip/evaluation.csv",
+        "precip/qdm_ev.csv",
+        "tmax/dqm.csv",
+        "tmax/evaluation.csv",
+    ]
+    manifest = _read_json(manifest_path)
+    assert manifest["artifacts"] == ["evaluation"]
+    assert manifest["qa"] is None
+    assert manifest["config"] is None
+    assert manifest["variables"]["precip"]["method"] == "quantile_delta_mapping"
+    assert manifest["variables"]["precip"]["scen"] == {"csv": "precip/qdm_ev.csv"}
+    assert manifest["variables"]["tmax"]["scen"] == {"csv": "tmax/dqm.csv"}
+
+    minimal_dir = tmp_path / "minimal"
+    minimal_manifest = write_run(
+        station_out, OutputConfig(path=str(minimal_dir), artifacts=[])
+    )
+    assert sorted(
+        p.relative_to(minimal_dir).as_posix()
+        for p in minimal_dir.rglob("*")
+        if p.is_file()
+    ) == ["manifest.json", "precip/qdm_ev.csv", "tmax/dqm.csv"]
+    assert _read_json(minimal_manifest)["artifacts"] == []
+
+    grid_cfg = copy.deepcopy(grid_config)
+    grid_cfg["variables"] = ["precip"]
+    grid_cfg["correction"] = {
+        "precip": {"method": "quantile_delta_mapping", "train_params": {"nquantiles": 15}}
+    }
+    grid_out = run_pipeline(grid_cfg)
+    grid_dir = tmp_path / "grid"
+    grid_manifest = write_run(grid_out, OutputConfig(path=str(grid_dir)))
+    assert sorted(
+        p.relative_to(grid_dir).as_posix() for p in grid_dir.rglob("*") if p.is_file()
+    ) == ["manifest.json", "precip/evaluation.csv", "precip/qdm.nc"]
+    assert _read_json(grid_manifest)["variables"]["precip"]["scen"] == {
+        "netcdf": "precip/qdm.nc"
+    }
+
+
+def test_direct_write_manifest_preserves_legacy_qa_default(tmp_path):
+    manifest_path = write_manifest(tmp_path, {})
+    manifest = _read_json(manifest_path)
+    assert manifest["qa"] == "qa.json"
+    assert "artifacts" not in manifest
+
+
+def test_level_b_csv_helpers_create_parent_dirs(tmp_path):
+    import bcflow
+
+    times = pd.date_range("2020-01-01", periods=2, freq="D")
+    da = xr.DataArray(
+        [[1.0, 2.0], [3.0, 4.0]],
+        dims=("time", "station"),
+        coords={"time": times, "station": ["S1", "S2"]},
+    )
+    station_csv = bcflow.write_station_csv(da, tmp_path / "a" / "station.csv")
+    assert station_csv.is_file()
+    assert list(pd.read_csv(station_csv).columns) == ["time", "S1", "S2"]
+
+    eval_df = pd.DataFrame(
+        {"period": ["validation"], "station": ["S1"], "metric": ["mean_bias"], "raw": [1.0], "corrected": [0.1]}
+    )
+    eval_csv = bcflow.write_evaluation_csv(eval_df, tmp_path / "b" / "evaluation.csv")
+    assert eval_csv.is_file()
+    pd.testing.assert_frame_equal(pd.read_csv(eval_csv), eval_df)
+
+    hist_ds = xr.Dataset(
+        {
+            "obs": (("time", "station"), [[1.0], [2.0]]),
+            "raw": (("time", "station"), [[1.5], [2.5]]),
+            "corrected": (("time", "station"), [[1.1], [2.1]]),
+        },
+        coords={"time": times, "station": ["S1"], "period": ("time", ["calibration", "validation"])},
+    )
+    hist_csv = bcflow.write_hist_eval_csv(hist_ds, tmp_path / "c" / "hist_eval.csv")
+    assert hist_csv.is_file()
+    assert list(pd.read_csv(hist_csv).columns) == [
+        "time",
+        "station",
+        "period",
+        "obs",
+        "raw",
+        "corrected",
     ]

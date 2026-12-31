@@ -109,7 +109,9 @@ def run_variable(
              "evaluation": before/after table with a 'period' column, or None,
              "hist_eval": obs / raw hist / corrected hist (xr.Dataset) over the
                           calibration and validation periods, or None,
-             "grid": the TargetGrid of a gridded reference, else None}.
+             "grid": the TargetGrid of a gridded reference, else None,
+             "method": primary method name,
+             "post": ordered post-step method names}.
     With a gridded reference, 'station' holds one id per grid cell.
     An optional control receives stage progress and cooperatively cancels
     at stage boundaries (and after each reference scan chunk).
@@ -1018,6 +1020,7 @@ def _finish_variable(
     group: str,
     window: int,
     target_name: str | None = None,
+    post_methods: Sequence[str] = (),
 ) -> dict:
     """Combine one variable's blocks and emit bounds, non-finite, done, and evaluation QA."""
     variable = spec.name
@@ -1089,6 +1092,8 @@ def _finish_variable(
         "change_signal": pd.concat(signals, ignore_index=True) if signals else None,
         "hist_eval": hist_eval,
         "grid": grid,
+        "method": method,
+        "post": list(post_methods),
     }
 
 
@@ -1115,6 +1120,7 @@ def _finish_target(
             group=target.group,
             window=target.window,
             target_name=None if len(target.variables) == 1 else target.name,
+            post_methods=[step.method for step in target.post],
         )
         for v in target.variables
     }

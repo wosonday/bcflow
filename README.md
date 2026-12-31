@@ -6,7 +6,7 @@ Config-driven climate and hydrological bias-correction pipeline built on
 outputs in YAML or JSON rather than editing Python scripts, and run via CLI,
 Python API, or the local Streamlit web app.
 
-- **Version:** `0.5.0` ([CHANGELOG.md](CHANGELOG.md))
+- **Version:** `0.6.0` ([CHANGELOG.md](CHANGELOG.md))
 - **Python:** `>= 3.14` ([pyproject.toml](pyproject.toml))
 - **License:** Apache-2.0 ([LICENSE](LICENSE))
 
@@ -175,7 +175,9 @@ periods:
   min_coverage: 0.8
 output:
   path: ../outputs/cnrm_obs_vietnam
-  formats: [netcdf]
+  layout: flat             # flat (default, overwrite in place) | run_dir
+  # formats: [netcdf]      # omit to auto-match: [csv] for stations, [netcdf] for grid
+  # artifacts: [evaluation] # default; or all, [], or subset of adj/evaluation/change_signal/hist_eval/qa/config
 ```
 
 Built-in variables (`precip`, `tmax`, `tmin`, `wind`, `solar`, `humidity`)
@@ -211,11 +213,16 @@ Shipped example configs in `configs/`:
   `--cancel-file PATH`) to finish the active checkpoint, preserve completed
   variables, discard the interrupted variable's blocks, and exit with `130`.
   Press `Ctrl+C` twice to force immediate termination (`"forced": true`).
-- **Run outputs (`outputs/run_YYYYmmdd_HHMMSS/`):** Each run creates an
-  isolated directory containing `manifest.json` (`schema_version: 1`, POSIX
-  relative paths), `qa.json`, `config.json`, and per-variable subdirectories with
-  `scen.nc` (+ optional `scen.csv`), `adj.nc` (for `train_adjust` methods),
-  `evaluation.csv`, `change_signal.csv`, and `hist_eval.nc` (+ optional `hist_eval.csv`).
+- **Run outputs (`outputs/`, flat default in `0.6.0`):** By default each run
+  writes `manifest.json` (`schema_version: 1`, POSIX relative paths, with
+  `artifacts` and per-variable `method`), `<var>/<short_name>.<ext>` (`csv` for
+  stations, `netcdf` for grids; e.g., `qdm.csv`, `qdm_ev.csv`, `qdm.nc`), and
+  `<var>/evaluation.csv`, overwriting matching files in place without removing
+  sibling folders such as `outputs/.web-jobs/`. Set `output.layout: run_dir` to
+  write into `run_YYYYmmdd_HHMMSS/`, and `output.artifacts: all` (or a list of
+  `adj`, `evaluation`, `change_signal`, `hist_eval`, `qa`, `config`) to include
+  the extra artifacts. Python callers can also use the lazy-exported helpers
+  `write_station_csv()`, `write_evaluation_csv()`, and `write_hist_eval_csv()`.
 
 ## Repository Layout
 

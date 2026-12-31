@@ -586,3 +586,73 @@ def test_qa_and_evaluation_cache_invalidate_on_size_and_refresh(
     assert not app.exception
     assert len(qa_calls) == 3
     assert len(eval_calls) == 3
+
+
+def test_unrequested_qa_and_evaluation_show_artifact_info(runtime, tmp_path):
+    default_dir = tmp_path / "outputs"
+    default_dir.mkdir(parents=True, exist_ok=True)
+    (default_dir / "tmax").mkdir()
+    pd.DataFrame(
+        [
+            {
+                "period": "validation",
+                "station": "001",
+                "metric": "mean_bias",
+                "raw": 2.0,
+                "corrected": 0.5,
+            }
+        ]
+    ).to_csv(default_dir / "tmax/evaluation.csv", index=False)
+    manifest = {
+        "created": "2026-12-31T22:50:00+07:00",
+        "status": "ok",
+        "artifacts": ["evaluation"],
+        "qa": None,
+        "config": None,
+        "variables": {
+            "tmax": {
+                "status": "ok",
+                "method": "quantile_delta_mapping",
+                "scen": {"csv": "tmax/qdm.csv"},
+                "evaluation": "tmax/evaluation.csv",
+            }
+        },
+    }
+    (default_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    app = _app()
+    assert any(
+        "QA output was not requested for this run (output.artifacts)." in item.value
+        for item in app.info
+    )
+    assert not any(item.label == "Total checks" for item in app.metric)
+    assert len(_preview(app)) == 1
+    assert not any(
+        "Evaluation was not requested" in item.value for item in app.info
+    )
+
+    minimal_manifest = {
+        **manifest,
+        "artifacts": [],
+        "variables": {
+            "tmax": {
+                "status": "ok",
+                "method": "quantile_delta_mapping",
+                "scen": {"csv": "tmax/qdm.csv"},
+                "evaluation": None,
+            }
+        },
+    }
+    (default_dir / "manifest.json").write_text(
+        json.dumps(minimal_manifest), encoding="utf-8"
+    )
+    app.button(key="results_refresh").click().run()
+    assert not app.exception
+    assert any(
+        "QA output was not requested for this run (output.artifacts)." in item.value
+        for item in app.info
+    )
+    assert any(
+        "Evaluation was not requested for this run (output.artifacts)." in item.value
+        for item in app.info
+    )
