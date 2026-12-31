@@ -1,6 +1,6 @@
-# Tài liệu hướng dẫn người dùng `bcflow 0.5.0`
+# Tài liệu hướng dẫn người dùng `bcflow 0.6.0`
 
-Đây là cổng tra cứu trung tâm cho bộ tài liệu người dùng **bcflow 0.5.0** (xem ghi chú phát hành tại [CHANGELOG.md](../../CHANGELOG.md)). Bộ tài liệu bao quát từ bước cài đặt chạy thử nhanh, quy ước dữ liệu & cấu hình YAML/JSON, giao diện dòng lệnh (CLI/NDJSON), lập trình Python API đến vận hành ứng dụng web Streamlit cục bộ.
+Đây là cổng tra cứu trung tâm cho bộ tài liệu người dùng **bcflow 0.6.0** (xem ghi chú phát hành tại [CHANGELOG.md](../../CHANGELOG.md)). Bộ tài liệu bao quát từ bước cài đặt chạy thử nhanh, quy ước dữ liệu & cấu hình YAML/JSON, giao diện dòng lệnh (CLI/NDJSON), lập trình Python API đến vận hành ứng dụng web Streamlit cục bộ.
 
 ## Bạn muốn làm gì?
 

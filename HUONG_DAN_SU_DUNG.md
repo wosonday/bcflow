@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng nhanh dự án bias-correction / bcflow
 
-Tài liệu **Quick-Start Cookbook** cho `bcflow 0.5.0` (xem thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md)). Các lệnh bên dưới chạy tại thư mục gốc `D:\Project\bias-correction` trên PowerShell; để tra cứu đặc tả đầy đủ từng phần, xem [cổng tài liệu người dùng](docs/user-guide/README.md).
+Tài liệu **Quick-Start Cookbook** cho `bcflow 0.6.0` (xem thay đổi chi tiết tại [CHANGELOG.md](CHANGELOG.md)). Các lệnh bên dưới chạy tại thư mục gốc `D:\Project\bias-correction` trên PowerShell; để tra cứu đặc tả đầy đủ từng phần, xem [cổng tài liệu người dùng](docs/user-guide/README.md).
 
 ## 1. Dự án gồm những gì?
 
@@ -39,7 +39,7 @@ uv pip install POT
 Biến `$env:UV_PROJECT_ENVIRONMENT` chỉ có hiệu lực trong phiên PowerShell hiện tại; hãy đặt lại khi mở cửa sổ PowerShell mới nếu muốn tiếp tục dùng `.venv-windows`. Kiểm tra nhanh sau cài đặt:
 
 ```powershell
-uv run bcflow --version   # bcflow 0.5.0
+uv run bcflow --version   # bcflow 0.6.0
 uv run bcflow methods     # Liệt kê 14 phương pháp hiệu chỉnh
 ```
 
@@ -65,7 +65,7 @@ uv run bcflow run configs/example_multivariate_stations.yaml
 uv run bcflow run configs/example_post_extreme_values.yaml
 ```
 
-Cảnh báo `coverage:*:short_period` là bình thường vì bộ dữ liệu toy chỉ dài 21 năm (dưới chuẩn 30 năm của WMO). Mỗi lần chạy ghi kết quả vào một thư mục mới dưới `outputs/`.
+Cảnh báo `coverage:*:short_period` là bình thường vì bộ dữ liệu toy chỉ dài 21 năm (dưới chuẩn 30 năm của WMO). Từ `0.6.0`, mặc định `bcflow` ghi phẳng trực tiếp vào `outputs/` (`manifest.json`, `<biến>/<short_name>.csv` cho trạm hoặc `.nc` cho lưới, và `evaluation.csv`); đặt `output.layout: run_dir` nếu muốn tách từng lượt chạy vào `run_YYYYmmdd_HHMMSS/`.
 
 ## 4. Sử dụng giao diện web Streamlit
 
@@ -127,7 +127,9 @@ correction:
 
 output:
   path: ../outputs/my_stations
-  formats: [netcdf, csv]
+  # layout: flat                # mặc định (ghi đè tại chỗ); đặt run_dir để tạo run_YYYYmmdd_HHMMSS/
+  # formats: [csv]              # bỏ trống: tự chọn [csv] cho trạm, [netcdf] cho lưới
+  # artifacts: [evaluation]     # mặc định; dùng all, [], hoặc danh sách con trong 6 artifact phụ
 ```
 
 **Lưu ý quan trọng:** mọi đường dẫn tương đối (`path`, `metadata`, `data_dir`, `hist`, `sim`) được phân giải theo **thư mục chứa tệp cấu hình**, không theo thư mục hiện hành khi gõ lệnh. Xem toàn bộ quy ước nâng cao (`custom_variables`, `targets:`, `post:`, `regrid`, lịch `noleap`/`360_day`, mã QA) tại [docs/user-guide/input-data-and-conventions.md](docs/user-guide/input-data-and-conventions.md).
@@ -166,19 +168,29 @@ Có thể đo tốc độ `workers: 1` so với `workers: auto` bằng `uv run p
 
 ## 7. Đọc kết quả, theo dõi/hủy và chế độ `--json`
 
-Mỗi lần chạy tạo một thư mục độc lập (không ghi đè lần trước):
+Từ `0.6.0`, mặc định (`layout: flat`, `formats: null`, `artifacts: [evaluation]`) ghi gọn trực tiếp vào `output.path`:
+
+```text
+outputs/
+  manifest.json        # schema_version: 1, artifacts, trạng thái & method từng biến
+  <biến>/
+    qdm.csv            # dữ liệu đã hiệu chỉnh (tên theo short_name; lưới dùng .nc; post: nối _)
+    evaluation.csv     # 11 chỉ số (hoặc 16 chỉ số khi có wet_thresh như precip)
+```
+
+Khi cần đủ bộ chẩn đoán như `0.5.0`, đặt `layout: run_dir`, `formats: [netcdf, csv]` và `artifacts: all`:
 
 ```text
 outputs/run_YYYYmmdd_HHMMSS/
-  manifest.json      # schema_version: 1, trạng thái tổng thể & đường dẫn từng biến
-  config.json        # bản chụp cấu hình với đường dẫn đã phân giải
-  qa.json            # toàn bộ bản ghi QACheck (pass/warn/fail, JSON chuẩn RFC 8259)
+  manifest.json
+  config.json
+  qa.json              # toàn bộ bản ghi QACheck (JSON chuẩn RFC 8259)
   <biến>/
-    scen.nc          # chuỗi model.sim đã hiệu chỉnh (thêm scen.csv nếu formats có csv)
-    adj.nc           # tham số đã huấn luyện (bỏ qua nếu dùng phương pháp adjust_only)
-    evaluation.csv   # 11 chỉ số (hoặc 16 chỉ số khi có wet_thresh như precip)
-    change_signal.csv  # tín hiệu biến đổi khí hậu trước/sau (nếu có kỳ calibration)
-    hist_eval.nc     # obs / raw / corrected ghép cặp (+ hist_eval.csv nếu chọn csv)
+    qdm.nc / qdm.csv
+    adj.nc             # tham số đã huấn luyện (bỏ qua nếu adjust_only)
+    evaluation.csv
+    change_signal.csv
+    hist_eval.nc / hist_eval.csv
 ```
 
 - **Hủy hợp tác (`Ctrl+C` hoặc `--cancel-file PATH`):** nhấn `Ctrl+C` một lần sẽ dừng sau khi hoàn tất thao tác/batch hiện tại, **giữ và lưu các biến đã xong**, hủy các block dở của biến đang chạy và thoát với mã `130`. Nhấn `Ctrl+C` lần hai để dừng ngay lập tức (có thể làm file dở dang).
@@ -201,7 +213,7 @@ outputs/run_YYYYmmdd_HHMMSS/
 
 ## 9. Tài liệu đọc tiếp và kiểm thử phát triển
 
-- [Cổng tài liệu người dùng (0.5.0)](docs/user-guide/README.md)
+- [Cổng tài liệu người dùng (0.6.0)](docs/user-guide/README.md)
 - [Quy ước dữ liệu và cấu hình](docs/user-guide/input-data-and-conventions.md)
 - [Hướng dẫn CLI & NDJSON](docs/user-guide/cli.md)
 - [Hướng dẫn Python API](docs/user-guide/python-api.md)

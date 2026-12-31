@@ -182,7 +182,7 @@ Trang **Results** ([`app/ui/results.py`](../../app/ui/results.py), [`app/service
 
 ### Bảng Quality checks
 
-Hiển thị trong một fragment độc lập (thao tác lọc không tải lại toàn trang):
+Hiển thị trong một fragment độc lập (thao tác lọc không tải lại toàn trang). Khi `manifest.json` có `"qa": null` và `"qa"` không nằm trong `manifest["artifacts"]` (mặc định của `bcflow 0.6.0`), trang hiện thông báo `st.info` (`QA output was not requested for this run (output.artifacts).`) thay vì render bảng `Total checks: 0`:
 
 - Các ô số liệu: `Total checks`, `Passed`, `Warnings`, `Failed`.
 - Bộ lọc **QA status** (chọn nhiều trạng thái) và **QA variable** (lọc theo từng biến hoặc `All variables`).
@@ -190,7 +190,7 @@ Hiển thị trong một fragment độc lập (thao tác lọc không tải l�
 
 ### Bảng và biểu đồ Evaluation
 
-Hiển thị trong một fragment độc lập khi lượt chạy có khai báo tệp `evaluation.csv`:
+Hiển thị trong một fragment độc lập khi lượt chạy có khai báo tệp `evaluation.csv` (nếu `"evaluation"` không nằm trong `manifest["artifacts"]`, trang hiện thông báo `Evaluation was not requested for this run (output.artifacts).`):
 
 - Chọn lần lượt **Evaluation variable**, **Evaluation period** (nếu có cột `period`) và **Evaluation metric**.
 - **Giới hạn 50.000 dòng CSV**: ứng dụng đọc tối đa **50.000 dòng** đầu tiên từ `evaluation.csv`. Nếu tệp lớn hơn, một cảnh báo màu vàng sẽ xuất hiện và các bộ lọc chỉ áp dụng trên 50.000 dòng này.

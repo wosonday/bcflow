@@ -4,11 +4,43 @@ All notable changes to bcflow are documented here, following Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+### Changed
+
+- **Minimal flat outputs by default (breaking change):** `OutputConfig` now defaults to
+  `layout: "flat"`, `formats: null` (automatically `["csv"]` for `stations:` and `["netcdf"]`
+  for `grid:`), and `artifacts: ["evaluation"]`. A default run writes only `manifest.json`,
+  `<var>/<short_name>.<ext>`, and `<var>/evaluation.csv` directly into `output.path`,
+  overwriting matching files in place without calling `shutil.rmtree` (safe with
+  `outputs/.web-jobs/`). Set `layout: run_dir`, `formats: [netcdf, csv]`, and/or
+  `artifacts: all` (or any subset of `adj`, `evaluation`, `change_signal`, `hist_eval`,
+  `qa`, `config`) to restore the full `0.5.0` bundle.
+- **Algorithm-based output filenames:** corrected data files now use `MethodMeta.short_name`
+  (`eqm`, `dqm`, `qdm`, `pqm`, `scaling`, `loci`, `vs`, `pt`, `pca`, `mbcn`, `npdf`, `otc`,
+  `dotc`, `ev`) with ordered `post:` suffixes joined by `_` (for example `qdm_ev.csv`).
+  Direct `write_result()` calls without `method` still fall back to `scen.<ext>`.
+- **Conditional NetCDF path check:** `service._check_output_path()` now rejects an existing
+  regular file at `output.path` and runs `check_netcdf_path()` only when `"netcdf"` is in
+  `cfg.resolved_output_formats()` or `"adj"` is in `cfg.output.resolved_artifacts()` for a
+  `train_adjust` method.
+
 ### Added
 
+- `MethodMeta.short_name` (also exposed in `bcflow methods --json` / `list_methods()`) and
+  stdlib-only `bcflow.discovery.method_output_stem(method, post=())`.
+- `OutputArtifact`, `OutputLayout`, `OutputConfig.artifacts`, `OutputConfig.layout`,
+  `OutputConfig.resolved_artifacts()`, and `PipelineConfig.resolved_output_formats()`.
+- Lazy-exported Level-B CSV helpers from `bcflow`: `write_station_csv()`,
+  `write_evaluation_csv()`, and `write_hist_eval_csv()` (creating missing parent directories).
+- `manifest.json` (`schema_version: 1`) records `"artifacts"` when written by `write_run()`
+  and `"method"` on each successful variable entry; direct `write_manifest()` calls keep
+  `"qa": "qa.json"` when `qa_path` is omitted.
 - `manifest.json` records the version of xsdba that computed the run, as `xsdba_version`.
   Rain on single days can differ between versions of xsdba, as between 0.7.0 and 0.9.0,
   while the mean, the share of wet days and the 99th percentile hardly change.
+- Streamlit Results page shows explicit `st.info` messages when `qa` or `evaluation` is
+  omitted by `output.artifacts` instead of rendering `Total checks: 0`.
 
 ## [0.5.0] - 2026-12-26
 

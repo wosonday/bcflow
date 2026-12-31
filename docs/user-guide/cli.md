@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng giao diện dòng lệnh (CLI) `bcflow`
 
-Tài liệu này mô tả đầy đủ cách cài đặt, gọi lệnh, các tùy chọn đầu ra dạng văn bản và JSON/NDJSON nghiêm ngặt, cơ chế hủy an toàn, tối ưu tài nguyên CPU/RAM cho dữ liệu lưới và cấu trúc thư mục kết quả của **bcflow 0.5.0**.
+Tài liệu này mô tả đầy đủ cách cài đặt, gọi lệnh, các tùy chọn đầu ra dạng văn bản và JSON/NDJSON nghiêm ngặt, cơ chế hủy an toàn, tối ưu tài nguyên CPU/RAM cho dữ liệu lưới và cấu trúc thư mục kết quả của **bcflow 0.6.0**.
 
 > **Tài liệu liên quan:** [Cổng tài liệu người dùng](README.md) | [Quy ước dữ liệu và cấu hình](input-data-and-conventions.md) | [Python API](python-api.md) | [Ứng dụng Web](web-app.md) | [Quick-Start](../../HUONG_DAN_SU_DUNG.md)
 
@@ -46,7 +46,7 @@ Hai cách gọi tương đương nhau trên mọi hệ điều hành (`src/bcflo
 In phiên bản `bcflow` hiện đang cài đặt rồi thoát với mã `0`:
 
 ```bash
-uv run bcflow --version   # In: bcflow 0.5.0
+uv run bcflow --version   # In: bcflow 0.6.0
 ```
 
 ### 2.2. `bcflow methods [--json]`
@@ -54,11 +54,12 @@ uv run bcflow --version   # In: bcflow 0.5.0
 Liệt kê toàn bộ **14 phương pháp** hiệu chỉnh sai số đã đăng ký trong `METHOD_CATALOG` (`src/bcflow/discovery.py`).
 
 - Không có `--json`: in danh sách dạng bảng gọn `<name> <summary>`.
-- Có `--json`: in một mảng JSON trên `stdout`, mỗi phần tử gồm đủ **9 trường**:
+- Có `--json`: in một mảng JSON trên `stdout`, mỗi phần tử gồm đủ **10 trường**:
 
 | Trường JSON | Kiểu | Ý nghĩa |
 | :--- | :--- | :--- |
 | `name` | `string` | Tên khóa dùng trong `correction.<var>.method`, `targets[].method` hoặc `post[].method` (cho `extreme_values`) |
+| `short_name` | `string` | Tên ngắn dùng làm tiền tố tệp đầu ra (ví dụ `qdm`, `dqm`, `eqm`, `ev`; `post:` nối bằng `_`) |
 | `class` | `string` | Tên lớp Python thực thi (từ `xsdba.adjustment` hoặc `bcflow.native`) |
 | `summary` | `string` | Mô tả ngắn của thuật toán |
 | `family` | `string` | Họ thực thi: `"train_adjust"`, `"adjust_only"` hoặc `"post"` |
@@ -281,9 +282,19 @@ uv run python scripts/bench_workers.py configs/cnrm_obs_vietnam.yaml
 uv run python scripts/bench_workers.py configs/cnrm_obs_vietnam.yaml --variable tmax --block-size 250 --lat 20.0 21.5 --lon 105.0 107.0
 ```
 
-## 5. Cấu trúc thư mục kết quả (`outputs/run_YYYYmmdd_HHMMSS/`)
+## 5. Cấu trúc thư mục kết quả (`output.layout`, `formats`, `artifacts`)
 
-Mỗi lần chạy tạo một thư mục mới không ghi đè `<output.path>/run_YYYYmmdd_HHMMSS/` (nếu trùng giây sẽ tự thêm hậu tố `_2`, `_3`, ... — `src/bcflow/writers.py`):
+Từ `bcflow 0.6.0`, mặc định (`layout: "flat"`, `formats: null`, `artifacts: ["evaluation"]`) ghi thẳng vào `output.path` và ghi đè tại chỗ (không gọi `shutil.rmtree`, an toàn với `outputs/.web-jobs/`):
+
+```text
+<output.path>/
+├── manifest.json
+└── <var>/
+    ├── <short_name>.csv     # trạm (hoặc <short_name>.nc cho lưới; post: nối _)
+    └── evaluation.csv       # bảng chỉ số đánh giá trước/sau
+```
+
+Đặt `output.layout: run_dir`, `output.formats: [netcdf, csv]` và `output.artifacts: all` (hoặc danh sách con trong `adj`, `evaluation`, `change_signal`, `hist_eval`, `qa`, `config`) để tạo thư mục riêng `run_YYYYmmdd_HHMMSS/` (thêm hậu tố `_2`, `_3`, ... nếu trùng giây — `src/bcflow/writers.py`):
 
 ```text
 <output.path>/run_YYYYmmdd_HHMMSS/
@@ -291,8 +302,8 @@ Mỗi lần chạy tạo một thư mục mới không ghi đè `<output.path>/r
 ├── qa.json
 ├── config.json
 └── <var>/
-    ├── scen.nc              # luôn ghi nếu formats có "netcdf"
-    ├── scen.csv             # ghi nếu formats có "csv"
+    ├── <stem>.nc            # ghi nếu formats có "netcdf"
+    ├── <stem>.csv           # ghi nếu formats có "csv"
     ├── adj.nc               # chỉ có với phương pháp họ train_adjust
     ├── evaluation.csv       # bảng chỉ số đánh giá trước/sau
     ├── change_signal.csv    # tín hiệu biến đổi khí hậu trước/sau
@@ -302,8 +313,8 @@ Mỗi lần chạy tạo một thư mục mới không ghi đè `<output.path>/r
 
 ### 5.1. Các tệp cấp lần chạy
 
-- **`manifest.json`** (`"schema_version": 1`): chứa `status` (`"ok"`, `"failed"`, `"cancelled"`), `schema_version`, `bcflow_version`, `xsdba_version` (bản `xsdba` đã tính lần chạy này), `created` (ISO 8601 kèm múi giờ), `qa` (`"qa.json"`), `config` (`"config.json"` hoặc `null`), và `variables`. Mọi đường dẫn trong manifest đều ở dạng tương đối chuẩn POSIX (`/`) theo thư mục chạy để có thể nén hoặc di chuyển sang máy khác.
-  - Biến thành công có cấu trúc `{"status": "ok", "scen": {...}, "adj": "<var>/adj.nc" | null, "evaluation": "<var>/evaluation.csv" | null, "change_signal": "<var>/change_signal.csv" | null, "hist_eval": {...} | null}`.
+- **`manifest.json`** (`"schema_version": 1`): chứa `status` (`"ok"`, `"failed"`, `"cancelled"`), `schema_version`, `bcflow_version`, `xsdba_version` (bản `xsdba` đã tính lần chạy này), `created` (ISO 8601 kèm múi giờ), `artifacts` (danh sách artifact đã phân giải khi ghi từ `write_run()`), `qa` (`"qa.json"` hoặc `null`), `config` (`"config.json"` hoặc `null`), và `variables`. Mọi đường dẫn trong manifest đều ở dạng tương đối chuẩn POSIX (`/`) theo thư mục chạy để có thể nén hoặc di chuyển sang máy khác.
+  - Biến thành công có cấu trúc `{"status": "ok", "method": "<method_name>", "scen": {...}, "adj": "<var>/adj.nc" | null, "evaluation": "<var>/evaluation.csv" | null, "change_signal": "<var>/change_signal.csv" | null, "hist_eval": {...} | null}`.
   - **Lưu ý với phương pháp họ `adjust_only`** (`npdf_transform`, `otc`, `dotc`): không có đối tượng huấn luyện nên không ghi `adj.nc` và trường `"adj"` trong `manifest.json` có giá trị `null`.
   - Biến lỗi/hủy/bỏ qua có mục chỉ gồm `{"status": "failed" | "cancelled" | "skipped"}`.
 - **`qa.json`**: danh sách toàn bộ `QACheck` của cả lần chạy (gồm cả lỗi ghi tệp nếu xảy ra), được chuẩn hóa qua `sanitize_json()` và ghi theo JSON nghiêm ngặt (`allow_nan=False`, chuyển `NaN`/`±Inf` thành `null`).
@@ -311,9 +322,9 @@ Mỗi lần chạy tạo một thư mục mới không ghi đè `<output.path>/r
 
 ### 5.2. Các tệp theo từng biến (`<var>/`)
 
-- **`scen.nc` / `scen.csv`**: chuỗi `sim` đã hiệu chỉnh.
-  - Chế độ trạm: `scen.nc` có chiều `(time, station)`; `scen.csv` dạng bảng rộng (chỉ số `time`, mỗi trạm một cột).
-  - Chế độ lưới: `scen.nc` được dựng lại thành khối 3 chiều `(time, lat, lon)` nén `zlib` mức 4 (`float32`, ô không có dữ liệu là `NaN`), ghi từng năm (`_CHUNK_DAYS = 365`); `scen.csv` ở dạng bảng dài `time, lat, lon, <var>` chỉ gồm các ô đã hiệu chỉnh.
+- **`<stem>.nc` / `<stem>.csv`** (khóa `"scen"` trong `manifest.json`): chuỗi `sim` đã hiệu chỉnh (`<stem>` là `method_output_stem(method, post)`, ví dụ `qdm`, `qdm_ev`).
+  - Chế độ trạm: `<stem>.nc` có chiều `(time, station)`; `<stem>.csv` dạng bảng rộng (chỉ số `time`, mỗi trạm một cột).
+  - Chế độ lưới: `<stem>.nc` được dựng lại thành khối 3 chiều `(time, lat, lon)` nén `zlib` mức 4 (`float32`, ô không có dữ liệu là `NaN`), ghi từng năm (`_CHUNK_DAYS = 365`); `<stem>.csv` ở dạng bảng dài `time, lat, lon, <var>` chỉ gồm các ô đã hiệu chỉnh.
 - **`adj.nc`**: đối tượng tham số hiệu chỉnh đã huấn luyện của bước chính (`adj.ds`, luôn ghi định dạng NetCDF) cho các phương pháp họ `train_adjust`, cho phép áp dụng lại lên các kịch bản `sim` khác mà không cần huấn luyện lại. Lưu ý: tệp này không chứa trạng thái bước hậu xử lý `post:` (nằm riêng trong `post_trained`), tiền xử lý (`ZeroHandling`, `adapt_freq`), đổi đơn vị hay cắt biên vật lý; nếu pipeline có các bước đó thì cần tái tạo lại các bước tương ứng để cho kết quả giống `run_pipeline()`. Với `quantile_delta_mapping` có `window > 1`, gọi `adjust(..., rank_window=True)`.
 - **`hist_eval.nc` / `hist_eval.csv`**: ba chuỗi `obs`, `raw` (mô hình lịch sử gốc) và `corrected` (mô hình lịch sử sau hiệu chỉnh) ghép đúng ngày trên kỳ `calibration` và `validation`, có tọa độ/cột `period`.
   - Chế độ trạm: `hist_eval.csv` có cột `time, station, period, obs, raw, corrected`.
