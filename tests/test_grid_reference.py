@@ -148,7 +148,11 @@ def test_written_files_are_on_the_reference_grid(grid_config, tmp_path):
         "variables": ["precip"],
         "correction": {"precip": grid_config["correction"]["precip"]},
     }
-    cfg["output"] = {"path": str(tmp_path / "out"), "formats": ["netcdf", "csv"]}
+    cfg["output"] = {
+        "path": str(tmp_path / "out"),
+        "formats": ["netcdf", "csv"],
+        "artifacts": "all",
+    }
     out = run_pipeline(cfg)
 
     manifest = write_run(out, load_config(cfg).output)
@@ -157,7 +161,7 @@ def test_written_files_are_on_the_reference_grid(grid_config, tmp_path):
     pd.testing.assert_frame_equal(
         read_change_signal(manifest, "precip"), out["results"]["precip"]["change_signal"]
     )
-    with xr.open_dataset(var_dir / "scen.nc") as scen:
+    with xr.open_dataset(var_dir / "eqm.nc") as scen:
         assert scen["precip"].dims == ("time", "lat", "lon")
         assert scen.sizes["lat"] == 27 and scen.sizes["lon"] == 10
         assert bool(
@@ -166,7 +170,7 @@ def test_written_files_are_on_the_reference_grid(grid_config, tmp_path):
         assert float(scen["precip"].min()) >= 0.0
     with xr.open_dataset(var_dir / "hist_eval.nc") as he:
         assert {"obs", "raw", "corrected", "period"} <= set(he.variables)
-    head = pd.read_csv(var_dir / "scen.csv", nrows=5)
+    head = pd.read_csv(var_dir / "eqm.csv", nrows=5)
     assert list(head.columns) == ["time", "lat", "lon", "precip"]
     head = pd.read_csv(var_dir / "hist_eval.csv", nrows=5)
     assert list(head.columns) == [

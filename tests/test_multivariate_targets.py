@@ -21,6 +21,7 @@ from app.services.results import (
 )
 from bcflow import adjust, pipeline
 from bcflow.config_schema import OutputConfig
+from bcflow.discovery import method_output_stem
 from bcflow.progress import RunControl
 from bcflow.resources import WorkerSelection
 from bcflow.writers import write_run
@@ -53,7 +54,11 @@ def target_config(tmp_path):
 
 
 def _write_and_read(out, config, folder):
-    path = write_run(out, OutputConfig(path=str(folder)), config=config)
+    path = write_run(
+        out,
+        OutputConfig(path=str(folder), formats=["netcdf"], artifacts="all"),
+        config=config,
+    )
     manifest = load_manifest(path)
     assert manifest["schema_version"] == 1
     assert read_qa(path) == json.loads(
@@ -69,7 +74,8 @@ def _write_and_read(out, config, folder):
         if result is None:
             assert entry == {"status": "failed"}
             continue
-        assert entry["scen"] == {"netcdf": f"{name}/scen.nc"}
+        stem = method_output_stem(result["method"], result.get("post") or ())
+        assert entry["scen"] == {"netcdf": f"{name}/{stem}.nc"}
         assert entry["hist_eval"] == {"netcdf": f"{name}/hist_eval.nc"}
         assert entry["evaluation"] == f"{name}/evaluation.csv"
         evaluation = read_evaluation(path, name)

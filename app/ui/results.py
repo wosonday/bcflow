@@ -98,8 +98,18 @@ def _render_status(manifest: dict) -> None:
 @st.fragment
 def _render_qa(manifest_path: str, manifest: dict) -> None:
     st.subheader("Quality checks", anchor=False)
+    relative_qa = manifest.get("qa")
+    if (
+        relative_qa is None
+        and isinstance(manifest.get("artifacts"), list)
+        and "qa" not in manifest["artifacts"]
+    ):
+        st.info(
+            "QA output was not requested for this run (output.artifacts).",
+            icon=":material/info:",
+        )
+        return
     try:  # boundary: ui
-        relative_qa = manifest.get("qa")
         if relative_qa is None:
             checks = []
         else:
@@ -129,7 +139,16 @@ def _render_evaluation(manifest_path: str, manifest: dict) -> None:
         if record.get("evaluation") is not None
     ]
     if not variables:
-        st.info("No evaluation CSV is declared for this run.", icon=":material/info:")
+        if (
+            isinstance(manifest.get("artifacts"), list)
+            and "evaluation" not in manifest["artifacts"]
+        ):
+            st.info(
+                "Evaluation was not requested for this run (output.artifacts).",
+                icon=":material/info:",
+            )
+        else:
+            st.info("No evaluation CSV is declared for this run.", icon=":material/info:")
         return
     variable = st.selectbox(
         "Evaluation variable", variables, key="results_evaluation_variable"

@@ -755,23 +755,32 @@ def test_path_check_does_not_take_a_full_disk_for_accents(monkeypatch, broken):
 
 
 @pytest.mark.parametrize(
-    ("method", "valid"), [("npdf_transform", True), ("principal_components", False)]
+    ("method", "artifacts", "valid"),
+    [
+        ("npdf_transform", ["adj"], True),
+        ("principal_components", ["adj"], False),
+        ("principal_components", ["evaluation"], True),
+    ],
 )
 def test_only_results_in_netcdf_need_a_folder_without_accents(
-    toy_config, tmp_path, capsys, monkeypatch, method, valid
+    toy_config, tmp_path, capsys, monkeypatch, method, artifacts, valid
 ):
-    """principal_components writes its factors as adj.nc, whatever the formats."""
+    """principal_components needs an ASCII path only when adj.nc is requested."""
     monkeypatch.setattr("bcflow.loaders._can_open_unicode_paths", lambda: False)
     toy_config["correction"] = {}
     toy_config["targets"] = [
         {"name": "j", "variables": ["precip", "tmax"], "method": method}
     ]
-    toy_config["output"] = {"path": str(tmp_path / "k\u1ebft qu\u1ea3"), "formats": ["csv"]}
+    toy_config["output"] = {
+        "path": str(tmp_path / "k\u1ebft qu\u1ea3"),
+        "formats": ["csv"],
+        "artifacts": artifacts,
+    }
     assert _validate(tmp_path, capsys, toy_config)["valid"] is valid
 
 
 def test_folder_netcdf_cannot_open_is_refused_before_computing(
-    toy_config, tmp_path, capsys, monkeypatch
+    toy_config, grid_config, tmp_path, capsys, monkeypatch
 ):
     """The run used to compute everything, then fail to write a single file."""
     monkeypatch.setattr("bcflow.loaders._can_open_unicode_paths", lambda: False)
@@ -779,14 +788,58 @@ def test_folder_netcdf_cannot_open_is_refused_before_computing(
         "bcflow.service.run_pipeline", lambda *_, **__: pytest.fail("computed")
     )
     folder = tmp_path / "k\u1ebft qu\u1ea3"
-    toy_config["output"] = {"path": str(folder / "out")}
 
+    # Default station run writes CSV only (no adj.nc) -> skips NetCDF path check.
+    toy_config["output"] = {"path": str(folder / "stations")}
+    assert _validate(tmp_path, capsys, toy_config)["valid"] is True
+
+    # Explicit netcdf format is refused before computing.
+    toy_config["output"] = {"path": str(folder / "out"), "formats": ["netcdf"]}
     [error] = _validate(tmp_path, capsys, toy_config)["errors"]
     assert error["loc"] == ["output", "path"] and "non-ASCII" in error["message"]
 
     assert main(["run", str(tmp_path / "cfg.yaml"), "--json"]) == 2
     assert "non-ASCII" in _json_lines(capsys.readouterr().out)[-1]["error"]
     assert not folder.exists()
+
+    # Default grid run writes NetCDF -> refused before computing.
+    grid_config["output"] = {"path": str(folder / "grid")}
+    [grid_error] = _validate(tmp_path, capsys, grid_config)["errors"]
+    assert grid_error["loc"] == ["output", "path"] and "non-ASCII" in grid_error["message"]
+
+
+def test_output_path_that_is_a_regular_file_is_refused(
+    toy_config, tmp_path, capsys, monkeypatch
+):
+    monkeypatch.setattr(
+        "bcflow.service.run_pipeline", lambda *_, **__: pytest.fail("computed")
+    )
+    target = tmp_path / "existing_file"
+    target.write_text("not a directory", encoding="utf-8")
+    toy_config["output"] = {"path": str(target)}
+
+    [error] = _validate(tmp_path, capsys, toy_config)["errors"]
+    assert error["loc"] == ["output", "path"] and "not a directory" in error["message"]
+    assert main(["run", str(tmp_path / "cfg.yaml"), "--json"]) == 2
+
+
+def test_cli_run_writes_flat_default_layout(toy_config, tmp_path, capsys):
+    out_dir = tmp_path / "flat_out"
+    toy_config["variables"] = ["precip"]
+    toy_config["correction"] = {
+        "precip": {
+            "method": "quantile_delta_mapping",
+            "train_params": {"nquantiles": 15},
+        }
+    }
+    toy_config["output"] = {"path": str(out_dir)}
+    cfg_path = tmp_path / "flat.yaml"
+    cfg_path.write_text(yaml.safe_dump(toy_config), encoding="utf-8")
+
+    assert main(["run", str(cfg_path)]) == 0
+    assert sorted(
+        p.relative_to(out_dir).as_posix() for p in out_dir.rglob("*") if p.is_file()
+    ) == ["manifest.json", "precip/evaluation.csv", "precip/qdm.csv"]
 
 
 def test_model_file_netcdf_cannot_open_is_reported(

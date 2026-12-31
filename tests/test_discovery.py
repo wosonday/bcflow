@@ -14,6 +14,7 @@ import pytest
 _EXPECTED_METHODS = [
     {
         "name": "empirical_quantile_mapping",
+        "short_name": "eqm",
         "class": "EmpiricalQuantileMapping",
         "summary": "Empirical Quantile Mapping bias-adjustment.",
         "family": "train_adjust",
@@ -25,6 +26,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "detrended_quantile_mapping",
+        "short_name": "dqm",
         "class": "DetrendedQuantileMapping",
         "summary": "Detrended Quantile Mapping bias-adjustment.",
         "family": "train_adjust",
@@ -36,6 +38,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "quantile_delta_mapping",
+        "short_name": "qdm",
         "class": "QuantileDeltaMapping",
         "summary": "Quantile Delta Mapping bias-adjustment.",
         "family": "train_adjust",
@@ -47,6 +50,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "scaling",
+        "short_name": "scaling",
         "class": "Scaling",
         "summary": "Scaling bias-adjustment.",
         "family": "train_adjust",
@@ -58,6 +62,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "loci",
+        "short_name": "loci",
         "class": "LOCI",
         "summary": "Local Intensity Scaling (LOCI) bias-adjustment.",
         "family": "train_adjust",
@@ -69,6 +74,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "extreme_values",
+        "short_name": "ev",
         "class": "ExtremeValues",
         "summary": "Adjustment correction for extreme values.",
         "family": "post",
@@ -80,6 +86,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "variance_scaling",
+        "short_name": "vs",
         "class": "VarianceScaling",
         "summary": "Variance Scaling bias-adjustment.",
         "family": "train_adjust",
@@ -91,6 +98,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "parametric_quantile_mapping",
+        "short_name": "pqm",
         "class": "ParametricQuantileMapping",
         "summary": "Parametric Quantile Mapping bias-adjustment.",
         "family": "train_adjust",
@@ -102,6 +110,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "power_transformation",
+        "short_name": "pt",
         "class": "PowerTransformation",
         "summary": "Power Transformation bias-adjustment.",
         "family": "train_adjust",
@@ -113,6 +122,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "principal_components",
+        "short_name": "pca",
         "class": "PrincipalComponents",
         "summary": "Principal component adjustment.",
         "family": "train_adjust",
@@ -124,6 +134,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "mbcn",
+        "short_name": "mbcn",
         "class": "MBCn",
         "summary": (
             "Multivariate bias correction function using the N-dimensional "
@@ -138,6 +149,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "npdf_transform",
+        "short_name": "npdf",
         "class": "NpdfTransform",
         "summary": "N-dimensional probability density function transform.",
         "family": "adjust_only",
@@ -149,6 +161,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "otc",
+        "short_name": "otc",
         "class": "OTC",
         "summary": "Optimal Transport Correction.",
         "family": "adjust_only",
@@ -160,6 +173,7 @@ _EXPECTED_METHODS = [
     },
     {
         "name": "dotc",
+        "short_name": "dotc",
         "class": "DynamicalOTC",
         "summary": "Dynamical Optimal Transport Correction.",
         "family": "adjust_only",
@@ -294,6 +308,35 @@ def test_discovery_metadata_matches_real_registry():
         get_method_meta("unknown_method")
 
 
+def test_method_output_stem_is_stdlib_only_and_joins_post():
+    from bcflow.discovery import method_output_stem
+
+    assert method_output_stem("quantile_delta_mapping") == "qdm"
+    assert method_output_stem("quantile_delta_mapping", ["extreme_values"]) == "qdm_ev"
+    assert (
+        method_output_stem(
+            "empirical_quantile_mapping", ["extreme_values", "extreme_values"]
+        )
+        == "eqm_ev_ev"
+    )
+    with pytest.raises(ValueError, match="not registered"):
+        method_output_stem("unknown_method")
+    with pytest.raises(ValueError, match="not registered"):
+        method_output_stem("quantile_delta_mapping", ["unknown_post"])
+
+    _subprocess(
+        _BLOCK_THIRD_PARTY
+        + textwrap.dedent(
+            """
+            from bcflow.discovery import get_method_meta, method_output_stem
+            assert get_method_meta('empirical_quantile_mapping').short_name == 'eqm'
+            assert method_output_stem('quantile_delta_mapping') == 'qdm'
+            assert method_output_stem('quantile_delta_mapping', ['extreme_values']) == 'qdm_ev'
+            """
+        )
+    )
+
+
 def test_public_exports_are_preserved():
     from importlib import import_module
 
@@ -304,6 +347,9 @@ def test_public_exports_are_preserved():
         "run_pipeline": "pipeline",
         "run_variable": "adjust",
         "write_run": "writers",
+        "write_station_csv": "writers",
+        "write_evaluation_csv": "writers",
+        "write_hist_eval_csv": "writers",
         "load_config": "config_schema",
         "OutputConfig": "config_schema",
         "PipelineConfig": "config_schema",

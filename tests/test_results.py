@@ -150,3 +150,44 @@ def test_read_change_signal_requires_a_safe_declared_path(tmp_path):
     )
     with pytest.raises(ValueError, match="relative"):
         results.read_change_signal(manifest, "tas")
+
+
+def test_flat_minimal_manifest_is_readable(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    document = {
+        "status": "ok",
+        "schema_version": 1,
+        "bcflow_version": "0.6.0",
+        "xsdba_version": "0.7.0",
+        "created": "2026-12-31T22:50:00+07:00",
+        "artifacts": ["evaluation"],
+        "qa": None,
+        "config": None,
+        "variables": {
+            "precip": {
+                "status": "ok",
+                "method": "quantile_delta_mapping",
+                "scen": {"csv": "precip/qdm.csv"},
+                "adj": None,
+                "evaluation": "precip/evaluation.csv",
+                "change_signal": None,
+                "hist_eval": None,
+            }
+        },
+    }
+    manifest.write_text(json.dumps(document), encoding="utf-8")
+    (tmp_path / "precip").mkdir()
+    (tmp_path / "precip/evaluation.csv").write_text(
+        "station,metric,raw,corrected\n001,mean_bias,1.2,0.1\n",
+        encoding="utf-8",
+    )
+
+    assert results.load_manifest(manifest) == document
+    assert results.list_manifests(tmp_path)[0]["variables"] == {"precip": "ok"}
+    assert results.read_qa(manifest) == []
+    assert results.declared_artifacts(document) == [
+        ("precip / evaluation", "precip/evaluation.csv"),
+        ("precip / scen / csv", "precip/qdm.csv"),
+    ]
+    evaluation = results.read_evaluation(manifest, "precip")
+    assert evaluation["station"].tolist() == ["001"]

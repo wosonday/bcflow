@@ -448,14 +448,23 @@ def _validate_post_steps(
 
 
 def _check_output_path(cfg: PipelineConfig) -> None:
-    """Raise ValueError if the NetCDF results could not be written once computed."""
+    """Raise ValueError if the output path is unusable or NetCDF outputs cannot be written."""
+    out_path = Path(cfg.output.path)
+    if out_path.exists() and not out_path.is_dir():
+        raise ValueError(f"Output path exists and is not a directory: {out_path}")
+    writes_netcdf = "netcdf" in cfg.resolved_output_formats()
+    writes_adj_artifact = "adj" in cfg.output.resolved_artifacts()
     methods = {v: cfg.spec(v).method for v in cfg.variables}
     methods |= {v: target.method for target in cfg.targets or [] for v in target.variables}
     for v, method in methods.items():  # each variable gets a folder of its name
         meta = METHOD_META_BY_NAME.get(method)
-        writes_adj = meta is not None and meta.family == "train_adjust"  # always as adj.nc
-        if writes_adj or "netcdf" in cfg.output.formats:
-            check_netcdf_path(Path(cfg.output.path) / v)
+        writes_adj = (
+            writes_adj_artifact
+            and meta is not None
+            and meta.family == "train_adjust"
+        )
+        if writes_adj or writes_netcdf:
+            check_netcdf_path(out_path / v)
 
 
 def _semantic_errors(cfg: PipelineConfig) -> list[dict]:

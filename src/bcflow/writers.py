@@ -4,27 +4,39 @@ Uses an explicit registry (_WRITERS), same principle as METHOD_REGISTRY/
 GRID_EXTRACTORS: adding a new format means adding one dict entry, not an
 if/elif branch.
 
-write_run() is the single entry point. On-disk layout of one run:
+write_run() is the single entry point. Default on-disk layout (`layout="flat"`,
+`formats=None`, `artifacts=["evaluation"]`):
+
+    <output.path>/
+        manifest.json          run metadata + every variable's status and files
+        <var>/<short_name>.csv corrected station series (or <short_name>.nc for grid)
+        <var>/evaluation.csv   before/after metrics per period and location
+
+With `layout="run_dir"` and `artifacts="all"`, a fresh `run_YYYYmmdd_HHMMSS/`
+subdirectory holds every artifact:
 
     <output.path>/run_YYYYmmdd_HHMMSS/
-        manifest.json        run metadata + every variable's status and files
-        qa.json              every QACheck of the whole run
-        config.json          the exact config used (paths already resolved)
-        <var>/scen.nc        corrected result (+ scen.csv if requested)
-        <var>/adj.nc         trained adjustment factors, always NetCDF, so they
-                             can be re-applied to another sim without
-                             re-training (xsdba allows adj.adjust() repeatedly)
-        <var>/evaluation.csv before/after metrics per period and station (evaluate.py)
+        manifest.json          run metadata + every variable's status and files
+        qa.json                every QACheck of the whole run
+        config.json            the exact config used (paths already resolved)
+        <var>/<stem>.nc        corrected result (+ <stem>.csv if requested)
+        <var>/adj.nc           trained adjustment factors, always NetCDF, so they
+                               can be re-applied to another sim without
+                               re-training (xsdba allows adj.adjust() repeatedly)
+        <var>/evaluation.csv   before/after metrics per period and station (evaluate.py)
         <var>/change_signal.csv raw and corrected calibration-to-scenario mean
-                             changes or ratios, with their difference per location
-        <var>/hist_eval.nc   obs, raw hist and CORRECTED hist on the same dates,
-                             over the calibration and validation periods, with a
-                             'period' label per day (+ hist_eval.csv, long format:
-                             time, station, period, obs, raw, corrected)
+                               changes or ratios, with their difference per location
+        <var>/hist_eval.nc     obs, raw hist and CORRECTED hist on the same dates,
+                               over the calibration and validation periods, with a
+                               'period' label per day (+ hist_eval.csv, long format:
+                               time, station, period, obs, raw, corrected)
 
-With a gridded reference, scen.nc and hist_eval.nc are (time, lat, lon) on the
-reference grid (cells without data are NaN), written a year at a time so a
-large grid never has to sit in memory as a full cube; their CSVs are long
+where `<stem>` is `method_output_stem(method, post)` (e.g. `qdm`, `qdm_ev`),
+or `scen` when `write_result()` is called directly without `method`.
+
+With a gridded reference, `<stem>.nc` and `hist_eval.nc` are (time, lat, lon)
+on the reference grid (cells without data are NaN), written a year at a time so
+a large grid never has to sit in memory as a full cube; their CSVs are long
 format with lat/lon columns and only the corrected cells.
 
 qa.json is written once per run, not per variable: run_pipeline() collects
@@ -32,10 +44,13 @@ the checks of every variable into ONE shared list, so a per-variable copy
 would repeat the other variables' checks in each folder.
 
 manifest.json (schema_version 1), all paths relative to the run folder:
-    {"schema_version": 1, "bcflow_version": "0.1.0", "xsdba_version": "0.7.0",
-     "created": "<ISO 8601>", "qa": "qa.json", "config": "config.json" | null,
-     "variables": {"<var>": {"status": "ok", "scen": {"netcdf": "<var>/scen.nc"},
-                             "adj": "<var>/adj.nc", "evaluation": "<var>/evaluation.csv" | null,
+    {"schema_version": 1, "bcflow_version": "0.6.0", "xsdba_version": "0.7.0",
+     "created": "<ISO 8601>", "artifacts": ["evaluation"],
+     "qa": "qa.json" | null, "config": "config.json" | null,
+     "variables": {"<var>": {"status": "ok", "method": "quantile_delta_mapping",
+                             "scen": {"csv": "<var>/qdm.csv"},
+                             "adj": "<var>/adj.nc" | null,
+                             "evaluation": "<var>/evaluation.csv" | null,
                              "change_signal": "<var>/change_signal.csv" | null,
                              "hist_eval": {"netcdf": "<var>/hist_eval.nc"} | null}
                    | {"status": "failed" | "cancelled" | "skipped"}},
@@ -45,8 +60,10 @@ manifest.json (schema_version 1), all paths relative to the run folder:
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
+from typing import cast
 
 import netCDF4
 import numpy as np
@@ -55,13 +72,23 @@ import xarray as xr
 from xarray.coding.times import encode_cf_datetime
 
 from ._version import bcflow_version, get_installed_version
-from .config_schema import OutputConfig, dump_config_json
+from .config_schema import OutputConfig, OutputLayout, dump_config_json
+from .discovery import method_output_stem
 from .progress import RunControl, sanitize_json
 from .qa import QACheck
 from .regrid import TargetGrid
 
 MANIFEST_SCHEMA_VERSION = 1
 _EXTENSIONS = {"netcdf": "nc", "csv": "csv"}
+_OPTIONAL_ARTIFACTS: tuple[str, ...] = (
+    "adj",
+    "evaluation",
+    "change_signal",
+    "hist_eval",
+    "qa",
+    "config",
+)
+_UNSET = object()
 
 
 def _write_netcdf(
@@ -138,6 +165,32 @@ _WRITERS = {
 }
 
 
+def write_station_csv(da: xr.DataArray, path: str | Path) -> Path:
+    """Write a 2-D (time, station) DataArray straight to one CSV file."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    return _write_csv(da, target)
+
+
+def write_evaluation_csv(df: pd.DataFrame, path: str | Path) -> Path:
+    """Write a before/after evaluation table straight to one CSV file."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(target, index=False)
+    return target
+
+
+def write_hist_eval_csv(ds: xr.Dataset, path: str | Path) -> Path:
+    """Write obs/raw/corrected historical evaluation series to one long CSV file."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    df = ds.to_dataframe().reset_index()
+    df[["time", "station", "period", "obs", "raw", "corrected"]].to_csv(
+        target, index=False
+    )
+    return target
+
+
 def _write_hist_eval(
     ds: xr.Dataset, var_dir: Path, formats: list[str]
 ) -> dict[str, Path]:
@@ -146,12 +199,7 @@ def _write_hist_eval(
     if "netcdf" in formats:
         paths["netcdf"] = _write_netcdf(ds, var_dir / "hist_eval.nc")
     if "csv" in formats:
-        path = var_dir / "hist_eval.csv"
-        df = ds.to_dataframe().reset_index()
-        df[["time", "station", "period", "obs", "raw", "corrected"]].to_csv(
-            path, index=False
-        )
-        paths["csv"] = path
+        paths["csv"] = write_hist_eval_csv(ds, var_dir / "hist_eval.csv")
     return paths
 
 
@@ -250,6 +298,8 @@ def _write_grid(
     var_dir: Path,
     var_name: str,
     formats: list[str],
+    *,
+    stem: str = "scen",
 ) -> tuple[dict[str, Path], dict[str, Path] | None]:
     writers = {"netcdf": _write_grid_netcdf, "csv": _write_grid_csv}
     scen_paths, eval_paths = {}, {} if hist_eval is not None else None
@@ -259,7 +309,7 @@ def _write_grid(
                 f"Unsupported format: {fmt!r}. Valid formats: {sorted(writers)}."
             )
         ext = _EXTENSIONS[fmt]
-        scen_paths[fmt] = writers[fmt]({var_name: scen}, grid, var_dir / f"scen.{ext}")
+        scen_paths[fmt] = writers[fmt]({var_name: scen}, grid, var_dir / f"{stem}.{ext}")
         if hist_eval is not None and eval_paths is not None:
             data = {n: hist_eval[n] for n in ("obs", "raw", "corrected")}
             eval_paths[fmt] = writers[fmt](data, grid, var_dir / f"hist_eval.{ext}")
@@ -277,14 +327,17 @@ def write_result(
     change_signal: pd.DataFrame | None = None,
     hist_eval: xr.Dataset | None = None,
     grid: TargetGrid | None = None,
+    method: str | None = None,
+    post: Sequence[str] = (),
 ) -> dict:
     """Write one variable's results under run_dir/<var_name>/. Returns the written paths."""
     var_dir = run_dir / var_name
     var_dir.mkdir(parents=True, exist_ok=True)
+    stem = method_output_stem(method, post) if method else "scen"
 
     if grid is not None:
         scen_paths, hist_eval_paths = _write_grid(
-            scen, hist_eval, grid, var_dir, var_name, formats
+            scen, hist_eval, grid, var_dir, var_name, formats, stem=stem
         )
     else:
         scen_paths = {}
@@ -294,7 +347,7 @@ def write_result(
                     f"Unsupported format: {fmt!r}. Valid formats: {sorted(_WRITERS)}."
                 )
             scen_paths[fmt] = _WRITERS[fmt](
-                scen, var_dir / f"scen.{_EXTENSIONS[fmt]}", var_name
+                scen, var_dir / f"{stem}.{_EXTENSIONS[fmt]}", var_name
             )
         hist_eval_paths = None
 
@@ -302,8 +355,7 @@ def write_result(
 
     eval_path = None
     if evaluation is not None:
-        eval_path = var_dir / "evaluation.csv"
-        evaluation.to_csv(eval_path, index=False)
+        eval_path = write_evaluation_csv(evaluation, var_dir / "evaluation.csv")
 
     if grid is None and hist_eval is not None:
         hist_eval_paths = _write_hist_eval(hist_eval, var_dir, formats)
@@ -314,6 +366,7 @@ def write_result(
         change_signal.to_csv(cs_path, index=False)
 
     return {
+        "method": method,
         "scen": scen_paths,
         "adj": adj_path,
         "evaluation": eval_path,
@@ -338,6 +391,8 @@ def write_manifest(
     per_variable: dict[str, dict | None],
     *,
     config_path: Path | None = None,
+    qa_path: Path | None | object = _UNSET,
+    artifacts: Sequence[str] | None = None,
     variable_statuses: dict[str, str] | None = None,
     cancelled: bool = False,
 ) -> Path:
@@ -357,24 +412,29 @@ def write_manifest(
         if written is None:
             variables[name] = {"status": "failed"}
         else:
-            variables[name] = {
-                "status": "ok",
-                "scen": {fmt: rel(p) for fmt, p in written["scen"].items()},
-                "adj": rel(written["adj"]),
-                "evaluation": rel(written.get("evaluation")),
-                "change_signal": rel(written.get("change_signal")),
-                "hist_eval": (
-                    {fmt: rel(p) for fmt, p in written["hist_eval"].items()}
-                    if written.get("hist_eval")
-                    else None
-                ),
-            }
+            record: dict = {"status": "ok"}
+            if written.get("method") is not None:
+                record["method"] = written["method"]
+            record.update(
+                {
+                    "scen": {fmt: rel(p) for fmt, p in written["scen"].items()},
+                    "adj": rel(written["adj"]),
+                    "evaluation": rel(written.get("evaluation")),
+                    "change_signal": rel(written.get("change_signal")),
+                    "hist_eval": (
+                        {fmt: rel(p) for fmt, p in written["hist_eval"].items()}
+                        if written.get("hist_eval")
+                        else None
+                    ),
+                }
+            )
+            variables[name] = record
 
     for name, status in (variable_statuses or {}).items():
         if name not in variables:
             variables[name] = {"status": status}
 
-    manifest = {
+    manifest: dict = {
         "status": "cancelled"
         if cancelled
         else (
@@ -387,10 +447,12 @@ def write_manifest(
         # Rain on single days can differ between two versions of xsdba.
         "xsdba_version": get_installed_version("xsdba"),
         "created": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "qa": "qa.json",
-        "config": rel(config_path),
-        "variables": variables,
     }
+    if artifacts is not None:
+        manifest["artifacts"] = list(artifacts)
+    manifest["qa"] = "qa.json" if qa_path is _UNSET else rel(cast(Path | None, qa_path))
+    manifest["config"] = rel(config_path)
+    manifest["variables"] = variables
     path = run_dir / "manifest.json"
     path.write_text(json.dumps(manifest, indent=2, allow_nan=False), encoding="utf-8")
     return path
@@ -409,6 +471,16 @@ def _new_run_dir(base: Path) -> Path:
     return run_dir
 
 
+def _prepare_run_dir(base: Path, layout: OutputLayout) -> Path:
+    """Return the directory where run outputs are written for the chosen layout."""
+    if layout == "run_dir":
+        return _new_run_dir(base)
+    if base.exists() and not base.is_dir():
+        raise FileExistsError(f"Output path exists and is not a directory: {base}")
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
 def write_run(
     out: dict,
     output_cfg: OutputConfig,
@@ -418,8 +490,9 @@ def write_run(
 ) -> Path:
     """Write a whole run (the dict returned by pipeline.run_pipeline()) to disk.
 
-    `config`, if given, is saved as config.json so the run can be reproduced. If
-    JSON cannot hold it, a 'warn' QACheck says so and the results are still saved.
+    `config`, if given and requested in `output_cfg.artifacts`, is saved as
+    config.json so the run can be reproduced. If JSON cannot hold it, a 'warn'
+    QACheck says so and the results are still saved.
 
     A failure while writing one variable is isolated the same way
     run_pipeline() isolates computation failures: a 'fail' QACheck is
@@ -430,10 +503,12 @@ def write_run(
     skipped variables have status-only manifest entries, without output files.
     Returns the path of manifest.json; its parent is the run directory.
     """
-    run_dir = _new_run_dir(Path(output_cfg.path))
+    resolved_artifacts = output_cfg.resolved_artifacts()
+    selected = set(resolved_artifacts)
+    run_dir = _prepare_run_dir(Path(output_cfg.path), output_cfg.layout)
 
     config_path = None
-    if config is not None:
+    if config is not None and "config" in selected:
         try:  # boundary: orchestration
             text = dump_config_json(config)
         except (TypeError, ValueError, RecursionError) as exc:
@@ -456,17 +531,26 @@ def write_run(
         if control is not None:
             # Cancellation stops computation, not preservation of completed results.
             control.emit({"event": "progress", "variable": name, "stage": "writing"})
+        formats = (
+            [str(f) for f in output_cfg.formats]
+            if output_cfg.formats is not None
+            else (["netcdf"] if res.get("grid") is not None else ["csv"])
+        )
         try:  # boundary: orchestration
             per_variable[name] = write_result(
                 res["scen"],
-                res["adj"],
+                res.get("adj") if "adj" in selected else None,
                 run_dir=run_dir,
                 var_name=name,
-                formats=[str(f) for f in output_cfg.formats],
-                evaluation=res.get("evaluation"),
-                change_signal=res.get("change_signal"),
-                hist_eval=res.get("hist_eval"),
+                formats=formats,
+                evaluation=res.get("evaluation") if "evaluation" in selected else None,
+                change_signal=(
+                    res.get("change_signal") if "change_signal" in selected else None
+                ),
+                hist_eval=res.get("hist_eval") if "hist_eval" in selected else None,
                 grid=res.get("grid"),
+                method=res.get("method"),
+                post=res.get("post") or (),
             )
         except Exception as exc:  # isolates write errors, per variable
             out["qa"].append(
@@ -479,7 +563,7 @@ def write_run(
             )
             per_variable[name] = None
 
-    write_qa(run_dir, out["qa"])  # after the loop, so write failures are included
+    qa_path = write_qa(run_dir, out["qa"]) if "qa" in selected else None
     out["cancelled"] = out.get("cancelled", False) or (
         control is not None and control.cancelled
     )
@@ -487,6 +571,8 @@ def write_run(
         run_dir,
         per_variable,
         config_path=config_path,
+        qa_path=qa_path,
+        artifacts=resolved_artifacts,
         variable_statuses=out.get("variable_statuses"),
         cancelled=out["cancelled"],
     )

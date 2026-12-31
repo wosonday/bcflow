@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -13,6 +14,7 @@ class MethodMeta:
     """Static metadata describing a registered adjustment method."""
 
     name: str
+    short_name: str
     class_name: str
     summary: str
     family: MethodFamily
@@ -43,6 +45,7 @@ class MethodMeta:
 METHOD_CATALOG: tuple[MethodMeta, ...] = (
     MethodMeta(
         name="empirical_quantile_mapping",
+        short_name="eqm",
         class_name="EmpiricalQuantileMapping",
         summary="Empirical Quantile Mapping bias-adjustment.",
         family="train_adjust",
@@ -56,6 +59,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="detrended_quantile_mapping",  # Cannon et al. (2015)
+        short_name="dqm",
         class_name="DetrendedQuantileMapping",
         summary="Detrended Quantile Mapping bias-adjustment.",
         family="train_adjust",
@@ -69,6 +73,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="quantile_delta_mapping",
+        short_name="qdm",
         class_name="QuantileDeltaMapping",
         summary="Quantile Delta Mapping bias-adjustment.",
         family="train_adjust",
@@ -82,6 +87,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="scaling",
+        short_name="scaling",
         class_name="Scaling",
         summary="Scaling bias-adjustment.",
         family="train_adjust",
@@ -97,6 +103,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="loci",
+        short_name="loci",
         class_name="LOCI",
         summary="Local Intensity Scaling (LOCI) bias-adjustment.",
         family="train_adjust",
@@ -113,6 +120,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="extreme_values",
+        short_name="ev",
         class_name="ExtremeValues",
         summary="Adjustment correction for extreme values.",
         family="post",
@@ -129,6 +137,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="variance_scaling",
+        short_name="vs",
         class_name="VarianceScaling",
         summary="Variance Scaling bias-adjustment.",
         family="train_adjust",
@@ -138,6 +147,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="parametric_quantile_mapping",
+        short_name="pqm",
         class_name="ParametricQuantileMapping",
         summary="Parametric Quantile Mapping bias-adjustment.",
         family="train_adjust",
@@ -148,6 +158,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="power_transformation",
+        short_name="pt",
         class_name="PowerTransformation",
         summary="Power Transformation bias-adjustment.",
         family="train_adjust",
@@ -157,6 +168,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="principal_components",
+        short_name="pca",
         class_name="PrincipalComponents",
         summary="Principal component adjustment.",
         family="train_adjust",
@@ -173,6 +185,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="mbcn",
+        short_name="mbcn",
         class_name="MBCn",
         summary=(
             "Multivariate bias correction function using the N-dimensional "
@@ -191,6 +204,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="npdf_transform",
+        short_name="npdf",
         class_name="NpdfTransform",
         summary="N-dimensional probability density function transform.",
         family="adjust_only",
@@ -205,6 +219,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="otc",
+        short_name="otc",
         class_name="OTC",
         summary="Optimal Transport Correction.",
         family="adjust_only",
@@ -220,6 +235,7 @@ METHOD_CATALOG: tuple[MethodMeta, ...] = (
     ),
     MethodMeta(
         name="dotc",
+        short_name="dotc",
         class_name="DynamicalOTC",
         summary="Dynamical Optimal Transport Correction.",
         family="adjust_only",
@@ -252,11 +268,19 @@ def get_method_meta(name: str) -> MethodMeta:
     return METHOD_META_BY_NAME[name]
 
 
+def method_output_stem(method: str, post: Sequence[str] = ()) -> str:
+    """Return the output filename stem for a method and ordered post steps."""
+    parts = [get_method_meta(method).short_name]
+    parts.extend(get_method_meta(step).short_name for step in post)
+    return "_".join(parts)
+
+
 def list_methods() -> list[dict[str, Any]]:
     """Correction methods a config may name in `method:`."""
     return [
         {
             "name": m.name,
+            "short_name": m.short_name,
             "class": m.class_name,
             "summary": m.summary,
             "family": m.family,
